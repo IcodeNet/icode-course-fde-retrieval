@@ -39,10 +39,18 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `16` | 1.4 | Vectors in pgvector |
 | `18` | 1.5 | Exact or approximate |
 | `19` | 1.6 | Recap: what we learned (Module 1) |
+| `20` | 2.1 | The access model as tables |
+| `22` | 2.2 | The filter inside the query |
+| `24` | 2.3 | Row-level security, the second lock |
+| `26` | 2.4 | One request, one identity, one pooled connection |
+| `28` | 2.5 | Leaks around the passage |
+| `29` | 2.6 | Recap: what we learned (Module 2) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 2 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 3 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
 
-The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later.
+The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, and `21`, `23`, `25` and `27` for Module 2.
+
+The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it).
 
 ## Plan the course
 

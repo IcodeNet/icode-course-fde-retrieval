@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The access model as tables",
+  "description": "Put the synthetic Acme Vale District Council's groups and memberships into PostgreSQL, write step 0.1's rule as a SQL function that never answers NULL, list what each person may see from the database, and report documents that allow a group that does not exist.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement may_see_function, groups_of, visible_documents and unknown_groups in main.py, then run the tests."
+}

@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 and 1 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 2 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -93,7 +93,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 1.5 | `18` | Exact or approximate | An HNSW index, and a measure of its recall against an exact scan as `ef_search` changes | pgvector |
 | 1.6 | `19` | Recap | | |
 
-### Module 2 · Who may see what (coming soon)
+### Module 2 · Who may see what (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
