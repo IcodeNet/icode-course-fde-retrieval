@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Vectors in pgvector",
+  "description": "Store one embedding per paragraph and model in a vector column, checked for size and finite values, find the nearest paragraphs of the current versions with pgvector's cosine distance, and list the paragraphs that still need a vector. The tests use the course's stand-in embedding model; a real one is optional and free through Ollama.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement store_embeddings, nearest and missing_embeddings in main.py, then run the tests."
+}

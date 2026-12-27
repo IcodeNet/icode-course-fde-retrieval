@@ -22,7 +22,17 @@ export const TOOLS = ["uv", "ruff", "mypy"];
 // course plan, docs/course-plan.md, lists them). The doctor imports each.
 export const LIBRARIES = {
   pydantic: "pydantic",
+  // Module 1: psycopg talks to PostgreSQL (and to PGlite through its socket server), pgvector adds the vector type to
+  // psycopg, numpy holds vectors, and pydantic-settings reads the optional full server's address from the environment.
+  // A checkout set up before Module 1 lacks them until `npm run setup` runs again.
+  psycopg: "psycopg",
+  pgvector: "pgvector",
+  numpy: "numpy",
+  "pydantic-settings": "pydantic_settings",
 };
+// PGlite, the course's database for tests: npm packages that `npm run setup` installs into course/node_modules, and the
+// script that serves one in-memory database to a test (icode/pglite-server.mjs).
+export const PGLITE_PACKAGES = ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "@electric-sql/pglite-socket"];
 // Ollama is optional: no test needs it. It runs a free embedding model on this computer for a learner who wants to
 // turn the council's passages into real vectors, and `npm run local-model` prepares it. 11434 is Ollama's own default
 // port. all-minilm:22m is the embedding model of the RAG and semantic search course, so a learner who has it already
@@ -41,6 +51,9 @@ export const venvPython = (root = courseRoot) => join(venvBin(root), process.pla
 
 /** Put the virtual environment first on `env.PATH` (when it exists), so `python3` and `pytest` are the course's own. */
 export function useCourseVenv(root = courseRoot, env = process.env) {
+  // Each step's tests start their own PGlite database with icode/pglite-server.mjs, and find it through this variable,
+  // because the workshop runs them in a copy of the step outside the course folder.
+  env.ICODE_COURSE_ROOT = root;
   if (existsSync(venvPython(root))) {
     // Windows names the search path "Path"; keep whichever spelling the environment already uses.
     const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
@@ -144,6 +157,15 @@ async function doctor() {
       failed = true;
     }
   }
+  const missing = PGLITE_PACKAGES.filter((name) => !existsSync(join(courseRoot, "node_modules", ...name.split("/"), "package.json")));
+  if (!missing.length) console.log("ok    PGlite, the tests' database, is installed in course/node_modules");
+  else {
+    console.error(`FAIL  ${missing.join(", ")} not installed: the database steps need them. Run \`npm run setup\`.`);
+    failed = true;
+  }
+  // A full PostgreSQL server is optional: only the tests of separate sessions need one, and they skip without it.
+  if (process.env.COURSE_DATABASE_URL) console.log("ok    COURSE_DATABASE_URL is set: the tests that need separate sessions use the full server");
+  else console.log("warn  COURSE_DATABASE_URL is not set. The tests run on PGlite; the few that need separate sessions skip. `npm run database` starts a full server, or shows how to install Docker.");
   // Ollama is optional for the tests and needed only to try a real model for free, so its absence is a warning.
   try {
     const response = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(2000) });
@@ -192,7 +214,7 @@ function repoTests() {
     console.error("There is no virtual environment in course/.venv. Run `npm run setup`.");
     return 1;
   }
-  return run(python, ["-m", "pytest"], { cwd: repoRoot, stdio: "inherit" }).status ?? 1;
+  return run(python, ["-m", "pytest"], { cwd: repoRoot, stdio: "inherit", env: useCourseVenv(courseRoot, { ...process.env }) }).status ?? 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

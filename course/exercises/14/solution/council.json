@@ -1,0 +1,118 @@
+{
+  "_about": "Invented: a delivery of document versions from Acme Vale District Council, an invented council. Every document, date and figure is made up. LIC-FEES-2026 carries an anchor the schema refuses, on purpose.",
+  "versions": [
+    {
+      "id": "POL-HSG-014",
+      "title": "Housing allocations policy",
+      "audience": "public",
+      "allowed": [],
+      "version": 2,
+      "published_on": "2024-04-01",
+      "current": false,
+      "paragraphs": [
+        {
+          "anchor": "p1",
+          "text": "This policy sets out who can join the housing register and how homes are offered."
+        },
+        {
+          "anchor": "p4",
+          "text": "To join the housing register you must have lived in Acme Vale for at least two years."
+        }
+      ]
+    },
+    {
+      "id": "POL-HSG-014",
+      "title": "Housing allocations policy",
+      "audience": "public",
+      "allowed": [],
+      "version": 3,
+      "published_on": "2026-04-01",
+      "current": true,
+      "paragraphs": [
+        {
+          "anchor": "p1",
+          "text": "This policy sets out who can join the housing register and how homes are offered."
+        },
+        {
+          "anchor": "p4",
+          "text": "To join the housing register you must have lived in Acme Vale for at least three years, or have a close family member who has."
+        }
+      ]
+    },
+    {
+      "id": "POL-WST-002",
+      "title": "Garden waste collection policy",
+      "audience": "public",
+      "allowed": [],
+      "version": 1,
+      "published_on": "2025-02-10",
+      "current": true,
+      "paragraphs": [
+        {
+          "anchor": "p2",
+          "text": "Garden waste is collected every two weeks from March to November."
+        },
+        {
+          "anchor": "p5",
+          "text": "If we miss your garden waste collection, report it within two working days and we return within five working days."
+        }
+      ]
+    },
+    {
+      "id": "HR-POL-021",
+      "title": "Lone working procedure",
+      "audience": "officers",
+      "allowed": [],
+      "version": 2,
+      "published_on": "2026-01-15",
+      "current": true,
+      "paragraphs": [
+        {
+          "anchor": "p7",
+          "text": "Log every lone visit in the visits diary before you leave the office."
+        }
+      ]
+    },
+    {
+      "id": "CAB-2026-11-07-06",
+      "title": "Disposal of land at Mill Lane depot",
+      "audience": "restricted",
+      "allowed": [
+        "committee:cabinet",
+        "service:property"
+      ],
+      "version": 1,
+      "published_on": "2026-10-30",
+      "current": true,
+      "paragraphs": [
+        {
+          "anchor": "p3",
+          "text": "The reserve price for the Mill Lane depot is £1.15 million."
+        },
+        {
+          "anchor": "p5",
+          "text": "Cabinet is asked to approve the sale by auction in February 2027."
+        }
+      ]
+    },
+    {
+      "id": "LIC-FEES-2026",
+      "title": "Taxi licensing fees 2026/27",
+      "audience": "public",
+      "allowed": [],
+      "version": 1,
+      "published_on": "2026-03-20",
+      "current": true,
+      "paragraphs": [
+        {
+          "anchor": "p1",
+          "text": "These fees apply from 1 April 2026."
+        },
+        {
+          "anchor": "p02",
+          "text": "A taxi driver licence costs £228 for three years."
+        }
+      ]
+    }
+  ]
+}

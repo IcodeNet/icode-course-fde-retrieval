@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A database on your laptop",
+  "description": "Start PostgreSQL with pgvector on your own computer with PGlite, ask the server what it is and whether it is ready for the course, write a connection string for logs that never shows its password, and say which tests PGlite cannot run because it serves every connection from one session.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement safe_dsn, server_report, readiness and skip_reason in main.py, then run the tests."
+}

@@ -4,6 +4,7 @@ Every case copies a step's solution, plants one bug in its main.py, runs the ste
 them to fail. A planted bug that the tests do not catch is a gap in the specification.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -150,6 +151,129 @@ PLANTED = [
     ),
     ("02", "the summary leaves out zeros", "for kind, n in counts.items()]", "for kind, n in counts.items() if n]"),
     ("02", "the summary says 1 findings", "finding{'' if n == 1 else 's'}", "findings"),
+    (
+        "10",
+        "the password is kept in the log line",
+        'return f"{user}@{host}:{port}/{dbname}"',
+        "return f\"{user}:{parts.get('password')}@{host}:{port}/{dbname}\"",
+    ),
+    (
+        "10",
+        "a string that cannot be read is repeated",
+        'raise ValueError("the connection string cannot be read") from None',
+        'raise ValueError(f"the connection string cannot be read: {url}") from None',
+    ),
+    (
+        "10",
+        "pgvector versions compared as text",
+        "if installed is None or installed < MINIMUM_PGVECTOR:",
+        'if report.vector_installed < "0.8.0":',
+    ),
+    ("10", "PGlite is not recognised", 'pglite="PGlite" in str(banner[0]),', "pglite=False,"),
+    (
+        "10",
+        "a missing pgvector is reported twice",
+        "elif report.vector_installed is None:",
+        "if report.vector_installed is None:",
+    ),
+    (
+        "12",
+        "a gap in the numbers is allowed",
+        "if versions != list(range(1, len(wanted) + 1)):",
+        "if len(set(versions)) != len(versions):",
+    ),
+    ("12", "an edited migration is not noticed", "if by_version[version].checksum != checksum:", "if False:"),
+    (
+        "12",
+        "an anchor may be p0 or p04",
+        "anchor text NOT NULL CHECK (anchor ~ '^p[1-9][0-9]*$'),",
+        "anchor text NOT NULL CHECK (anchor ~ '^p[0-9]+$'),",
+    ),
+    (
+        "12",
+        "a body of tabs and line breaks is allowed",
+        "body text NOT NULL CHECK (body ~ '[^[:space:]]'),",
+        "body text NOT NULL CHECK (length(trim(body)) > 0),",
+    ),
+    (
+        "12",
+        "deleting a version leaves its passages",
+        "REFERENCES document_versions (document_id, version) ON DELETE CASCADE",
+        "REFERENCES document_versions (document_id, version)",
+    ),
+    (
+        "14",
+        "a version is not loaded in one transaction",
+        '    with conn.transaction():\n        conn.execute(\n            "INSERT INTO documents',
+        '    with conn.cursor():\n        conn.execute(\n            "INSERT INTO documents',
+    ),
+    (
+        "14",
+        "a late old version moves the pointer back",
+        '"WHERE id = %s AND (current_version IS NULL OR current_version < %s)",',
+        '"WHERE id = %s AND %s > 0",',
+    ),
+    (
+        "14",
+        "a changed version is accepted",
+        'raise VersionConflict(f"{doc.id} version {doc.version} is stored with other contents")',
+        "pass",
+    ),
+    (
+        "14",
+        "a changed publication date is not noticed",
+        "if stored[0] != doc.published_on or sorted(rows) != sorted(paragraphs):",
+        "if sorted(rows) != sorted(paragraphs):",
+    ),
+    (
+        "14",
+        "a failure quotes the database's message",
+        'status = f"failed: {type(error).__name__}"',
+        'status = f"failed: {error}"',
+    ),
+    (
+        "16",
+        "superseded versions are found",
+        '"FROM passage_embeddings e JOIN documents d ON d.id = e.document_id AND d.current_version = e.version "',
+        '"FROM passage_embeddings e JOIN documents d ON d.id = e.document_id "',
+    ),
+    ("16", "vectors of another model are compared", '"WHERE e.model = %s "', '"WHERE e.model <> %s OR true "'),
+    (
+        "16",
+        "ties come out in any order",
+        '"ORDER BY distance, e.document_id, e.anchor LIMIT %s",',
+        '"ORDER BY distance LIMIT %s",',
+    ),
+    (
+        "16",
+        "the similarity is the distance",
+        "similarity=round(1 - float(distance), 6)",
+        "similarity=round(float(distance), 6)",
+    ),
+    (
+        "16",
+        "old versions are listed as missing",
+        '"JOIN documents d ON d.id = p.document_id AND d.current_version = p.version "',
+        '"JOIN documents d ON d.id = p.document_id "',
+    ),
+    (
+        "18",
+        "iterative scans are never set",
+        'values = {"hnsw.ef_search": str(setting.ef_search), "hnsw.iterative_scan": setting.iterative}',
+        'values = {"hnsw.ef_search": str(setting.ef_search)}',
+    ),
+    (
+        "18",
+        "settings outlast the transaction",
+        'conn.execute("SELECT set_config(%s, %s, true)", (name, value))',
+        'conn.execute("SELECT set_config(%s, %s, false)", (name, value))',
+    ),
+    (
+        "18",
+        "recall divides by k",
+        "shares.append(len(found & set(exact)) / len(exact) if exact else 1.0)",
+        "shares.append(len(found & set(exact)) / k)",
+    ),
 ]
 
 
@@ -163,6 +287,8 @@ def test_the_steps_tests_catch_the_planted_bug(step, bug, old, new, tmp_path):
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short"],
         cwd=copy,
+        # The database steps start PGlite from the course folder, which the copy is not in.
+        env={**os.environ, "ICODE_COURSE_ROOT": str(EXERCISES.parent)},
         capture_output=True,
         text=True,
         timeout=180,

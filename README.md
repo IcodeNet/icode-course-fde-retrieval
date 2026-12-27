@@ -19,7 +19,12 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 0.1 | Start here | The goal, the main terms and the path, and why the course needs no key and no server | The council's access rule in code: three audiences, deny by default, a reason that never quotes a title | Written |
 | 0.2 | The demo that passed and the pilot that failed | A demo's 100% hides leaks, stale passages, misses and citations their passages do not back | An audit of a pilot's eight questions that names each finding by id and counts it against the module that fixes it | Written |
 | 0.3 | Recap | What Module 0 solved | | Written |
-| 1 | PostgreSQL and pgvector as the store | A schema for passages you can cite; loading in transactions; vectors; exact and approximate search | The council's documents, versions and paragraphs in PostgreSQL, searched with an HNSW index whose recall is measured | Planned |
+| 1.1 | A database on your laptop | PGlite, PostgreSQL with pgvector run inside Node.js, and what its tests cannot show; a full server in Docker when you want one | A readiness report, a connection string for logs with no password, and the reason a test of separate sessions skips | Written |
+| 1.2 | A schema for passages you can cite | Documents, versions and paragraphs with stable anchors; constraints; numbered migrations that run once | The passages table, and migrations applied in order, each in its own transaction, never edited | Written |
+| 1.3 | Loading in transactions | Whole or nothing; a retry that changes nothing; a published version never changes; a current version that only moves forward | A loader and a batch that goes on past a failure without quoting the document | Written |
+| 1.4 | Vectors in pgvector | A `vector(384)` column beside each paragraph, the model's name in the key, cosine distance over current versions | Stored, checked vectors, the nearest paragraphs, and the list still to embed; a real model optional through Ollama | Written |
+| 1.5 | Exact or approximate | HNSW, `ef_search` and recall against an exact scan; filtered searches that come back short, and iterative index scans | An index, settings for one transaction only, and recall measured with and without a filter | Written |
+| 1.6 | Recap | What Module 1 solved | | Written |
 | 2 | Who may see what | The access model as tables; the filter inside the query; row-level security; one identity per request on a pooled connection; leaks around the passage | A search that a forgotten filter or a reused connection cannot make leak | Planned |
 | 3 | Connectors to the customer's document stores | A contract; SharePoint through Microsoft Graph; the committee system's export; PDF and Word to paragraphs; untrusted input | Connectors, played by recorded responses, that bring documents and permissions | Planned |
 | 4 | Keeping the index fresh | What changed; deletes and permission changes first; a queue in PostgreSQL; a new embedding model; freshness you can show | An index that keeps up, and a lag the council can see | Planned |
@@ -51,6 +56,7 @@ On the track, [RAG and semantic search, on a laptop](https://github.com/IcodeNet
 - **Node.js 22.13 or later**, with npm. You write Python; Node.js runs Icode Workshop.
 - **Git.**
 - **Optional: [Ollama](https://ollama.com/download)**, to try a real embedding model for free. `npm run local-model` checks it and prepares the course's model. No test needs it.
+- **Optional: [Docker](https://docs.docker.com/get-started/get-docker/)**, for a full PostgreSQL server. `npm run database` checks Docker and starts PostgreSQL 17 with pgvector on this computer only; it prints how to install Docker when it is missing and deletes nothing. The tests that need separate sessions use it when `COURSE_DATABASE_URL` is set, and skip, with the reason, without it.
 - **No database server.** The modules with a database run PostgreSQL inside Node.js, installed by `npm run setup`. A full PostgreSQL server is optional, from Module 1.
 
 ## Start
@@ -96,6 +102,7 @@ From `course/`:
 | `npm run help` | A set-up tutorial in the terminal: shows what is done, explains each step and gives the next command. It changes nothing |
 | `npm run setup` | Installs the engine and the Python environment, with Pydantic, pytest, uv, ruff and mypy; each module adds the packages it uses |
 | `npm run doctor` | Checks the engine, Node.js, Python, the packages and the uv, ruff and mypy commands, and says whether Ollama runs |
+| `npm run database` | Optional: checks Docker and starts a full PostgreSQL server with pgvector on 127.0.0.1, and prints the `COURSE_DATABASE_URL` line to set. It installs no program and deletes nothing |
 | `npm run local-model` | Optional: checks Ollama, starts it, and downloads the course's free embedding model, `all-minilm:22m` (46 MB). It installs no program itself |
 | `npm start` | Starts the workshop |
 | `npm run validate` | Checks the course structure and the check questions |

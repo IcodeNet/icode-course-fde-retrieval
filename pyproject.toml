@@ -6,10 +6,16 @@ readme = "README.md"
 requires-python = ">=3.12"
 # Exact versions: every learner and CI run the same releases. requirements.lock pins the transitive packages too.
 # `npm run setup` installs them into course/.venv, so the learner installs nothing else by hand. Each module adds the
-# libraries it uses when it is written; docs/course-plan.md lists them.
+# libraries it uses when it is written; docs/course-plan.md lists them. psycopg-binary is psycopg's compiled part, pinned
+# on its own so that no learner needs a C compiler or libpq.
 dependencies = [
   "mypy==2.5.0",
+  "numpy==2.5.5",
+  "pgvector==0.5.1",
+  "psycopg==3.3.11",
+  "psycopg-binary==3.3.11",
   "pydantic==2.14.4",
+  "pydantic-settings==2.16.4",
   "pytest==9.2.0",
   "ruff==0.17.8",
   "uv==0.14.0",

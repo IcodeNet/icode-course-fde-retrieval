@@ -33,8 +33,16 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `01` | 0.1 | Start here: the goal, the terms and the path |
 | `02` | 0.2 | The demo that passed and the pilot that failed |
 | `09` | 0.3 | Recap: what we learned (Module 0) |
+| `10` | 1.1 | A database on your laptop |
+| `12` | 1.2 | A schema for passages you can cite |
+| `14` | 1.3 | Loading in transactions |
+| `16` | 1.4 | Vectors in pgvector |
+| `18` | 1.5 | Exact or approximate |
+| `19` | 1.6 | Recap: what we learned (Module 1) |
 
 The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 8; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the planned ones are in the course plan.
+
+The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later.
 
 ## Plan the course
 
@@ -73,7 +81,7 @@ Every test plays the models; none calls a provider or downloads a model. An embe
 
 ## Use the database in a test
 
-The modules with a database run on PGlite, PostgreSQL built to run inside Node.js, which `npm run setup` installs; Module 1 adds it with the first step that uses it. A test starts its own empty database and connects to it with psycopg, so every test begins from a known state and needs no server, no Docker and no network. The same code runs against a full PostgreSQL server with pgvector when a learner chooses one. A test never uses a real customer's data and never holds a password: a connection string in the repository has no password in it, and `tests/test_steps.py` checks that.
+The modules with a database run on PGlite, PostgreSQL built to run inside Node.js, which `npm run setup` installs; Module 1 adds it with the first step that uses it. Each database step holds two given files, the same in every such step: `database.py` starts PGlite through `course/icode/pglite-server.mjs` (found through `ICODE_COURSE_ROOT`, which the course's runner sets) and gives a fresh schema per test, and `conftest.py` turns that into the `conn` fixture, and the `server_url` fixture, which skips with the reason when `COURSE_DATABASE_URL` names no full server. A test starts its own empty database and connects to it with psycopg, so every test begins from a known state and needs no server, no Docker and no network. The same code runs against a full PostgreSQL server with pgvector when a learner chooses one. A test never uses a real customer's data and never holds a password: a connection string in the repository has no password in it, and `tests/test_steps.py` checks that.
 
 ## Plant bugs
 
