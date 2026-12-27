@@ -40,7 +40,7 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `18` | 1.5 | Exact or approximate |
 | `19` | 1.6 | Recap: what we learned (Module 1) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 8; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the planned ones are in the course plan.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 1 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
 
 The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later.
 
