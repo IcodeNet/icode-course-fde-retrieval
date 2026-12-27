@@ -70,14 +70,16 @@ def may_see_function() -> str:
     Step 0.1's rule, kept by the database: "public" is true for everyone; "officers" is true when "officers" is one of
     `groups`; "restricted" is true when `allowed` and `groups` share a group (`&&`, array overlap); any other audience
     is false. It never returns NULL: a person with no groups (an empty array or NULL) is a resident, and gets false for
-    anything that is not public. Mark it IMMUTABLE: the same arguments always give the same answer.
+    anything that is not public. `ANY` and `&&` give NULL, not false, when nothing matches and the array holds a NULL
+    element, so coalesce each comparison's result to false. Mark it IMMUTABLE: the same arguments always give the same
+    answer.
     """
     return """
 CREATE FUNCTION may_see(audience text, allowed text[], groups text[]) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$
     SELECT CASE audience
         WHEN 'public' THEN true
-        WHEN 'officers' THEN 'officers' = ANY (coalesce(groups, '{}'))
+        WHEN 'officers' THEN coalesce('officers' = ANY (groups), false)
         WHEN 'restricted' THEN coalesce(allowed && groups, false)
         ELSE false
     END

@@ -55,14 +55,17 @@ explanation: >-
 
 ```question
 id: pool-inherit
-prompt: A request for an officer sets app.groups for the whole session, not the transaction. The next request on the same pooled connection is a resident, and the code skips as_person for residents. What does the resident see?
+prompt: A request for an officer sets app.groups for the whole session, not the transaction. The next request on the same pooled connection is a resident, and the code skips as_person for residents. What happens?
 options:
-  - Only public documents, because they have no token
-  - What the officer could see, or everything, because the connection still holds the officer's setting and the query does not set its own
-answer: What the officer could see, or everything, because the connection still holds the officer's setting and the query does not set its own
+  - The resident sees the officer's documents in the results
+  - The results are still right, because the search's own filter uses the resident's empty groups; but the second lock is gone, so any query on that request that forgets its filter would leak
+  - Nothing changes, because the resident has no token
+answer: The results are still right, because the search's own filter uses the resident's empty groups; but the second lock is gone, so any query on that request that forgets its filter would leak
 explanation: >-
-  A pooled connection carries its session from one request to the next. The fix is two rules: every request sets its
-  own identity for its own transaction, and every connection is reset when it comes back.
+  The query passes the resident's groups to its own may_see filter, so this search is safe. Row-level security is not:
+  the query runs as the connection's own user, which policies do not limit, or with the officer's leftover setting. One
+  lock has silently gone. Every request sets its own identity for its own transaction, and every connection is reset
+  when it comes back, so both locks hold for every request.
 ```
 
 ```question

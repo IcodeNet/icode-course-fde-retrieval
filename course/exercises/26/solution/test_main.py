@@ -91,8 +91,8 @@ def test_a_token_that_fails_a_check_is_refused_without_repeating_it(token):
 
 @pytest.mark.parametrize(
     "groups",
-    ["officers", ["officers", 7], ["officers,committee:cabinet"], ["Officers"], {"officers": True}],
-    ids=["a-string", "a-number", "a-comma", "capitals", "an-object"],
+    ["officers", ["officers", 7], ["officers,committee:cabinet"], ["Officers"], {"officers": True}, ["officers\n"]],
+    ids=["a-string", "a-number", "a-comma", "capitals", "an-object", "a-line-break"],
 )
 def test_a_groups_claim_of_the_wrong_shape_is_refused(groups):
     with pytest.raises(PermissionError) as caught:
@@ -180,16 +180,23 @@ def test_requests_at_the_same_time_keep_their_own_groups(server_url):
             "cabinet": make_token(KEY, "councillor-1", CABINET),
         }
         problems: list[str] = []
+        errors: list[BaseException] = []
         with make_pool(server_url, schema_of(conn), size=4) as pool:
 
             def worker(name):
-                for _ in range(10):
-                    if not set(search_request(pool, tokens[name], KEY, DEPOT, 20)) <= expected[name]:
-                        problems.append(name)
+                # An exception in a thread does not fail the test by itself: keep it, and raise it below.
+                try:
+                    for _ in range(10):
+                        if not set(search_request(pool, tokens[name], KEY, DEPOT, 20)) <= expected[name]:
+                            problems.append(name)
+                except BaseException as error:
+                    errors.append(error)
 
             threads = [threading.Thread(target=worker, args=(name,)) for name in tokens]
             for thread in threads:
                 thread.start()
             for thread in threads:
                 thread.join()
+        if errors:
+            raise errors[0]
         assert problems == []

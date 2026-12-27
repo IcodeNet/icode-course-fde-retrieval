@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from council import CABINET, HOUSING, POLICY, PROPERTY, RESIDENT, create_council
 
-from main import ROLE, SEARCH_TABLES, as_person, forgetful_search, rls_migration, rls_problems
+from main import ROLE, ROLE_REFUSED, SEARCH_TABLES, as_person, forgetful_search, rls_migration, rls_problems
 
 DEPOT = "Is the Mill Lane depot being sold"
 
@@ -109,7 +109,9 @@ def test_the_role_ends_even_when_the_block_fails(db):
     assert db.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
 
 
-@pytest.mark.parametrize("bad", ["officers,service:property", "Officers", "service:", "committee:cabinet ", ""])
+@pytest.mark.parametrize(
+    "bad", ["officers,service:property", "Officers", "service:", "committee:cabinet ", "", "officers\n", " officers"]
+)
 def test_a_group_name_that_could_add_a_group_is_refused(db, bad):
     with pytest.raises(ValueError) as caught:
         with as_person(db, [bad]):
@@ -157,6 +159,50 @@ def test_a_new_table_the_role_can_read_is_reported(db):
         "drafts: row-level security is not enabled",
         "drafts: row-level security is not forced",
     ]
+
+
+def test_a_partitioned_table_the_role_can_read_is_reported(db):
+    db.execute("CREATE TABLE drafts_by_year (year integer) PARTITION BY RANGE (year)")
+    db.execute(f"GRANT SELECT ON drafts_by_year TO {ROLE}")
+    assert rls_problems(db) == [
+        "drafts_by_year: row-level security is not enabled",
+        "drafts_by_year: row-level security is not forced",
+    ]
+
+
+@pytest.mark.parametrize("power", ["BYPASSRLS", "SUPERUSER", "LOGIN", "INHERIT", "CREATEDB", "CREATEROLE"])
+def test_an_existing_role_with_a_power_it_must_not_have_is_refused(db, power):
+    # Roles belong to the whole server, so a role of that name may already exist, made by someone else.
+    undo = {"SUPERUSER": "NOSUPERUSER", "LOGIN": "NOLOGIN", "INHERIT": "NOINHERIT"}.get(power, "NO" + power)
+    db.execute(f"ALTER ROLE {ROLE} {power}")
+    try:
+        with pytest.raises(psycopg.Error) as caught:
+            db.execute(rls_migration())
+        assert ROLE_REFUSED in str(caught.value)
+    finally:
+        db.execute(f"ALTER ROLE {ROLE} {undo}")
+    assert rls_problems(db) == []
+
+
+def test_an_existing_role_that_is_a_member_of_another_role_is_refused(db):
+    db.execute("CREATE ROLE acme_powerful NOLOGIN")
+    db.execute(f"GRANT acme_powerful TO {ROLE}")
+    try:
+        with pytest.raises(psycopg.Error) as caught:
+            db.execute(rls_migration())
+        assert ROLE_REFUSED in str(caught.value)
+    finally:
+        db.execute(f"REVOKE acme_powerful FROM {ROLE}")
+        db.execute("DROP ROLE acme_powerful")
+
+
+def test_the_role_is_made_without_powers(db):
+    row = db.execute(
+        "SELECT rolsuper, rolbypassrls, rolcanlogin, rolinherit, rolcreatedb, rolcreaterole FROM pg_roles "
+        "WHERE rolname = %s",
+        (ROLE,),
+    ).fetchone()
+    assert row == (False, False, False, False, False, False)
 
 
 def test_a_table_the_role_cannot_read_is_not_listed(db):

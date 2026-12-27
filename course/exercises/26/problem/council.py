@@ -55,7 +55,7 @@ CREATE FUNCTION may_see(audience text, allowed text[], groups text[]) RETURNS bo
 LANGUAGE sql IMMUTABLE AS $$
     SELECT CASE audience
         WHEN 'public' THEN true
-        WHEN 'officers' THEN 'officers' = ANY (coalesce(groups, '{}'))
+        WHEN 'officers' THEN coalesce('officers' = ANY (groups), false)
         WHEN 'restricted' THEN coalesce(allowed && groups, false)
         ELSE false
     END

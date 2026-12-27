@@ -20,7 +20,7 @@ from psycopg.pq import TransactionStatus
 from psycopg_pool import ConnectionPool
 
 ROLE = "council_search"
-GROUP_NAME = re.compile(r"^[a-z]+(:[a-z0-9-]+)?$")
+GROUP_NAME = re.compile(r"[a-z]+(:[a-z0-9-]+)?")
 # Who signs the tokens and who they are for: the council's identity provider, and this search service.
 ISSUER = "https://login.acme-council.example"
 AUDIENCE = "acme-council-search"
@@ -29,7 +29,13 @@ INVALID = "the sign-in token is not valid"
 # Step 2.3's lock, given: the search role, and row-level security on the four tables.
 RLS_SQL = f"""
 DO $$ BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}') THEN CREATE ROLE {ROLE} NOLOGIN; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}') THEN
+        CREATE ROLE {ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}' AND (rolsuper OR rolbypassrls OR rolcanlogin
+            OR rolinherit OR rolcreatedb OR rolcreaterole))
+        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = '{ROLE}') THEN
+        RAISE EXCEPTION 'the role {ROLE} exists with powers the search must not have; remove them, or drop the role';
+    END IF;
 END $$;
 DO $$ BEGIN EXECUTE format('GRANT USAGE ON SCHEMA %I TO {ROLE}', current_schema()); END $$;
 GRANT SELECT ON documents, document_versions, passages, passage_embeddings TO {ROLE};
@@ -62,7 +68,7 @@ def create_locked_council(conn: Connection) -> None:
 def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
     """Step 2.3's as_person, given: the search role and the person's groups, for one transaction only."""
     for group in groups:
-        if not GROUP_NAME.match(group):
+        if not GROUP_NAME.fullmatch(group):
             raise ValueError("a group name is lower-case letters, then optionally ':' and letters, digits or hyphens")
     with conn.transaction():
         conn.execute(f"SET LOCAL ROLE {ROLE}")
@@ -127,7 +133,7 @@ def groups_from_token(token: str, key: str) -> list[str]:
     - A token PyJWT refuses (`jwt.InvalidTokenError`): raise PermissionError(INVALID) from None, so that neither the
       token nor PyJWT's message, which can quote it, reaches a log.
     - The "groups" claim: missing means no groups, []; otherwise it must be a list of strings that each match
-      GROUP_NAME, or the token is invalid. Return the groups sorted, without repeats.
+      GROUP_NAME as a whole (`fullmatch`), or the token is invalid. Return the groups sorted, without repeats.
     """
     raise NotImplementedError("Not implemented: groups_from_token")
 

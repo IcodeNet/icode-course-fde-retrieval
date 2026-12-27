@@ -22,7 +22,7 @@ A resident has no memberships at all. They are anyone who is not signed in as st
 - `CASE audience WHEN ... ELSE false END` gives every audience the council does not use the answer false: deny by default, as in step 0.1.
 - `IMMUTABLE` tells PostgreSQL that the same arguments always give the same answer, which lets it use the function freely inside a query.
 
-**NULL is not false.** In SQL, comparing anything with NULL gives NULL, "unknown", not false. `'officers' = ANY (NULL)` is NULL, and so is `allowed && NULL`. A `WHERE` clause drops a row whose condition is NULL, so a search happens to be safe; but `NOT may_see(...)`, a report of who may not see what, or a `CASE` built on it, turns NULL into a wrong answer. The function never returns NULL: `coalesce` turns a missing array into an empty one, or a NULL answer into false.
+**NULL is not false.** In SQL, comparing anything with NULL gives NULL, "unknown", not false. `'officers' = ANY (NULL)` is NULL, and so is `allowed && NULL`. A `WHERE` clause drops a row whose condition is NULL, so a search happens to be safe; but `NOT may_see(...)`, a report of who may not see what, or a `CASE` built on it, turns NULL into a wrong answer. The same happens when the array holds a NULL element and nothing matches: `'officers' = ANY ('{members,NULL}')` is NULL, not false. The function never returns NULL: `coalesce` turns each comparison's NULL answer into false.
 
 **The same rule, tested against the first one.** Step 0.1's rule in Python is the specification. The tests run the SQL function on every combination of six audiences, four lists of allowed groups and six sets of groups, 144 cases, and expect the same answer as Python every time. A rule written twice must be tested as one rule.
 
@@ -85,7 +85,7 @@ explanation: >-
 
 `main.py` holds the tables (`SCHEMA_SQL`), the council's groups and memberships, and six documents: one withdrawn, and one that allows a misspelt group. `create_council` loads them. Write four functions, and read `test_main.py` first:
 
-- `may_see_function()` returns the SQL that creates `may_see(audience, allowed, groups)`, step 0.1's rule as an `IMMUTABLE` SQL function that never returns NULL.
+- `may_see_function()` returns the SQL that creates `may_see(audience, allowed, groups)`, step 0.1's rule as an `IMMUTABLE` SQL function that never returns NULL, even for groups with a NULL element.
 - `groups_of(conn, person)` returns a person's groups, sorted; a resident has none.
 - `visible_documents(conn, groups)` returns the ids of the current documents a person with those groups may see, decided by `may_see` in SQL.
 - `unknown_groups(conn)` returns every (document, group) where a document allows a group that does not exist. `unnest` turns an array into rows ([array functions](https://www.postgresql.org/docs/current/functions-array.html)).

@@ -296,7 +296,7 @@ PLANTED = [
     (
         "20",
         "the officers rule can answer NULL",
-        "WHEN 'officers' THEN 'officers' = ANY (coalesce(groups, '{}'))",
+        "WHEN 'officers' THEN coalesce('officers' = ANY (groups), false)",
         "WHEN 'officers' THEN 'officers' = ANY (groups)",
     ),
     (
@@ -382,7 +382,7 @@ PLANTED = [
         'conn.execute(f"SET LOCAL ROLE {ROLE}")',
         'conn.execute(f"SET ROLE {ROLE}")',
     ),
-    ("24", "group names are not checked", "        if not GROUP_NAME.match(group):\n", "        if False:\n"),
+    ("24", "group names are not checked", "        if not GROUP_NAME.fullmatch(group):\n", "        if False:\n"),
     ("24", "a role that can change a table is not reported", "        if writes:\n", "        if False:\n"),
     (
         "26",
@@ -394,7 +394,7 @@ PLANTED = [
     (
         "26",
         "the groups' shape is not checked",
-        "if not isinstance(groups, list) or not all(isinstance(g, str) and GROUP_NAME.match(g) for g in groups):",
+        "if not isinstance(groups, list) or not all(isinstance(g, str) and GROUP_NAME.fullmatch(g) for g in groups):",
         "if not isinstance(groups, list):",
     ),
     (
@@ -449,6 +449,20 @@ PLANTED = [
         "the log keeps titles",
         '"results": [f"{hit.document}#{hit.anchor}" for hit in results.hits],',
         '"results": [f"{hit.title}#{hit.anchor}" for hit in results.hits],',
+    ),
+    (
+        "24",
+        "a group name with a line break passes",
+        "        if not GROUP_NAME.fullmatch(group):\n",
+        '        if not re.match(r"^[a-z]+(:[a-z0-9-]+)?$", group):\n',
+    ),
+    ("24", "partitioned tables are not checked", "AND c.relkind IN ('r', 'p') ", "AND c.relkind = 'r' "),
+    ("24", "an existing role is adopted by its name alone", "RAISE EXCEPTION '{ROLE_REFUSED}';", "NULL;"),
+    (
+        "26",
+        "a group name with a line break passes in a token",
+        "isinstance(g, str) and GROUP_NAME.fullmatch(g) for g in groups)",
+        'isinstance(g, str) and re.match(r"^[a-z]+(:[a-z0-9-]+)?$", g) for g in groups)',
     ),
 ]
 

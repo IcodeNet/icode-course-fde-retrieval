@@ -12,7 +12,7 @@ A council needs the rule kept in a place that every query passes through, whoeve
 
 **Who it does not apply to.** Row-level security never limits a superuser, or a role with the `BYPASSRLS` attribute. It does not limit a table's owner either, unless the table also has `FORCE ROW LEVEL SECURITY`. PGlite's connections, like many applications' connections, run as the superuser "postgres". So the search runs its queries as a different role, `council_search`:
 
-- `CREATE ROLE council_search NOLOGIN`: a role nobody can log in as; the search switches to it.
+- `CREATE ROLE council_search NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`: a role nobody can log in as, with no power beyond what it is granted; the search switches to it. Roles belong to the whole server, so a role of that name may exist already, made by someone else, perhaps with `BYPASSRLS`. The migration adopts an existing role only when it has none of those powers and is a member of no other role, and refuses otherwise: a role found by its name alone could bypass every policy.
 - `GRANT SELECT` on the four tables, and nothing else: it cannot insert, update or delete, so a mistake cannot change the data either.
 - `FORCE ROW LEVEL SECURITY` as well as `ENABLE`, so that the rule holds even for a query run as the owner.
 
@@ -20,9 +20,9 @@ A council needs the rule kept in a place that every query passes through, whoeve
 
 **One transaction, then back to normal.** `as_person` opens a transaction, runs `SET LOCAL ROLE council_search`, and sets `app.groups` with `true` for "local". Both end when the transaction ends, whether it commits or fails, so the connection is the superuser again, with no groups, before anything else uses it ([SET ROLE](https://www.postgresql.org/docs/current/sql-set-role.html), [configuration functions](https://www.postgresql.org/docs/current/functions-admin.html)). Step 2.4 shows what goes wrong on a shared connection when a setting is made for the whole session instead.
 
-**A comma would add a group.** The setting is a list joined with commas. A group name that contains a comma, such as `"officers,committee:cabinet"`, would turn into two groups. `as_person` checks every name against the council's pattern before setting anything, and refuses one that does not match.
+**A comma would add a group.** The setting is a list joined with commas. A group name that contains a comma, such as `"officers,committee:cabinet"`, would turn into two groups. `as_person` checks every name against the council's pattern before setting anything, and refuses one that does not match. It checks the whole name with `fullmatch`: in a Python pattern, `$` also matches just before a final line break, so `"officers\n"` would pass a `match` with `$`.
 
-**Checking the lock is on.** A new table added next year, readable by the search role and without a policy, is a hole. `rls_problems` asks PostgreSQL's catalogue (`pg_class`, and `has_table_privilege`) about every table in the schema that `council_search` can read: is row-level security enabled, is it forced, and can the role change it? An empty list means safe. It belongs in the test suite, so that the hole is found when the table is added.
+**Checking the lock is on.** A new table added next year, readable by the search role and without a policy, is a hole. `rls_problems` asks PostgreSQL's catalogue (`pg_class`, and `has_table_privilege`) about every table in the schema that `council_search` can read, ordinary and partitioned (a partitioned table's policies apply to its partitions when it is queried): is row-level security enabled, is it forced, and can the role change it? An empty list means safe. It belongs in the test suite, so that the hole is found when the table is added.
 
 ## Check questions
 

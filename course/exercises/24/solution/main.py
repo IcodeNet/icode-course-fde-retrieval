@@ -13,7 +13,11 @@ from database import Connection, fresh_schema, pglite
 
 ROLE = "council_search"
 SEARCH_TABLES = ("documents", "document_versions", "passages", "passage_embeddings")
-GROUP_NAME = re.compile(r"^[a-z]+(:[a-z0-9-]+)?$")
+GROUP_NAME = re.compile(r"[a-z]+(:[a-z0-9-]+)?")
+ROLE_REFUSED = (
+    "the role council_search exists with powers the search must not have; "
+    "remove them, or drop the role, and run this again"
+)
 
 
 def forgetful_search(conn: Connection, query: str, k: int = 10) -> list[str]:
@@ -30,8 +34,11 @@ def forgetful_search(conn: Connection, query: str, k: int = 10) -> list[str]:
 def rls_migration() -> str:
     """The SQL that adds the second lock. It can run again on the same server: roles belong to the whole server.
 
-    1. Create the role ROLE ("council_search"), which cannot log in (NOLOGIN), if it does not exist (a DO block that
-       checks pg_roles).
+    1. In a DO block: create the role ROLE ("council_search") if pg_roles has no such role, as
+       NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE. If it exists already, adopt it only when it
+       has none of those powers (rolsuper, rolbypassrls, rolcanlogin, rolinherit, rolcreatedb, rolcreaterole are all
+       false) and is a member of no other role (pg_auth_members); otherwise RAISE EXCEPTION with ROLE_REFUSED. A role
+       found by its name alone could bypass every policy.
     2. Let it use the current schema (`GRANT USAGE ON SCHEMA`, built with format('%I', current_schema()) in a DO
        block) and read the four SEARCH_TABLES (`GRANT SELECT`). Nothing else: it cannot insert, update or delete.
     3. On each of the four tables, `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`.
@@ -44,8 +51,15 @@ def rls_migration() -> str:
     """
     tables = ", ".join(SEARCH_TABLES)
     lines = [
-        f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}') "
-        f"THEN CREATE ROLE {ROLE} NOLOGIN; END IF; END $$;",
+        f"""DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}') THEN
+        CREATE ROLE {ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}' AND (rolsuper OR rolbypassrls OR rolcanlogin
+            OR rolinherit OR rolcreatedb OR rolcreaterole))
+        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = '{ROLE}') THEN
+        RAISE EXCEPTION '{ROLE_REFUSED}';
+    END IF;
+END $$;""",
         f"DO $$ BEGIN EXECUTE format('GRANT USAGE ON SCHEMA %I TO {ROLE}', current_schema()); END $$;",
         f"GRANT SELECT ON {tables} TO {ROLE};",
     ]
@@ -69,7 +83,8 @@ def rls_migration() -> str:
 def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
     """Run the block as the search role, for a person with `groups`, in one transaction.
 
-    - Check every group name against GROUP_NAME first: a name that does not match raises
+    - Check every group name against GROUP_NAME first, the whole name (`fullmatch`: `$` in a pattern also matches
+      before a final line break, so "officers\n" would pass a `match` with `$`). A name that does not match raises
       ValueError("a group name is lower-case letters, then optionally ':' and letters, digits or hyphens"). A comma
       in a name would add a group to the setting.
     - Inside one transaction: `SET LOCAL ROLE council_search`, then set `app.groups` to the names joined with commas,
@@ -77,7 +92,7 @@ def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
       afterwards, whatever happened inside.
     """
     for group in groups:
-        if not GROUP_NAME.match(group):
+        if not GROUP_NAME.fullmatch(group):
             raise ValueError("a group name is lower-case letters, then optionally ':' and letters, digits or hyphens")
     with conn.transaction():
         conn.execute(f"SET LOCAL ROLE {ROLE}")
@@ -91,13 +106,14 @@ def rls_problems(conn: Connection) -> list[str]:
     - "<table>: row-level security is not enabled"
     - "<table>: row-level security is not forced"
     - "<table>: council_search can change it" (it has INSERT, UPDATE or DELETE)
-    A table council_search cannot read is not listed.
+    Ordinary tables and partitioned tables (relkind 'r' and 'p') are checked. A table council_search cannot read is not
+    listed.
     """
     rows = conn.execute(
         "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity, "
         "has_table_privilege(%(role)s, c.oid, 'INSERT') OR has_table_privilege(%(role)s, c.oid, 'UPDATE') "
         "OR has_table_privilege(%(role)s, c.oid, 'DELETE') "
-        "FROM pg_class c WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r' "
+        "FROM pg_class c WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') "
         "AND has_table_privilege(%(role)s, c.oid, 'SELECT')",
         {"role": ROLE},
     ).fetchall()

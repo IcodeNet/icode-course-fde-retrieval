@@ -41,11 +41,19 @@ def step_0_1(audience, allowed, groups):
 
 AUDIENCES = ["public", "officers", "restricted", "Public", "internal", ""]
 ALLOWED = [[], ["committee:cabinet"], ["committee:cabinet", "service:property"], ["officers"]]
-GROUP_SETS = [None, [], ["officers"], ["members", "committee:cabinet"], ["service:property"], ["Officers"]]
+GROUP_SETS = [
+    None,
+    [],
+    ["officers"],
+    ["members", "committee:cabinet"],
+    ["service:property"],
+    ["Officers"],
+    [None, "members"],
+]
 
 
 def test_the_sql_function_agrees_with_step_0_1(db):
-    # Every combination of six audiences, four allowed lists and six sets of groups: 144 cases.
+    # Every combination of six audiences, four allowed lists and seven sets of groups: 168 cases.
     for audience, allowed, groups in itertools.product(AUDIENCES, ALLOWED, GROUP_SETS):
         assert may_see(db, audience, allowed, groups) is step_0_1(audience, allowed, groups), (
             audience,
@@ -58,6 +66,14 @@ def test_no_groups_at_all_is_a_resident_and_never_null(db):
     for audience in ("officers", "restricted", "internal"):
         assert may_see(db, audience, ["committee:cabinet"], None) is False
     assert may_see(db, "public", [], None) is True
+
+
+def test_a_null_element_among_the_groups_never_makes_the_answer_null(db):
+    # ANY and && give NULL, not false, when nothing matches and the array holds a NULL element.
+    assert may_see(db, "officers", [], [None, "members"]) is False
+    assert may_see(db, "restricted", ["committee:cabinet"], [None, "members"]) is False
+    assert may_see(db, "officers", [], [None, "officers"]) is True
+    assert may_see(db, "restricted", ["committee:cabinet"], ["committee:cabinet", None]) is True
 
 
 def test_the_function_is_immutable(db):
