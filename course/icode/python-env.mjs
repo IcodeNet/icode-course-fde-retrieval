@@ -32,6 +32,11 @@ export const LIBRARIES = {
   // Module 2: a pool of connections, and PyJWT, which checks the signed sign-in tokens that carry a person's groups.
   "psycopg-pool": "psycopg_pool",
   pyjwt: "jwt",
+  // Module 3: httpx calls Microsoft Graph (played by recorded responses in the tests), pypdf and python-docx read the
+  // council's PDF and Word papers.
+  httpx: "httpx",
+  pypdf: "pypdf",
+  "python-docx": "docx",
 };
 // PGlite, the course's database for tests: npm packages that `npm run setup` installs into course/node_modules, and the
 // script that serves one in-memory database to a test (icode/pglite-server.mjs).

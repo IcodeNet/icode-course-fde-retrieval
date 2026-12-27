@@ -1,0 +1,151 @@
+{
+ "_about": "Invented for the course: a nightly export from acme-council's committee management system. Every meeting, item, paper, figure and place is invented.",
+ "meetings": [
+  {
+   "id": "CAB-2026-11-07",
+   "committee": "cabinet",
+   "date": "2026-11-07",
+   "items": [
+    {
+     "number": 5,
+     "title": "Garden waste charges for 2027",
+     "papers": [
+      {
+       "id": "CAB-2026-11-07-05",
+       "title": "Garden waste charges for 2027",
+       "paragraphs": [
+        "Cabinet is asked to keep the garden waste charge at 52 pounds a year for 2027.",
+        "The charge has not changed since 2025."
+       ]
+      }
+     ]
+    },
+    {
+     "number": 6,
+     "title": "Disposal of land at Mill Lane depot",
+     "exemption": {
+      "paragraph": 3,
+      "until": null,
+      "public_title": "Property matter in the east of the district"
+     },
+     "also": [
+      "service:property"
+     ],
+     "papers": [
+      {
+       "id": "CAB-2026-11-07-06",
+       "title": "Disposal of land at Mill Lane depot",
+       "paragraphs": [
+        "Cabinet is asked to agree the sale of the Mill Lane depot site.",
+        "The highest offer for the site is under review."
+       ]
+      }
+     ]
+    },
+    {
+     "number": 7,
+     "title": "Leisure centre contract extension",
+     "exemption": {
+      "paragraph": 3,
+      "until": "2027-01-31",
+      "public_title": "Contract matter: leisure services"
+     },
+     "also": [
+      "service:leisure"
+     ],
+     "papers": [
+      {
+       "id": "CAB-2026-11-07-07",
+       "title": "Leisure centre contract extension",
+       "paragraphs": [
+        "Cabinet is asked to extend the leisure centre contract by two years.",
+        "The operator's prices for the extension are commercially sensitive until the contract is signed."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PLN-2026-12-03",
+   "committee": "planning",
+   "date": "2026-12-03",
+   "items": [
+    {
+     "number": 4,
+     "title": "Application 26/0412: flats on Station Road",
+     "papers": [
+      {
+       "id": "PLN-2026-12-03-04",
+       "title": "Application 26/0412: flats on Station Road",
+       "paragraphs": [
+        "The application is for twelve flats on the former garage site on Station Road.",
+        "Officers recommend approval with conditions."
+       ]
+      }
+     ]
+    },
+    {
+     "number": 5,
+     "title": "Enforcement notice: land at Church Street",
+     "exemption": {
+      "paragraph": 6,
+      "until": "2026-12-20",
+      "public_title": "Planning enforcement matter"
+     },
+     "papers": [
+      {
+       "id": "PLN-2026-12-03-05",
+       "title": "Enforcement notice: land at Church Street",
+       "paragraphs": [
+        "The committee is asked to authorise an enforcement notice for the land at Church Street."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LIC-2026-12-10",
+   "committee": "licensing",
+   "date": "2026-12-10",
+   "items": [
+    {
+     "number": 3,
+     "title": "Review of a premises licence: The Old Mill",
+     "exemption": {
+      "paragraph": 1,
+      "until": null,
+      "public_title": "Licensing review"
+     },
+     "also": [
+      "service:licensing"
+     ],
+     "papers": [
+      {
+       "id": "LIC-2026-12-10-03",
+       "title": "Review of a premises licence: The Old Mill",
+       "paragraphs": [
+        "The review follows complaints from neighbours about late noise."
+       ]
+      }
+     ]
+    },
+    {
+     "number": 4,
+     "title": "Taxi fares for 2027",
+     "papers": [
+      {
+       "id": "LIC-2026-12-10-04",
+       "title": "Taxi fares for 2027",
+       "paragraphs": [
+        "The committee is asked to approve a two per cent rise in taxi fares."
+       ],
+       "withdrawn": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -45,12 +45,18 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `26` | 2.4 | One request, one identity, one pooled connection |
 | `28` | 2.5 | Leaks around the passage |
 | `29` | 2.6 | Recap: what we learned (Module 2) |
+| `30` | 3.1 | A connector contract |
+| `32` | 3.2 | SharePoint through Microsoft Graph |
+| `34` | 3.3 | The committee system's export |
+| `36` | 3.4 | From PDF and Word to cited paragraphs |
+| `38` | 3.5 | What arrives is untrusted |
+| `39` | 3.6 | Recap: what we learned (Module 3) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 3 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 4 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
 
-The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, and `21`, `23`, `25` and `27` for Module 2.
+The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, and `31`, `33`, `35` and `37` for Module 3.
 
-The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it).
+The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it). The steps of Module 3 share `connector.py`, the connector contract of step 3.1, in the same way.
 
 ## Plan the course
 

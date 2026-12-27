@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "SharePoint through Microsoft Graph",
+  "description": "Bring acme-council's policy library in through Microsoft Graph's delta query, played by recorded responses: every page before the delta link is kept, Retry-After obeyed, an expired link as a full resync, and permissions mapped only through the council's group map, with what cannot be mapped reported.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement get_json, access_from_permissions and sync in main.py, then run the tests."
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "What arrives is untrusted",
+  "description": "Check every delivery before it is stored: refuse files that are empty, too large, of the wrong type or a zip bomb, flag personal data in public documents for a person to review, and clean and mark paragraphs written to instruct a language model.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement sniff_type, file_problem, personal_data, mark_instructions and verdict in main.py, then run the tests."
+}

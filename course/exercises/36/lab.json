@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "From PDF and Word to cited paragraphs",
+  "description": "Read the council's invented PDF and Word papers into headings and paragraphs, without running headers, page numbers or broken words, with tables kept and scans refused, and give each paragraph an anchor that stays the same while its words do.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement pdf_blocks, docx_blocks and anchor_passages in main.py, then run the tests."
+}

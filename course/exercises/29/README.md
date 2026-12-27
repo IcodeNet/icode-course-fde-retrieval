@@ -82,4 +82,4 @@ explanation: >-
 - [PyJWT](https://pyjwt.readthedocs.io/en/stable/) and [psycopg_pool](https://www.psycopg.org/psycopg3/docs/advanced/pool.html)
 - [Per-user security trimming](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/37/README.md) in the Azure AI Search labs, the same rule on a cloud search service
 
-**Next:** Module 3, connectors to the customer's document stores, brings documents and their permissions in from the council's systems. It is coming soon, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
+**Next:** Module 3, connectors to the customer's document stores, brings documents and their permissions in from the council's systems, starting with step 3.1, a connector contract.
