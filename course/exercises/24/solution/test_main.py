@@ -8,8 +8,19 @@ per test schema on the same PGlite.
 import psycopg
 import pytest
 from council import CABINET, HOUSING, POLICY, PROPERTY, RESIDENT, create_council
+from database import fresh_schema, pglite
 
-from main import ROLE, ROLE_REFUSED, SEARCH_TABLES, as_person, forgetful_search, rls_migration, rls_problems
+from main import (
+    IN_TRANSACTION,
+    ROLE,
+    ROLE_REFUSED,
+    SEARCH_TABLES,
+    VIEW_PROBLEM,
+    as_person,
+    forgetful_search,
+    rls_migration,
+    rls_problems,
+)
 
 DEPOT = "Is the Mill Lane depot being sold"
 
@@ -78,11 +89,34 @@ def test_no_setting_at_all_means_a_resident(db):
     assert ids == visible(db, RESIDENT)
 
 
+def test_no_setting_ever_made_in_the_session_means_a_resident():
+    # A new database, so app.groups has never been set in this session: the policy must read it with missing_ok.
+    with pglite() as url, fresh_schema(url) as fresh:
+        create_council(fresh)
+        fresh.execute(rls_migration())
+        try:
+            with fresh.transaction():
+                fresh.execute(f"SET LOCAL ROLE {ROLE}")
+                ids = {d for (d,) in fresh.execute("SELECT id FROM documents").fetchall()}
+        except psycopg.Error:
+            pytest.fail("the policy must read app.groups with current_setting('app.groups', true)")
+        assert ids == visible(fresh, RESIDENT)
+
+
+def test_as_person_refuses_to_run_inside_an_open_transaction(db):
+    with db.transaction():
+        with pytest.raises(RuntimeError) as caught:
+            with as_person(db, PROPERTY):
+                pass
+        assert str(caught.value) == IN_TRANSACTION
+        assert current_user(db) == "postgres"
+
+
 def test_the_search_role_cannot_change_anything(db):
     for statement in (
         "UPDATE documents SET audience = 'public'",
         "DELETE FROM passages",
-        "INSERT INTO groups_that_do_not_exist VALUES (1)",
+        "INSERT INTO documents (id, title, audience) VALUES ('PUB-NEW-01', 'New', 'public')",
     ):
         with pytest.raises(psycopg.Error):
             with as_person(db, PROPERTY):
@@ -126,8 +160,6 @@ def test_a_group_name_that_could_add_a_group_is_refused(db, bad):
 
 
 def test_the_migration_can_run_again_in_another_schema(db, pglite_url):
-    from database import fresh_schema
-
     with fresh_schema(pglite_url) as other:
         create_council(other)
         other.execute(rls_migration())
@@ -203,6 +235,62 @@ def test_the_role_is_made_without_powers(db):
         (ROLE,),
     ).fetchone()
     assert row == (False, False, False, False, False, False)
+
+
+def test_a_view_over_the_documents_is_reported(db):
+    db.execute("CREATE VIEW all_documents AS SELECT * FROM documents")
+    db.execute(f"GRANT SELECT ON all_documents TO {ROLE}")
+    assert rls_problems(db) == [f"all_documents: {VIEW_PROBLEM}"]
+    with as_person(db, RESIDENT):
+        # The view reads as its owner, the superuser, so the policy does not apply: this is the hole it reports.
+        assert db.execute("SELECT count(*) FROM all_documents WHERE audience = 'restricted'").fetchone()[0] > 0
+
+
+def test_a_view_that_reads_as_the_person_is_not_reported(db):
+    db.execute("CREATE VIEW public_documents WITH (security_invoker = true) AS SELECT * FROM documents")
+    db.execute(f"GRANT SELECT ON public_documents TO {ROLE}")
+    assert rls_problems(db) == []
+    with as_person(db, RESIDENT):
+        assert db.execute("SELECT count(*) FROM public_documents WHERE audience = 'restricted'").fetchone() == (0,)
+
+
+def test_a_materialised_view_is_reported(db):
+    db.execute("CREATE MATERIALIZED VIEW document_titles AS SELECT id, title FROM documents")
+    db.execute(f"GRANT SELECT ON document_titles TO {ROLE}")
+    assert rls_problems(db) == [f"document_titles: {VIEW_PROBLEM}"]
+
+
+@pytest.mark.parametrize("privilege", ["UPDATE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"])
+def test_each_privilege_that_changes_a_table_is_reported(db, privilege):
+    if privilege == "MAINTAIN" and int(db.execute("SHOW server_version_num").fetchone()[0]) < 170000:
+        pytest.skip("MAINTAIN exists from PostgreSQL 17")
+    db.execute(f"GRANT {privilege} ON passages TO {ROLE}")
+    try:
+        assert rls_problems(db) == ["passages: council_search can change it"]
+    finally:
+        db.execute(f"REVOKE {privilege} ON passages FROM {ROLE}")
+
+
+@pytest.mark.parametrize(("power", "name"), [("BYPASSRLS", "BYPASSRLS"), ("LOGIN", "LOGIN"), ("INHERIT", "INHERIT")])
+def test_a_power_given_to_the_role_later_is_reported(db, power, name):
+    db.execute(f"ALTER ROLE {ROLE} {power}")
+    try:
+        assert rls_problems(db) == [f"council_search: the role has {name}"]
+    finally:
+        db.execute(f"ALTER ROLE {ROLE} NO{power}")
+
+
+def test_a_role_that_can_act_as_the_search_role_is_reported_and_refused(db):
+    db.execute("CREATE ROLE acme_reporting LOGIN")
+    db.execute(f"GRANT {ROLE} TO acme_reporting")
+    try:
+        assert rls_problems(db) == ["council_search: acme_reporting can act as it"]
+        with pytest.raises(psycopg.Error) as caught:
+            db.execute(rls_migration())
+        assert ROLE_REFUSED in str(caught.value)
+    finally:
+        db.execute(f"REVOKE {ROLE} FROM acme_reporting")
+        db.execute("DROP ROLE acme_reporting")
 
 
 def test_a_table_the_role_cannot_read_is_not_listed(db):

@@ -1,6 +1,7 @@
 """Tests for step 2.5. The council in PGlite (council.py, conftest.py); no network, no key."""
 
 import hashlib
+import hmac
 import json
 
 import pytest
@@ -19,6 +20,7 @@ from main import (
 )
 
 PARKING = "which roads are in the new parking zone"
+KEY = b"acme-test-log-key-not-a-secret"
 POOL = "opening hours of the swimming pool"
 
 
@@ -130,11 +132,11 @@ def test_the_notice_never_counts_what_was_withheld(db):
 
 def test_the_log_holds_ids_and_a_fingerprint_only(db):
     results = results_for(db, POLICY, PARKING)
-    record = log_record("officer-policy-1", ["team:policy", "officers", "officers"], PARKING, results)
+    record = log_record("officer-policy-1", ["team:policy", "officers", "officers"], PARKING, results, KEY)
     assert record == {
         "person": "officer-policy-1",
         "groups": ["officers", "team:policy"],
-        "query_sha256": hashlib.sha256(PARKING.encode("utf-8")).hexdigest(),
+        "query_hmac": hmac.new(KEY, PARKING.encode("utf-8"), "sha256").hexdigest(),
         "query_words": 8,
         "results": ["DRAFT-PKG-001#p1"],
         "nothing_found": False,
@@ -144,22 +146,45 @@ def test_the_log_holds_ids_and_a_fingerprint_only(db):
 def test_the_log_never_holds_the_question_a_title_or_a_paragraph(db):
     question = "My name is Sam Example and I live at 4 Acme Road. Which roads are in the new parking zone?"
     results = results_for(db, POLICY, question)
-    text = json.dumps(log_record("officer-policy-1", POLICY, question, results))
+    text = json.dumps(log_record("officer-policy-1", POLICY, question, results, KEY))
     assert "Sam" not in text and "Acme Road" not in text
     assert "Draft parking" not in text and "Station Road" not in text
 
 
 def test_the_log_records_nothing_found(db):
-    record = log_record("resident-1", RESIDENT, POOL, results_for(db, RESIDENT, POOL))
+    record = log_record("resident-1", RESIDENT, POOL, results_for(db, RESIDENT, POOL), KEY)
     assert record["nothing_found"] is True and record["results"] == []
 
 
 def test_the_fingerprint_of_the_same_question_is_the_same():
     empty = Results(hits=[], notice=NOTHING_FOUND)
-    one = log_record("a", [], "Swimming  POOL hours", empty)
-    two = log_record("b", [], "swimming pool hours", empty)
-    assert (
-        one["query_sha256"]
-        == two["query_sha256"]
-        == hashlib.sha256(normalise("swimming pool hours").encode()).hexdigest()
-    )
+    one = log_record("a", [], "Swimming  POOL hours", empty, KEY)
+    two = log_record("b", [], "swimming pool hours", empty, KEY)
+    assert one["query_hmac"] == two["query_hmac"]
+    assert one["query_hmac"] == hmac.new(KEY, normalise("swimming pool hours").encode(), "sha256").hexdigest()
+    assert one["query_words"] == 3
+
+
+def test_the_fingerprint_cannot_be_reversed_by_hashing_a_guess():
+    record = log_record("a", [], PARKING, Results(hits=[], notice=NOTHING_FOUND), KEY)
+    assert record["query_hmac"] != hashlib.sha256(PARKING.encode("utf-8")).hexdigest()
+    other = log_record("a", [], PARKING, Results(hits=[], notice=NOTHING_FOUND), b"another-key-for-the-log")
+    assert other["query_hmac"] != record["query_hmac"]
+
+
+def test_an_empty_log_key_is_refused():
+    with pytest.raises(ValueError) as caught:
+        log_record("a", [], PARKING, Results(hits=[], notice=NOTHING_FOUND), b"")
+    assert str(caught.value) == "the log key is empty"
+
+
+def test_suggestions_match_the_start_of_a_title_only(db):
+    assert suggest_titles(db, POLICY, "parking") == []
+
+
+def test_a_hit_exactly_at_the_threshold_is_evidence(db, monkeypatch):
+    import main
+
+    [best] = search_hits(db, RESIDENT, "Is the Mill Lane depot being sold", 1)
+    monkeypatch.setattr(main, "MIN_SIMILARITY", best.similarity)
+    assert results_for(db, RESIDENT, "Is the Mill Lane depot being sold", k=1).hits == [best]

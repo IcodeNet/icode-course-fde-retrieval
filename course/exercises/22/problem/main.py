@@ -76,7 +76,7 @@ def search(
 def count_results(conn: Connection, groups: list[str], query: str, min_similarity: float) -> int:
     """How many current paragraphs a person with `groups` may see whose similarity to `query` is at least
     `min_similarity`. The count obeys the same permission filter as the results: "About 180 results" for a resident
-    who is shown 30 tells them that 150 exist that they may not see.
+    who is shown 31 tells them that about 149 exist that they may not see.
     """
     raise NotImplementedError("Not implemented: count_results")
 

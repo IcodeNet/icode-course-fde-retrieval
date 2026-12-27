@@ -10,6 +10,7 @@ from contextlib import contextmanager
 
 from council import MODEL, PROPERTY, RESIDENT, create_council, vector_of
 from database import Connection, fresh_schema, pglite
+from psycopg.pq import TransactionStatus
 
 ROLE = "council_search"
 SEARCH_TABLES = ("documents", "document_versions", "passages", "passage_embeddings")
@@ -18,6 +19,14 @@ ROLE_REFUSED = (
     "the role council_search exists with powers the search must not have; "
     "remove them, or drop the role, and run this again"
 )
+IN_TRANSACTION = (
+    "as_person needs a connection with no open transaction: inside one, SET LOCAL would last until that one ends"
+)
+VIEW_PROBLEM = "a view reads as its owner, not through row-level security"
+# Privileges that let a role change a table, or bypass its policies, beside reading it. TRUNCATE ignores row-level
+# security. MAINTAIN exists from PostgreSQL 17.
+CHANGES = ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
+POWERS = {"rolsuper": "SUPERUSER", "rolbypassrls": "BYPASSRLS", "rolcanlogin": "LOGIN", "rolinherit": "INHERIT"}
 
 
 def forgetful_search(conn: Connection, query: str, k: int = 10) -> list[str]:
@@ -37,8 +46,9 @@ def rls_migration() -> str:
     1. In a DO block: create the role ROLE ("council_search") if pg_roles has no such role, as
        NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE. If it exists already, adopt it only when it
        has none of those powers (rolsuper, rolbypassrls, rolcanlogin, rolinherit, rolcreatedb, rolcreaterole are all
-       false) and is a member of no other role (pg_auth_members); otherwise RAISE EXCEPTION with ROLE_REFUSED. A role
-       found by its name alone could bypass every policy.
+       false), is a member of no other role, and no role is a member of it (pg_auth_members, both ways); otherwise
+       RAISE EXCEPTION with ROLE_REFUSED. A role found by its name alone could bypass every policy, and a login that
+       is a member of it could read as it.
     2. Let it use the current schema (`GRANT USAGE ON SCHEMA`, built with format('%I', current_schema()) in a DO
        block) and read the four SEARCH_TABLES (`GRANT SELECT`). Nothing else: it cannot insert, update or delete.
     3. On each of the four tables, `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`.
@@ -56,7 +66,8 @@ def rls_migration() -> str:
         CREATE ROLE {ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
     ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}' AND (rolsuper OR rolbypassrls OR rolcanlogin
             OR rolinherit OR rolcreatedb OR rolcreaterole))
-        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = '{ROLE}') THEN
+        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = '{ROLE}')
+        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE r.rolname = '{ROLE}') THEN
         RAISE EXCEPTION '{ROLE_REFUSED}';
     END IF;
 END $$;""",
@@ -87,6 +98,9 @@ def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
       before a final line break, so "officers\n" would pass a `match` with `$`). A name that does not match raises
       ValueError("a group name is lower-case letters, then optionally ':' and letters, digits or hyphens"). A comma
       in a name would add a group to the setting.
+    - The connection must have no open transaction (`conn.info.transaction_status` is IDLE); otherwise raise
+      RuntimeError(IN_TRANSACTION). Inside an outer transaction, psycopg's `transaction()` is only a savepoint, and
+      SET LOCAL lasts until the outer transaction ends, after the block.
     - Inside one transaction: `SET LOCAL ROLE council_search`, then set `app.groups` to the names joined with commas,
       with `set_config('app.groups', %s, true)`. Both end with the transaction, so the connection is itself again
       afterwards, whatever happened inside.
@@ -94,6 +108,8 @@ def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
     for group in groups:
         if not GROUP_NAME.fullmatch(group):
             raise ValueError("a group name is lower-case letters, then optionally ':' and letters, digits or hyphens")
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        raise RuntimeError(IN_TRANSACTION)
     with conn.transaction():
         conn.execute(f"SET LOCAL ROLE {ROLE}")
         conn.execute("SELECT set_config('app.groups', %s, true)", (",".join(groups),))
@@ -101,30 +117,56 @@ def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
 
 
 def rls_problems(conn: Connection) -> list[str]:
-    """Every table in the current schema that council_search can read, checked, as sorted lines; [] means safe.
+    """Every way round the second lock that the catalogue shows, as sorted lines; [] means none was found.
 
-    - "<table>: row-level security is not enabled"
-    - "<table>: row-level security is not forced"
-    - "<table>: council_search can change it" (it has INSERT, UPDATE or DELETE)
-    Ordinary tables and partitioned tables (relkind 'r' and 'p') are checked. A table council_search cannot read is not
-    listed.
+    For each relation in the current schema that council_search can read (`has_table_privilege(..., 'SELECT')`):
+    - a table or partitioned table (pg_class.relkind 'r' or 'p'):
+      "<name>: row-level security is not enabled" and "<name>: row-level security is not forced";
+    - a view (relkind 'v') without the option security_invoker set to true, or any materialised view (relkind 'm'):
+      "<name>: " + VIEW_PROBLEM, because it reads its tables as its owner;
+    - any of them, when the role has any privilege in CHANGES, or MAINTAIN on PostgreSQL 17 or later
+      (server_version_num 170000): "<name>: council_search can change it".
+    For the role itself, from pg_roles and pg_auth_members:
+    - "council_search: the role has <POWER>" for each of rolsuper, rolbypassrls, rolcanlogin, rolinherit that is true,
+      named as in POWERS;
+    - "council_search: <role> can act as it" for each role that is a member of it;
+    - "council_search: it is a member of <role>" for each role it is a member of.
     """
+    row = conn.execute("SHOW server_version_num").fetchone()
+    assert row is not None
+    changes = [*CHANGES, *(["MAINTAIN"] if int(row[0]) >= 170000 else [])]
+    can_change = " OR ".join(f"has_table_privilege(%(role)s, c.oid, '{name}')" for name in changes)
     rows = conn.execute(
-        "SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity, "
-        "has_table_privilege(%(role)s, c.oid, 'INSERT') OR has_table_privilege(%(role)s, c.oid, 'UPDATE') "
-        "OR has_table_privilege(%(role)s, c.oid, 'DELETE') "
-        "FROM pg_class c WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') "
-        "AND has_table_privilege(%(role)s, c.oid, 'SELECT')",
+        "SELECT c.relname, c.relkind, c.relrowsecurity, c.relforcerowsecurity, coalesce(c.reloptions, '{}'), "
+        + can_change
+        + " FROM pg_class c WHERE c.relnamespace = current_schema()::regnamespace "
+        "AND c.relkind IN ('r', 'p', 'v', 'm') AND has_table_privilege(%(role)s, c.oid, 'SELECT')",
         {"role": ROLE},
     ).fetchall()
     problems: list[str] = []
-    for table, enabled, forced, writes in rows:
-        if not enabled:
-            problems.append(f"{table}: row-level security is not enabled")
-        if not forced:
-            problems.append(f"{table}: row-level security is not forced")
+    for name, kind, enabled, forced, options, writes in rows:
+        if kind in ("r", "p"):
+            if not enabled:
+                problems.append(f"{name}: row-level security is not enabled")
+            if not forced:
+                problems.append(f"{name}: row-level security is not forced")
+        invoker = any(str(option).lower() in ("security_invoker=true", "security_invoker=on") for option in options)
+        if kind == "m" or (kind == "v" and not invoker):
+            problems.append(f"{name}: {VIEW_PROBLEM}")
         if writes:
-            problems.append(f"{table}: council_search can change it")
+            problems.append(f"{name}: council_search can change it")
+    powers = conn.execute(
+        "SELECT rolsuper, rolbypassrls, rolcanlogin, rolinherit FROM pg_roles WHERE rolname = %s", (ROLE,)
+    ).fetchone()
+    if powers is not None:
+        problems += [f"{ROLE}: the role has {POWERS[key]}" for key, value in zip(POWERS, powers, strict=True) if value]
+    members = conn.execute(
+        "SELECT m.rolname, g.rolname FROM pg_auth_members a JOIN pg_roles m ON m.oid = a.member "
+        "JOIN pg_roles g ON g.oid = a.roleid WHERE m.rolname = %(role)s OR g.rolname = %(role)s",
+        {"role": ROLE},
+    ).fetchall()
+    for member, group in members:
+        problems.append(f"{ROLE}: it is a member of {group}" if member == ROLE else f"{ROLE}: {member} can act as it")
     return sorted(problems)
 
 

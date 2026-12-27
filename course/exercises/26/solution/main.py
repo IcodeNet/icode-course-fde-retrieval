@@ -25,6 +25,14 @@ GROUP_NAME = re.compile(r"[a-z]+(:[a-z0-9-]+)?")
 ISSUER = "https://login.acme-council.example"
 AUDIENCE = "acme-council-search"
 INVALID = "the sign-in token is not valid"
+# A set-up mistake, not a bad token: RFC 7518, section 3.2, asks for an HS256 key of at least 256 bits, 32 bytes.
+KEY_TOO_SHORT = "the signing key is shorter than 32 bytes, the least HS256 allows: fix the service's set-up"
+# The longest a token may be valid for, from when it was issued: a token for a hundred years is a forged one, or a
+# mistake, either way not a sign-in.
+MAX_TOKEN_SECONDS = 60 * 60
+IN_TRANSACTION = (
+    "as_person needs a connection with no open transaction: inside one, SET LOCAL would last until that one ends"
+)
 
 # Step 2.3's lock, given: the search role, and row-level security on the four tables.
 RLS_SQL = f"""
@@ -33,7 +41,8 @@ DO $$ BEGIN
         CREATE ROLE {ROLE} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
     ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}' AND (rolsuper OR rolbypassrls OR rolcanlogin
             OR rolinherit OR rolcreatedb OR rolcreaterole))
-        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = '{ROLE}') THEN
+        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member WHERE r.rolname = '{ROLE}')
+        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE r.rolname = '{ROLE}') THEN
         RAISE EXCEPTION 'the role {ROLE} exists with powers the search must not have; remove them, or drop the role';
     END IF;
 END $$;
@@ -70,6 +79,8 @@ def as_person(conn: Connection, groups: list[str]) -> Iterator[Connection]:
     for group in groups:
         if not GROUP_NAME.fullmatch(group):
             raise ValueError("a group name is lower-case letters, then optionally ':' and letters, digits or hyphens")
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        raise RuntimeError(IN_TRANSACTION)
     with conn.transaction():
         conn.execute(f"SET LOCAL ROLE {ROLE}")
         conn.execute("SELECT set_config('app.groups', %s, true)", (",".join(groups),))
@@ -129,9 +140,13 @@ def groups_from_token(token: str, key: str) -> list[str]:
     """The groups in a sign-in token, after checking it; PermissionError(INVALID) for any token that fails a check.
 
     - Decode with PyJWT's `jwt.decode`, allowing only the algorithm HS256, with `audience=AUDIENCE`,
-      `issuer=ISSUER`, and requiring the claims exp, iat, sub, aud and iss (`options={"require": [...]}`).
+      `issuer=ISSUER`, and `options` that require the claims exp, iat, sub, aud and iss, and set
+      `enforce_minimum_key_length` to True.
+    - A key shorter than HS256 allows makes PyJWT raise `jwt.InvalidKeyError`: that is the service's mistake, not the
+      person's, so raise RuntimeError(KEY_TOO_SHORT) from None.
     - A token PyJWT refuses (`jwt.InvalidTokenError`): raise PermissionError(INVALID) from None, so that neither the
       token nor PyJWT's message, which can quote it, reaches a log.
+    - A token valid for longer than MAX_TOKEN_SECONDS from its iat to its exp is invalid too.
     - The "groups" claim: missing means no groups, []; otherwise it must be a list of strings that each match
       GROUP_NAME as a whole (`fullmatch`), or the token is invalid. Return the groups sorted, without repeats.
     """
@@ -142,10 +157,14 @@ def groups_from_token(token: str, key: str) -> list[str]:
             algorithms=["HS256"],
             audience=AUDIENCE,
             issuer=ISSUER,
-            options={"require": ["exp", "iat", "sub", "aud", "iss"]},
+            options={"require": ["exp", "iat", "sub", "aud", "iss"], "enforce_minimum_key_length": True},
         )
+    except jwt.InvalidKeyError:
+        raise RuntimeError(KEY_TOO_SHORT) from None
     except jwt.InvalidTokenError:
         raise PermissionError(INVALID) from None
+    if claims["exp"] - claims["iat"] > MAX_TOKEN_SECONDS:
+        raise PermissionError(INVALID)
     groups = claims.get("groups", [])
     if not isinstance(groups, list) or not all(isinstance(g, str) and GROUP_NAME.fullmatch(g) for g in groups):
         raise PermissionError(INVALID)
@@ -155,13 +174,16 @@ def groups_from_token(token: str, key: str) -> list[str]:
 def reset_connection(conn: Connection) -> None:
     """Make a connection clean before the pool gives it to the next request.
 
-    Whatever the last request did, afterwards: the role is the connection's own (`RESET ROLE`), `app.groups` is empty
+    Whatever the last request did, afterwards: the session's user is the one that logged in
+    (`RESET SESSION AUTHORIZATION`, which undoes `SET SESSION AUTHORIZATION`), the role is the connection's own
+    (`RESET ROLE`), `app.groups` is empty
     for the session (`set_config('app.groups', '', false)`), and no transaction is open (roll back one that is
     before, and commit the reset itself on a connection that is not in autocommit mode). The
     pool calls it every time a connection comes back.
     """
     if conn.info.transaction_status != TransactionStatus.IDLE:
         conn.rollback()
+    conn.execute("RESET SESSION AUTHORIZATION")
     conn.execute("RESET ROLE")
     conn.execute("SELECT set_config('app.groups', '', false)")
     if not conn.autocommit:

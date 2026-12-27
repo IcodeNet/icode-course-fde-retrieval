@@ -5,7 +5,9 @@ Run it with `python main.py`: it shows what a resident and a policy officer see 
 """
 
 import hashlib
+import hmac
 import json
+import os
 
 from council import MODEL, POLICY, RESIDENT, create_council, vector_of
 from database import Connection, fresh_schema, pglite
@@ -15,6 +17,8 @@ from pydantic import BaseModel, ConfigDict
 # Module 7; this step takes it as given.
 MIN_SIMILARITY = 0.3
 NOTHING_FOUND = "No document you can see answers this."
+# The key for the log's fingerprints comes from the environment in production; the run below uses a demonstration key.
+LOG_KEY_VARIABLE = "COURSE_LOG_KEY"
 
 
 class Hit(BaseModel):
@@ -86,14 +90,18 @@ def results_for(conn: Connection, groups: list[str], query: str, k: int = 5) -> 
     raise NotImplementedError("Not implemented: results_for")
 
 
-def log_record(person: str, groups: list[str], query: str, results: Results) -> dict[str, object]:
+def log_record(person: str, groups: list[str], query: str, results: Results, key: bytes) -> dict[str, object]:
     """One log record for a search, for the people who run the service, who may not see what the person saw.
 
-    {"person": person, "groups": <sorted, without repeats>, "query_sha256": <SHA-256 hex of normalise(query)>,
-     "query_words": <how many words>, "results": ["<document>#<anchor>", ...], "nothing_found": <True or False>}
+    {"person": person, "groups": <sorted, without repeats>,
+     "query_hmac": <HMAC-SHA256 of normalise(query), with `key`, in hex>,
+     "query_words": <how many words in normalise(query)>,
+     "results": ["<document>#<anchor>", ...], "nothing_found": <True or False>}
 
-    The query's words are not logged: a resident's question can hold their own personal details. Titles and text are
-    not logged either: ids are enough for someone with access to look them up.
+    The query's words are not logged: a resident's question can hold their own personal details. A plain SHA-256 of a
+    short question can be reversed by guessing it, so the fingerprint is an HMAC (`hmac.new(key, ..., "sha256")`)
+    with a key the service keeps, and the log's readers do not have. An empty key raises ValueError("the log key is
+    empty"). Titles and text are not logged either: ids are enough for someone with access to look them up.
     """
     raise NotImplementedError("Not implemented: log_record")
 
@@ -106,5 +114,6 @@ if __name__ == "__main__":
             print("  Suggestions for 'dr':", suggest_titles(conn, groups, "dr"))
             results = results_for(conn, groups, "which roads are in the new parking zone")
             print("  Parking zone:", results.notice or [h.document for h in results.hits])
-            print("  Log:", log_record(name, groups, "which roads are in the new parking zone", results))
+            key = os.environ.get(LOG_KEY_VARIABLE, "acme-demonstration-log-key-not-a-secret").encode("utf-8")
+            print("  Log:", log_record(name, groups, "which roads are in the new parking zone", results, key))
             print("  Cache key:", cache_key(groups, "which roads are in the new parking zone", 5)[:16], "...")

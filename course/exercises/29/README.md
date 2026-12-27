@@ -9,7 +9,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 2.1 · The access model as tables
 
 - **The problem.** The rule lived in Python, outside the database that runs the search, and the facts it needs, who is in which group, lived nowhere.
-- **Our approach.** Groups and memberships as tables with one spelling per group; step 0.1's rule as an immutable SQL function that never returns NULL, tested against the Python rule on 144 cases; a report of allowed groups that do not exist.
+- **Our approach.** Groups and memberships as tables with one spelling per group; step 0.1's rule as an immutable SQL function that never returns NULL, tested against the Python rule on 168 cases; a report of allowed groups that do not exist.
 - **In production?** Yes, with the groups and memberships synchronised from the customer's identity provider rather than typed in, and the unknown-group report sent to the records manager after every load (Module 3).
 
 ### 2.2 · The filter inside the query

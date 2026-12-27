@@ -5,7 +5,7 @@ the 31 public ones; the tests use that to show what a filter outside the query d
 """
 
 import pytest
-from council import CABINET, HOUSING, POLICY, PROPERTY, RESIDENT, create_council
+from council import CABINET, HOUSING, POLICY, PROPERTY, RESIDENT, create_council, vector_of
 
 from main import Hit, count_results, leaks, search, search_then_filter, search_unfiltered
 
@@ -60,6 +60,26 @@ def test_settings_last_for_one_transaction(db):
     search(db, RESIDENT, DEPOT, ef_search=11, iterative="strict_order")
     assert db.execute("SHOW hnsw.ef_search").fetchone() != ("11",)
     assert db.execute("SHOW enable_sort").fetchone() == ("on",)
+
+
+@pytest.mark.parametrize("ef_search", [1, 1000])
+def test_the_ends_of_the_ef_search_range_are_accepted(db, ef_search):
+    try:
+        hits = search(db, RESIDENT, DEPOT, k=3, ef_search=ef_search)
+    except ValueError:
+        pytest.fail(f"ef_search {ef_search} is in the range 1 to 1000")
+    assert len(hits) == 3
+
+
+def test_vectors_of_another_model_are_never_returned(db):
+    db.execute("INSERT INTO documents VALUES ('PUB-OTHER-01', 'Other model notice', 'public', '{}', 1)")
+    db.execute("INSERT INTO document_versions VALUES ('PUB-OTHER-01', 1, '2026-11-01')")
+    db.execute("INSERT INTO passages VALUES ('PUB-OTHER-01', 1, 'p1', 'A notice embedded by another model.')")
+    db.execute(
+        "INSERT INTO passage_embeddings VALUES ('PUB-OTHER-01', 1, 'p1', 'acme-other-384', %s)", (vector_of(DEPOT),)
+    )
+    assert "PUB-OTHER-01" not in {h.document for h in search(db, RESIDENT, DEPOT, k=10)}
+    assert count_results(db, RESIDENT, DEPOT, 0.99) == 0
 
 
 @pytest.mark.parametrize(
@@ -119,6 +139,22 @@ def test_a_count_is_never_more_than_the_paragraphs_a_person_may_see(db):
         assert everything == total
 
 
+def test_a_paragraph_exactly_at_the_threshold_counts(db):
+    # The highest similarity a resident may see, computed by the database the way the count computes it.
+    highest = db.execute(
+        "SELECT max(1 - (e.embedding <=> %s)) FROM passage_embeddings e JOIN documents d ON d.id = e.document_id "
+        "WHERE may_see(d.audience, d.allowed, %s)",
+        (vector_of(DEPOT), RESIDENT),
+    ).fetchone()[0]
+    assert count_results(db, RESIDENT, DEPOT, highest) >= 1
+
+
+def test_a_withdrawn_document_is_not_counted(db):
+    before = count_results(db, RESIDENT, DEPOT, 0.3)
+    db.execute("UPDATE documents SET current_version = NULL WHERE id LIKE 'PUB-DEPOT-%'")
+    assert count_results(db, RESIDENT, DEPOT, 0.3) == before - 30
+
+
 def test_a_higher_threshold_counts_fewer(db):
     assert count_results(db, PROPERTY, DEPOT, 0.6) < count_results(db, PROPERTY, DEPOT, 0.3)
 
@@ -141,6 +177,15 @@ def test_a_leak_line_names_ids_and_numbers_only(db):
     found = leaks(db, {"housing officer": HOUSING}, ["garden waste", "new parking zone roads"], search_unfiltered)
     assert "housing officer got DRAFT-PKG-001 for query 2" in found
     assert not any("parking" in line or "Draft" in line for line in found)
+
+
+def test_an_unknown_answer_from_may_see_is_a_leak(db):
+    # A rule that answers NULL proves nothing: leaks reports every result that may_see does not say true to.
+    db.execute(
+        "CREATE OR REPLACE FUNCTION may_see(audience text, allowed text[], groups text[]) RETURNS boolean "
+        "LANGUAGE sql IMMUTABLE AS $$ SELECT NULL::boolean $$"
+    )
+    assert len(leaks(db, {"resident": RESIDENT}, [DEPOT], search_unfiltered)) == 10
 
 
 def test_leaks_checks_every_person_and_query_in_order(db):

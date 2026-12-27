@@ -22,9 +22,9 @@ A resident has no memberships at all. They are anyone who is not signed in as st
 - `CASE audience WHEN ... ELSE false END` gives every audience the council does not use the answer false: deny by default, as in step 0.1.
 - `IMMUTABLE` tells PostgreSQL that the same arguments always give the same answer, which lets it use the function freely inside a query.
 
-**NULL is not false.** In SQL, comparing anything with NULL gives NULL, "unknown", not false. `'officers' = ANY (NULL)` is NULL, and so is `allowed && NULL`. A `WHERE` clause drops a row whose condition is NULL, so a search happens to be safe; but `NOT may_see(...)`, a report of who may not see what, or a `CASE` built on it, turns NULL into a wrong answer. The same happens when the array holds a NULL element and nothing matches: `'officers' = ANY ('{members,NULL}')` is NULL, not false. The function never returns NULL: `coalesce` turns each comparison's NULL answer into false.
+**NULL is not false.** In SQL, comparing anything with NULL gives NULL, "unknown", not false. `'officers' = ANY (NULL)` is NULL, and so is `allowed && NULL`, when the whole array is NULL. A `WHERE` clause drops a row whose condition is NULL, so a search happens to be safe; but `NOT may_see(...)`, a report of who may not see what, or a `CASE` built on it, turns NULL into a wrong answer. `= ANY` also gives NULL when the array holds a NULL element and nothing matches: `'officers' = ANY ('{members,NULL}')` is NULL, not false. `&&` skips NULL elements and gives false. The function never returns NULL: `coalesce` turns each comparison's NULL answer into false.
 
-**The same rule, tested against the first one.** Step 0.1's rule in Python is the specification. The tests run the SQL function on every combination of six audiences, four lists of allowed groups and six sets of groups, 144 cases, and expect the same answer as Python every time. A rule written twice must be tested as one rule.
+**The same rule, tested against the first one.** Step 0.1's rule in Python is the specification. The tests run the SQL function on every combination of six audiences, four lists of allowed groups and seven sets of groups (one with a NULL element), 168 cases, and expect the same answer as Python every time. A rule written twice must be tested as one rule.
 
 **A misspelt group hides a document from everyone.** A document that allows `committee:cabnet` instead of `committee:cabinet` is safe, because nobody is in a group that does not exist. It is also useless, and nobody notices: the councillors simply never find it. Deny by default turns a typing mistake into an invisible document. So the access model needs a report of every allowed group that does not exist, for the council's records manager, who fixes the source system. Module 3's connectors run it after every load.
 
@@ -71,7 +71,7 @@ explanation: >-
 
 ```question
 id: why-truth-table
-prompt: In your own words, why do the tests compare the SQL function with step 0.1's Python rule on 144 cases?
+prompt: In your own words, why do the tests compare the SQL function with step 0.1's Python rule on 168 cases?
 answer: >-
   The council's rule now exists in two places, and the two must never disagree, or the search and a report built on the
   Python rule would give different answers about the same person and document. Running both on every combination of
@@ -83,7 +83,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds the tables (`SCHEMA_SQL`), the council's groups and memberships, and six documents: one withdrawn, and one that allows a misspelt group. `create_council` loads them. Write four functions, and read `test_main.py` first:
+`main.py` holds the tables (`SCHEMA_SQL`), the council's groups and memberships, and six documents: one withdrawn, and one that allows a misspelt group. `create_council` loads them. Write four functions, and read `test_main.py` first. Write `may_see_function` first: every test's set-up creates the function, so until it exists every test stops with `Not implemented: may_see_function`.
 
 - `may_see_function()` returns the SQL that creates `may_see(audience, allowed, groups)`, step 0.1's rule as an `IMMUTABLE` SQL function that never returns NULL, even for groups with a NULL element.
 - `groups_of(conn, person)` returns a person's groups, sorted; a resident has none.

@@ -69,7 +69,7 @@ def test_no_groups_at_all_is_a_resident_and_never_null(db):
 
 
 def test_a_null_element_among_the_groups_never_makes_the_answer_null(db):
-    # ANY and && give NULL, not false, when nothing matches and the array holds a NULL element.
+    # = ANY gives NULL, not false, when nothing matches and the array holds a NULL element; && skips NULL elements.
     assert may_see(db, "officers", [], [None, "members"]) is False
     assert may_see(db, "restricted", ["committee:cabinet"], [None, "members"]) is False
     assert may_see(db, "officers", [], [None, "officers"]) is True
@@ -139,6 +139,24 @@ def test_a_misspelt_group_is_reported(db):
 def test_every_unknown_group_is_reported_in_order(db):
     db.execute("UPDATE documents SET allowed = '{team:polcy,officers}' WHERE id = 'DRAFT-PKG-001'")
     assert unknown_groups(db) == [("CAB-2026-12-01-04", "committee:cabnet"), ("DRAFT-PKG-001", "team:polcy")]
+
+
+def test_unknown_groups_compares_names_exactly(db):
+    db.execute("UPDATE documents SET allowed = '{Committee:Cabinet}' WHERE id = 'CAB-2026-11-07-06'")
+    assert ("CAB-2026-11-07-06", "Committee:Cabinet") in unknown_groups(db)
+
+
+def test_groups_in_visible_documents_are_a_parameter_not_sql(db):
+    try:
+        found = visible_documents(db, ["officers') OR true --"])
+    except psycopg.Error:
+        pytest.fail("the groups must be a parameter of the query, never part of its text")
+    assert found == ["POL-WST-002"]
+
+
+def test_a_null_among_the_allowed_groups_is_refused(db):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("UPDATE documents SET allowed = '{committee:cabinet,NULL}' WHERE id = 'CAB-2026-11-07-06'")
 
 
 def test_no_unknown_groups_when_the_source_is_clean(db):

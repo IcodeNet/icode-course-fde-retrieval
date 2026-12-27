@@ -14,7 +14,7 @@ CREATE TABLE documents (
     id text PRIMARY KEY CHECK (id ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'),
     title text NOT NULL CHECK (length(trim(title)) > 0),
     audience text NOT NULL CHECK (audience IN ('public', 'officers', 'restricted')),
-    allowed text[] NOT NULL DEFAULT '{}',
+    allowed text[] NOT NULL DEFAULT '{}' CHECK (array_position(allowed, NULL) IS NULL),
     current_version integer CHECK (current_version > 0)
 );
 CREATE TABLE groups (
@@ -70,9 +70,9 @@ def may_see_function() -> str:
     Step 0.1's rule, kept by the database: "public" is true for everyone; "officers" is true when "officers" is one of
     `groups`; "restricted" is true when `allowed` and `groups` share a group (`&&`, array overlap); any other audience
     is false. It never returns NULL: a person with no groups (an empty array or NULL) is a resident, and gets false for
-    anything that is not public. `ANY` and `&&` give NULL, not false, when nothing matches and the array holds a NULL
-    element, so coalesce each comparison's result to false. Mark it IMMUTABLE: the same arguments always give the same
-    answer.
+    anything that is not public. `= ANY` gives NULL, not false, when nothing matches and the array holds a NULL element
+    (`&&` skips NULL elements and gives false); both give NULL when an array is NULL. So coalesce each comparison's
+    result to false. Mark it IMMUTABLE: the same arguments always give the same answer.
     """
     raise NotImplementedError("Not implemented: may_see_function")
 

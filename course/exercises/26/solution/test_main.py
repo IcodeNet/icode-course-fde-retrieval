@@ -8,12 +8,16 @@ with COURSE_DATABASE_URL and skips without it, with the reason.
 import threading
 
 import jwt
+import psycopg
 import pytest
 from council import CABINET, HOUSING, PROPERTY, RESIDENT
-from database import fresh_schema
+from database import Settings, fresh_schema
 
+import main
 from main import (
+    IN_TRANSACTION,
     INVALID,
+    KEY_TOO_SHORT,
     ROLE,
     create_locked_council,
     groups_from_token,
@@ -26,6 +30,10 @@ from main import (
 KEY = "acme-test-signing-key-not-a-secret-0001"
 OTHER_KEY = "acme-another-signing-key-not-a-secret-02"
 DEPOT = "Is the Mill Lane depot being sold"
+NO_SESSION_AUTHORIZATION = (
+    "PGlite does not undo SET SESSION AUTHORIZATION, so this needs a full PostgreSQL server: "
+    "run `npm run database` and set COURSE_DATABASE_URL"
+)
 
 
 def schema_of(conn):
@@ -64,6 +72,17 @@ def test_a_token_with_no_groups_claim_is_a_person_with_no_groups():
     assert groups_from_token(make_token(KEY, "resident-7", []), KEY) == []
 
 
+def refusal(token, key):
+    """The exception groups_from_token raises for `token`, failing the test if it accepts it or raises another kind."""
+    try:
+        groups_from_token(token, key)
+    except PermissionError as error:
+        return error
+    except Exception as error:
+        pytest.fail(f"a token that fails a check is refused with PermissionError, not {type(error).__name__}")
+    pytest.fail("the token was accepted")
+
+
 @pytest.mark.parametrize(
     "token",
     [
@@ -81,12 +100,11 @@ def test_a_token_with_no_groups_claim_is_a_person_with_no_groups():
     ids=["forged", "expired", "audience", "issuer", "no-exp", "no-sub", "no-iat", "alg-none", "garbage", "empty"],
 )
 def test_a_token_that_fails_a_check_is_refused_without_repeating_it(token):
-    with pytest.raises(PermissionError) as caught:
-        groups_from_token(token, KEY)
-    assert str(caught.value) == INVALID
-    assert caught.value.__suppress_context__ is True or caught.value.__context__ is None
+    error = refusal(token, KEY)
+    assert str(error) == INVALID
+    assert error.__suppress_context__ is True or error.__context__ is None
     if token:
-        assert token not in str(caught.value)
+        assert token not in str(error)
 
 
 @pytest.mark.parametrize(
@@ -98,6 +116,25 @@ def test_a_groups_claim_of_the_wrong_shape_is_refused(groups):
     with pytest.raises(PermissionError) as caught:
         groups_from_token(make_token(KEY, "officer-1", groups), KEY)
     assert str(caught.value) == INVALID
+
+
+def test_a_key_shorter_than_hs256_allows_is_a_set_up_error():
+    token = make_token(KEY, "officer-1", PROPERTY)
+    try:
+        groups_from_token(token, "short-key")
+    except RuntimeError as error:
+        assert str(error) == KEY_TOO_SHORT
+        assert error.__suppress_context__ is True
+    except Exception as error:
+        pytest.fail(f"a short key is a set-up error (RuntimeError), not {type(error).__name__}")
+    else:
+        pytest.fail("a key shorter than 32 bytes was accepted")
+
+
+def test_a_token_valid_for_too_long_is_refused():
+    with pytest.raises(PermissionError):
+        groups_from_token(make_token(KEY, "officer-1", PROPERTY, minutes=60 * 24 * 365 * 100), KEY)
+    assert groups_from_token(make_token(KEY, "officer-1", PROPERTY, minutes=60), KEY) == sorted(PROPERTY)
 
 
 def test_a_refused_token_hides_pyjwt_s_message():
@@ -118,11 +155,36 @@ def test_reset_undoes_a_role_and_groups_set_for_the_whole_session(db):
 
 
 def test_reset_rolls_back_an_open_transaction(db):
+    db.execute("CREATE TABLE scratch (n integer)")
     db.autocommit = False
-    db.execute("SELECT 1")
+    db.execute("INSERT INTO scratch VALUES (1)")
     reset_connection(db)
     assert db.info.transaction_status == db.info.transaction_status.IDLE
     db.autocommit = True
+    # The last request's unfinished work is undone, never committed by the reset.
+    assert db.execute("SELECT count(*) FROM scratch").fetchone() == (0,)
+
+
+def test_reset_recovers_a_connection_left_after_an_error(db):
+    db.autocommit = False
+    with pytest.raises(psycopg.Error):
+        db.execute("SELECT * FROM no_such_table")
+    reset_connection(db)
+    db.autocommit = True
+    assert db.execute("SELECT current_user").fetchone() == ("postgres",)
+
+
+def test_reset_undoes_a_session_authorization():
+    # PGlite keeps the role after RESET SESSION AUTHORIZATION, so this runs on a full server only.
+    url = Settings().database_url
+    if not url:
+        pytest.skip(NO_SESSION_AUTHORIZATION)
+    with fresh_schema(url) as conn:
+        create_locked_council(conn)
+        user = conn.execute("SELECT session_user").fetchone()[0]
+        conn.execute(f"SET SESSION AUTHORIZATION {ROLE}")
+        reset_connection(conn)
+        assert conn.execute("SELECT session_user, current_user").fetchone() == (user, user)
 
 
 # search_request: each request sets its own identity, on a connection it borrows.
@@ -142,6 +204,27 @@ def test_a_resident_never_inherits_the_last_person_on_the_connection(db, pool):
         dirty.execute(f"SET ROLE {ROLE}")
     assert set(search_request(pool, None, KEY, DEPOT, 20)) <= visible(db, RESIDENT)
     assert set(search_request(pool, make_token(KEY, "officer-2", HOUSING), KEY, DEPOT, 20)) <= visible(db, HOUSING)
+
+
+def test_a_resident_s_search_runs_as_the_search_role_with_no_groups(db, pool, monkeypatch):
+    seen = []
+    search = main.search_documents
+
+    def spy(conn, groups, query, k=10):
+        seen.append(conn.execute("SELECT current_user, current_setting('app.groups', true)").fetchone())
+        return search(conn, groups, query, k)
+
+    monkeypatch.setattr(main, "search_documents", spy)
+    search_request(pool, None, KEY, DEPOT, 5)
+    assert seen == [(ROLE, "")]
+
+
+def test_as_person_refuses_to_run_inside_an_open_transaction(db):
+    with db.transaction():
+        with pytest.raises(RuntimeError) as caught:
+            with main.as_person(db, PROPERTY):
+                pass
+        assert str(caught.value) == IN_TRANSACTION
 
 
 def test_a_request_without_as_person_would_see_everything(db, pool):

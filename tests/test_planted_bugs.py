@@ -387,8 +387,8 @@ PLANTED = [
     (
         "26",
         "a token without an expiry is accepted",
-        'options={"require": ["exp", "iat", "sub", "aud", "iss"]},',
-        'options={"require": ["sub"]},',
+        'options={"require": ["exp", "iat", "sub", "aud", "iss"], "enforce_minimum_key_length": True},',
+        'options={"require": ["sub"], "enforce_minimum_key_length": True},',
     ),
     ("26", "the issuer is not checked", "            issuer=ISSUER,\n", ""),
     (
@@ -410,7 +410,6 @@ PLANTED = [
         "    conn.execute(\"SELECT set_config('app.groups', '', false)\")\n",
         '    conn.execute("SELECT 1")\n',
     ),
-    ("26", "reset leaves the role", '    conn.execute("RESET ROLE")\n', '    conn.execute("SELECT 1")\n'),
     ("28", "the cache key ignores the groups", 'payload = {"groups": sorted(set(groups)),', 'payload = {"groups": [],'),
     (
         "28",
@@ -422,8 +421,7 @@ PLANTED = [
         "28",
         "suggestions ignore the permission filter",
         '"SELECT title FROM documents WHERE current_version IS NOT NULL AND may_see(audience, allowed, %s) "',
-        '"SELECT title FROM documents WHERE current_version IS NOT NULL AND may_see(audience, allowed, %s) '
-        'IS NOT NULL "',
+        '"SELECT title FROM documents WHERE current_version IS NOT NULL AND may_see(audience, allowed, %s) IS NOT NULL "',
     ),
     (
         "28",
@@ -441,8 +439,8 @@ PLANTED = [
     (
         "28",
         "the log keeps the question",
-        '"query_sha256": hashlib.sha256(words.encode("utf-8")).hexdigest(),',
-        '"query_sha256": words,',
+        '"query_hmac": hmac.new(key, words.encode("utf-8"), "sha256").hexdigest(),',
+        '"query_hmac": words,',
     ),
     (
         "28",
@@ -456,13 +454,132 @@ PLANTED = [
         "        if not GROUP_NAME.fullmatch(group):\n",
         '        if not re.match(r"^[a-z]+(:[a-z0-9-]+)?$", group):\n',
     ),
-    ("24", "partitioned tables are not checked", "AND c.relkind IN ('r', 'p') ", "AND c.relkind = 'r' "),
+    (
+        "24",
+        "partitioned tables are not checked",
+        "AND c.relkind IN ('r', 'p', 'v', 'm') AND",
+        "AND c.relkind IN ('r', 'v', 'm') AND",
+    ),
     ("24", "an existing role is adopted by its name alone", "RAISE EXCEPTION '{ROLE_REFUSED}';", "NULL;"),
     (
         "26",
         "a group name with a line break passes in a token",
         "isinstance(g, str) and GROUP_NAME.fullmatch(g) for g in groups)",
         'isinstance(g, str) and re.match(r"^[a-z]+(:[a-z0-9-]+)?$", g) for g in groups)',
+    ),
+    (
+        "20",
+        "unknown groups are compared case-blind",
+        "WHERE NOT EXISTS (SELECT 1 FROM groups WHERE groups.name = g.name)",
+        "WHERE NOT EXISTS (SELECT 1 FROM groups WHERE lower(groups.name) = lower(g.name))",
+    ),
+    (
+        "20",
+        "the groups are written into the SQL",
+        'may_see(audience, allowed, %s) ORDER BY id",\n        (groups,),',
+        'may_see(audience, allowed, \'{" + ",".join(groups) + "}\') ORDER BY id",\n        (),',
+    ),
+    ("22", "ef_search 1000 is refused", "if not 1 <= ef_search <= 1000:", "if not 1 <= ef_search < 1000:"),
+    (
+        "22",
+        "a count leaves out a paragraph exactly at the threshold",
+        "AND 1 - (e.embedding <=> %s) >= %s",
+        "AND 1 - (e.embedding <=> %s) > %s",
+    ),
+    (
+        "22",
+        "a count includes withdrawn documents",
+        '"JOIN documents d ON d.id = e.document_id AND d.current_version = e.version "\n        "WHERE e.model = %s AND may_see',
+        '"JOIN documents d ON d.id = e.document_id "\n        "WHERE e.model = %s AND may_see',
+    ),
+    (
+        "22",
+        "the leak test lets an unknown answer through",
+        "if row is None or row[0] is not True:",
+        "if row is None or row[0] is False:",
+    ),
+    (
+        "22",
+        "the search ignores the model",
+        '"WHERE e.model = %(model)s AND may_see',
+        '"WHERE %(model)s::text IS NOT NULL AND may_see',
+    ),
+    ("24", "views are not checked", "AND c.relkind IN ('r', 'p', 'v', 'm')", "AND c.relkind IN ('r', 'p')"),
+    (
+        "24",
+        "TRUNCATE is not checked",
+        'CHANGES = ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")',
+        'CHANGES = ("INSERT", "UPDATE", "DELETE", "REFERENCES", "TRIGGER")',
+    ),
+    ("24", "MAINTAIN is never checked", '*(["MAINTAIN"] if int(row[0]) >= 170000 else [])', "*([])"),
+    (
+        "24",
+        "a view that reads as its owner passes",
+        'if kind == "m" or (kind == "v" and not invoker):',
+        'if kind == "m":',
+    ),
+    (
+        "24",
+        "a power given to the role later is not reported",
+        "for key, value in zip(POWERS, powers, strict=True) if value]",
+        "for key, value in zip(POWERS, powers, strict=True) if False]",
+    ),
+    (
+        "24",
+        "roles that can act as the search role are not reported",
+        'problems.append(f"{ROLE}: it is a member of {group}" if member == ROLE else f"{ROLE}: {member} can act as it")',
+        "pass",
+    ),
+    (
+        "24",
+        "the migration adopts a role that others can act as",
+        "\n        OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid WHERE r.rolname = '{ROLE}') THEN",
+        "\n        THEN",
+    ),
+    (
+        "24",
+        "as_person runs inside an open transaction",
+        "    if conn.info.transaction_status != TransactionStatus.IDLE:\n        raise RuntimeError(IN_TRANSACTION)\n",
+        "",
+    ),
+    ("26", "the key length is not enforced", ', "enforce_minimum_key_length": True}', "}"),
+    (
+        "26",
+        "a token valid for a hundred years is accepted",
+        '    if claims["exp"] - claims["iat"] > MAX_TOKEN_SECONDS:\n        raise PermissionError(INVALID)\n',
+        "",
+    ),
+    (
+        "26",
+        "a short key is reported as a bad token",
+        "        raise RuntimeError(KEY_TOO_SHORT) from None\n",
+        "        raise PermissionError(INVALID) from None\n",
+    ),
+    (
+        "26",
+        "reset does not roll back",
+        "    if conn.info.transaction_status != TransactionStatus.IDLE:\n        conn.rollback()\n",
+        "",
+    ),
+    (
+        "26",
+        "a resident skips as_person",
+        "    with pool.connection() as conn, as_person(conn, groups):\n        return search_documents(conn, groups, query, k)\n",
+        "    with pool.connection() as conn:\n        if not groups:\n            return search_documents(conn, groups, query, k)\n        with as_person(conn, groups):\n            return search_documents(conn, groups, query, k)\n",
+    ),
+    (
+        "28",
+        "the log uses a plain hash of the question",
+        '"query_hmac": hmac.new(key, words.encode("utf-8"), "sha256").hexdigest(),',
+        '"query_hmac": hashlib.sha256(words.encode("utf-8")).hexdigest(),',
+    ),
+    ("28", "an empty log key is accepted", '    if not key:\n        raise ValueError("the log key is empty")\n', ""),
+    ("28", "suggestions match anywhere in a title", 'escaped + "%"', '"%" + escaped + "%"'),
+    (
+        "28",
+        "the word count splits on single spaces",
+        '"query_words": len(words.split()),',
+        '"query_words": len(query.split(" ")),',
     ),
 ]
 
