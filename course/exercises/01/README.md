@@ -22,7 +22,7 @@ Module 7   measuring retrieval for the customer: a golden set per audience, the 
 Module 8   capstone (advanced): acme-council's policy and committee paper search
 ```
 
-Module 0 is written. Modules 1 to 8 are planned in the course plan, `docs/course-plan.md` in [the course's repository](https://github.com/IcodeNet/icode-course-fde-retrieval). Each module starts with what the module before it leaves unsolved.
+Module 0 is written. Modules 1 to 8 are coming, and are described in the course plan, `docs/course-plan.md` in [the course's repository](https://github.com/IcodeNet/icode-course-fde-retrieval). Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
@@ -57,19 +57,19 @@ How they differ:
 |---|---|---|
 | 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) | Projects, checks, validation, tests, calls to other systems and a service | Written |
 | 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely: shapes, tools, streams, failures, cost and a switch of provider | Written up to Module 7 |
-| 3. MCP servers and agent skills for customer systems | Giving agents safe access to a customer's systems | Planned |
+| 3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents) | Giving agents safe access to a customer's systems | Coming soon |
 | **4. Retrieval in the enterprise (this course)** | Finding the right passage in a customer's own documents, for the right person, and proving it | Module 0 written |
-| 5. Eval gates and production monitoring | Measuring an AI system before release, and watching it after | Planned |
-| 6. Data pipelines for AI | Moving and preparing a customer's data for AI | Planned |
-| 7. Ship it in the customer's environment | Containers and deployment where the customer runs things | Planned |
-| 8. The field engagement capstone | A whole engagement, from first meeting to handover | Planned |
+| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | Coming soon |
+| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Coming soon |
+| 7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) | Containers and deployment where the customer runs things | Coming soon |
+| 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Coming soon |
 
 The ideas under this course come from two others, and this course does not teach them again:
 
-- [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) teaches [BM25 by hand](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/11/README.md), [embeddings and similarity](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/12/README.md) and [chunking compared](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/13/README.md), with lessons on hybrid search, grounded answers, access rights, metrics and changing documents planned there. It is the course before this one on the track.
+- [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) teaches [BM25 by hand](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/11/README.md), [embeddings and similarity](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/12/README.md) and [chunking compared](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/13/README.md), with lessons on hybrid search, grounded answers, access rights, metrics and changing documents still to build there. It is the course before this one on the track.
 - [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs) runs the same ideas on a cloud search service, in TypeScript: [per-user security trimming](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/37/README.md), hybrid search with rank fusion, the semantic ranker, and retrieval metrics. This course does the same jobs in PostgreSQL, with open-source libraries, and adds what a cloud service does for you: connectors, freshness and the database's own permission rules.
 
-After this course, the planned course 5 turns Module 7's golden set and leak test into gates that every change to the search must pass, and watches the search in production.
+After this course, [course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) turns Module 7's golden set and leak test into gates that every change to the search must pass, and watches the search in production.
 
 **What it costs: nothing.** No step needs a cloud account or an API key. In every test, the embedding model and the language model are played by **recorded** vectors and replies, saved once in the step's folder, as in [course 2](https://github.com/IcodeNet/icode-course-fde-models), so the tests run offline, give the same answer every time and cost nothing. Trying a real model is optional, and free with Ollama, below. A step that can use a paid provider's key is marked **paid-optional**, reads the key from the environment, never from a file, and its tests still pass without it.
 

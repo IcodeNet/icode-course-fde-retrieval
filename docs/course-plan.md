@@ -1,16 +1,16 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Module 0 is written; every other module is planned, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Module 0 is written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
 - **Problem:** a search over a customer's documents answers every question in a demo. Inside the organisation it shows people papers they may not see, answers from versions that have changed and documents that are gone, misses a policy asked for by its reference number, and cites words its passage does not contain. The demo's own score does not see any of it.
 - **Goal:** build retrieval for an organisation the way production teams do, in Python: answers that cite the exact paragraph and say when nothing answers; results limited to what each person may see, by a filter in every query and by PostgreSQL row-level security behind it; passages and vectors in PostgreSQL with pgvector; connectors that bring documents and their permissions from the customer's systems; an index that keeps up with changes, deletes and permission changes; hybrid search and reranking; and numbers, per audience, that show how well it finds and that it leaks nothing. All of it tested offline, at £0.
 - **Main terms:** enterprise retrieval; passage and anchor; citation; permission-aware retrieval (security trimming); row-level security; pgvector and HNSW (approximate nearest-neighbour search); connector and delta (a feed of what changed); freshness; hybrid search and reciprocal rank fusion; reranking with a cross-encoder; golden set and leak rate.
-- **Before:** [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) for BM25, embeddings and chunking (assumed, linked, not taught again). Course 1, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), for uv, Pydantic, pytest, httpx fakes, retries and FastAPI. Course 2, [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), for structured output, recorded replies and provider adapters. Simple SQL. Course 3 (MCP servers, planned) helps for the capstone's optional MCP tool, and is not required.
+- **Before:** [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) for BM25, embeddings and chunking (assumed, linked, not taught again). Course 1, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), for uv, Pydantic, pytest, httpx fakes, retries and FastAPI. Course 2, [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), for structured output, recorded replies and provider adapters. Simple SQL. [Course 3, MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents), helps for the capstone's optional MCP tool, and is not required.
 - **Lessons:** Module 0, start here (written): the council's first rule in code, and the audit of a pilot that failed, whose four kinds of finding map to Modules 2, 4, 5 and 6 → 1, PostgreSQL and pgvector as the store → 2, who may see what → 3, connectors → 4, keeping the index fresh → 5, hybrid search and reranking → 6, answers with citations → 7, measuring retrieval for the customer → 8, capstone (advanced).
 - **Ends with:** the first version of **Councils 3, policy and committee paper search**, for acme-council: a FastAPI service where residents, officers and councillors sign in and search the council's policies and committee papers; PostgreSQL with pgvector and row-level security; two connectors played by recorded responses; a freshness job; hybrid search with reranking; answers that quote and link the exact paragraph, or say they cannot find one; and an evidence pack (golden-set report per audience, leak rate 0, stale rate 0, latency) the council can sign off.
-- **Next:** course 5, Eval gates and production monitoring (planned), turns Module 7's golden set and leak test into CI gates and monitors the freshness lag in production. Course 7, Ship it in the customer's environment (planned), deploys the capstone. Course 8, the field engagement (planned), can start from it. The Forward Deployed newsletter's edition 7, "Enterprise retrieval" (Saturday 23 January 2027), links Module 2 if it is live and reviewed by Thursday 21 January.
+- **Next:** [course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals), turns Module 7's golden set and leak test into CI gates and monitors the freshness lag in production. [Course 7, Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship), deploys the capstone. [Course 8, The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone), can start from it. The Forward Deployed newsletter's edition 7, "Enterprise retrieval" (Saturday 23 January 2027), links Module 2 if it is live and reviewed by Thursday 21 January.
 
 ## Why the modules are in this order
 
@@ -24,7 +24,7 @@ Course 4 of the forward deployed AI engineer track. This plan is written in the 
 
 ## What's new here
 
-Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search); "Labs" is [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs), whose step numbers are the ones its workshop shows. A RAG lesson marked (planned) is in that course's plan and not yet written; until it is, the FDE lesson gives the idea in two or three sentences and links the Labs lesson.
+Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search); "Labs" is [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs), whose step numbers are the ones its workshop shows. A RAG lesson marked (to build) is in that course's plan and not yet written; until it is, the FDE lesson gives the idea in two or three sentences and links the Labs lesson.
 
 | Step | Lesson | Builds on | What is new here |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 1.4 | Vectors in pgvector | RAG 1.2 (embeddings and similarity); Labs 4.3 (vector fields and HNSW) | The `vector` column pinned to one model and version; distance operators; recorded embeddings |
 | 1.5 | Exact or approximate | Labs 4.3 (HNSW profiles) | HNSW in pgvector; `ef_search`; the index's recall measured against an exact scan; iterative index scans on PGlite |
 | 2.1 | The access model as tables | Step 0.1; Labs 6.2 (per-user security trimming) | Groups, memberships and audiences in PostgreSQL; deny by default in SQL |
-| 2.2 | The filter inside the query | Labs 5.1 (vector queries: k, filters, preFilter and postFilter; post-filtering returns fewer than k); Labs 6.1 (a server-built filter the caller cannot widen); RAG (planned: access rights) | The filter in pgvector's HNSW query; `ef_search` cutting filtered results short and iterative index scans fixing it; counts that leak |
+| 2.2 | The filter inside the query | Labs 5.1 (vector queries: k, filters, preFilter and postFilter; post-filtering returns fewer than k); Labs 6.1 (a server-built filter the caller cannot widen); RAG (to build: access rights) | The filter in pgvector's HNSW query; `ef_search` cutting filtered results short and iterative index scans fixing it; counts that leak |
 | 2.3 | Row-level security, the second lock | New | Roles, `FORCE ROW LEVEL SECURITY`, policies on session settings; tests with the filter left out |
 | 2.4 | One request, one identity, one pooled connection | Labs 6.2 (group claims); course 1 Module 5 (FastAPI dependencies) | `SET LOCAL` inside a transaction so a pooled connection never keeps the last person's groups; groups from a verified token. Its concurrency tests run on the full server |
 | 2.5 | Leaks around the passage | Labs A2.1 (tenant isolation and document ACLs) | Titles, snippets, counts, caches and logs that leak without returning a passage; what the asker sees when something is withheld |
@@ -46,20 +46,20 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 3.3 | The committee system's export | New | Meetings, agenda items, exempt items and the date an exemption ends |
 | 3.4 | From PDF and Word to cited paragraphs | RAG 1.3 (chunking compared) | Text extraction, headers and page numbers removed, headings kept, anchors that survive an edit elsewhere |
 | 3.5 | What arrives is untrusted | Labs 6.4 (prompt injection in retrieved text) | Limits and checks at ingestion: size, type, encoding, personal data flagged, instructions in text marked |
-| 4.1 | What changed | RAG (planned: documents that change) | Content hashes per paragraph; re-embedding only what changed |
+| 4.1 | What changed | RAG (to build: documents that change) | Content hashes per paragraph; re-embedding only what changed |
 | 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; permissions applied before content |
 | 4.3 | A queue in PostgreSQL | New | `FOR UPDATE SKIP LOCKED`, retries with back-off, items that keep failing set aside. Its concurrency tests run on the full server |
 | 4.4 | A new embedding model without downtime | New | A column per model version, backfill, switch by a setting, switch back |
 | 4.5 | Freshness you can show | New | The lag per source, and a check that alerts when it grows |
 | 5.1 | Full-text search in PostgreSQL | RAG 1.1 (BM25 by hand) | `tsvector`, `websearch_to_tsquery`, the `english` and `simple` configurations, reference numbers; how `ts_rank` differs from BM25 |
-| 5.2 | Hybrid search in one query | RAG (planned: hybrid search); Labs 5.2 (hybrid search and RRF) | One SQL query with the permission filter in both branches; candidate pool sizes |
+| 5.2 | Hybrid search in one query | RAG (to build: hybrid search); Labs 5.2 (hybrid search and RRF) | One SQL query with the permission filter in both branches; candidate pool sizes |
 | 5.3 | Reranking with a cross-encoder | Labs 5.3 (semantic ranker) | An open cross-encoder run by us; how many to rerank; latency; recorded scores in tests |
 | 5.4 | The same retriever through LlamaIndex | New | What the framework gives and hides; where the permission filter goes. Runs on the full server (LlamaIndex opens its own connections) |
-| 6.1 | Citations to the paragraph | Course 2 Module 2 (structured output); Labs 8.1 and 8.3; Labs 7.3 (groundedness, relevance and citation fidelity); LangChain 1.7 (Retrieval and RAG); RAG (planned: grounded answers) | A structured answer with anchors and quotes; every quote checked in code against its passage before anyone sees it |
-| 6.2 | Not found, partly found, superseded | Labs 8.2 (empty results and "I don't know"); LangChain 1.7 (Retrieval and RAG); RAG (planned: grounded answers) | Partial answers; dates and versions of policies in the answer |
+| 6.1 | Citations to the paragraph | Course 2 Module 2 (structured output); Labs 8.1 and 8.3; Labs 7.3 (groundedness, relevance and citation fidelity); LangChain 1.7 (Retrieval and RAG); RAG (to build: grounded answers) | A structured answer with anchors and quotes; every quote checked in code against its passage before anyone sees it |
+| 6.2 | Not found, partly found, superseded | Labs 8.2 (empty results and "I don't know"); LangChain 1.7 (Retrieval and RAG); RAG (to build: grounded answers) | Partial answers; dates and versions of policies in the answer |
 | 6.3 | Links a resident can follow | New | Deep links to the paragraph on the public site, staff links to the source system, links that never reveal an exempt title |
 | 7.1 | A golden set per audience | Labs 7.2 (a labelled evaluation set); RAG 1.1 (golden set) | Questions from residents, officers and councillors, judged per audience with the council's officers |
-| 7.2 | The numbers that decide | Labs 7.1 (Precision@k, Recall@k, MRR, NDCG); RAG (planned: retrieval and answer metrics) | Finding scores per audience; leak rate and stale rate as gates of their own; latency, measured on the full server |
+| 7.2 | The numbers that decide | Labs 7.1 (Precision@k, Recall@k, MRR, NDCG); RAG (to build: retrieval and answer metrics) | Finding scores per audience; leak rate and stale rate as gates of their own; latency, measured on the full server |
 | 7.3 | Tuning by the numbers | Labs 5.4 (the retrieval bake-off) | `ef_search`, candidate pool, fusion constant and rerank depth chosen by a rule written first, on one split, confirmed on another |
 | 8.1 | The council's brief and its success criteria | Step 0.2; Module 7 | Success criteria written as numbers before the build |
 | 8.2 | The service | Course 1 Module 5 (FastAPI); Module 2 | Sign-in, row-level security and pooled connections in one service; concurrency tests on the full server |
@@ -82,7 +82,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 0.2 | `02` | The demo that passed and the pilot that failed | `audit_run`, `audit` and `summary` over `pilot.json`: two leaks, two stale passages, two misses and two unsupported citations, each named by id |
 | 0.3 | `09` | Recap: what we learned | |
 
-### Module 1 · PostgreSQL and pgvector as the store (planned)
+### Module 1 · PostgreSQL and pgvector as the store (coming soon)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 1.5 | `18` | Exact or approximate | An HNSW index, and a measure of its recall against an exact scan as `ef_search` changes | pgvector |
 | 1.6 | `19` | Recap | | |
 
-### Module 2 · Who may see what (planned)
+### Module 2 · Who may see what (coming soon)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
@@ -104,7 +104,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 2.5 | `28` | Leaks around the passage | Results, counts, titles and cache keys that reveal nothing outside the person's audience | |
 | 2.6 | `29` | Recap | | |
 
-### Module 3 · Connectors to the customer's document stores (planned)
+### Module 3 · Connectors to the customer's document stores (coming soon)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 3.5 | `38` | What arrives is untrusted | Checks at ingestion that refuse, flag or mark what a connector brings | |
 | 3.6 | `39` | Recap | | |
 
-### Module 4 · Keeping the index fresh (planned)
+### Module 4 · Keeping the index fresh (coming soon)
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -126,7 +126,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 4.5 | `48` | Freshness you can show | The lag per source, and an alert when it passes the agreed limit |
 | 4.6 | `49` | Recap | |
 
-### Module 5 · Hybrid search and reranking (planned)
+### Module 5 · Hybrid search and reranking (coming soon)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
@@ -136,7 +136,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 5.4 | `56` | The same retriever through LlamaIndex | The retriever on the same tables through LlamaIndex, with the permission filter proved in place | llama-index-core, llama-index-vector-stores-postgres |
 | 5.5 | `59` | Recap | | |
 
-### Module 6 · Answers with citations (planned)
+### Module 6 · Answers with citations (coming soon)
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 6.3 | `64` | Links a resident can follow | Links to the exact paragraph, per audience |
 | 6.4 | `69` | Recap | |
 
-### Module 7 · Measuring retrieval for the customer (planned)
+### Module 7 · Measuring retrieval for the customer (coming soon)
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -154,7 +154,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 7.3 | `74` | Tuning by the numbers | A rule written first, applied on a tuning split, confirmed on a held-out split |
 | 7.4 | `79` | Recap | |
 
-### Module 8 · Capstone (advanced): policy and committee paper search (planned)
+### Module 8 · Capstone (advanced): policy and committee paper search (coming soon)
 
 | Step | ID | Title |
 |---|---|---|
@@ -178,7 +178,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 
 - PGlite 0.6.4 with `@electric-sql/pglite-pgvector` runs `CREATE EXTENSION vector`, a `vector(3)` column, an HNSW index with `vector_cosine_ops`, the `<=>` operator, `CREATE ROLE`, `GRANT`, `ENABLE ROW LEVEL SECURITY`, a policy for one role, `SET ROLE` (the policy applied: a resident's role saw only the public row) and `ts_rank` with `websearch_to_tsquery('english', ...)`. Run on 27 December 2026 in this sandbox, Node.js 22.23; it reports PostgreSQL 19.0.
 - `@electric-sql/pglite-socket` 0.3.5's `pglite-server` serves PGlite on a local port; psycopg 3.3 with `pgvector` 0.5.1 for Python connected, created the extension, stored and searched a vector. Same day, same sandbox. Every connection shares one session, served one at a time (see Decisions).
-- The RAG course's written lessons are 0.1, 1.1 (BM25), 1.2 (embeddings) and 1.3 (chunking); hybrid search, grounded answers, access rights, metrics, changing documents and an Azure step are planned there. Read from its README and `course/course.json` on 27 December 2026.
+- The RAG course's written lessons are 0.1, 1.1 (BM25), 1.2 (embeddings) and 1.3 (chunking); hybrid search, grounded answers, access rights, metrics, changing documents and an Azure step are still to build there. Read from its README and `course/course.json` on 27 December 2026.
 - The Labs lessons named above exist with those titles (read from its `course/course.json` and lesson files, 27 December 2026).
 
 ## Decisions
@@ -190,7 +190,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 - **LlamaIndex runs on the full server** in step 5.4, because it opens its own connections.
 - **Course 2's provider adapter is a copied file** in step 6.1, with a header naming its source repository, file and commit.
 - **The capstone's outputs record their own evidence.** Each recorded output in step 8.5 records `leaked_documents` and `stale_passages`, so `cases.jsonl` is checked without a separate `catalogue.json` snapshot.
-- **FDE 4 does not wait for the RAG course.** Its planned lessons are linked as planned; the newsletter's edition 7 (Saturday 23 January 2027) needs Module 2 live and reviewed by Thursday 21 January.
+- **FDE 4 does not wait for the RAG course.** Its lessons still to build are named as "to build", with a link to the course; the newsletter's edition 7 (Saturday 23 January 2027) needs Module 2 live and reviewed by Thursday 21 January.
 
 ## To check before the module that needs it
 
