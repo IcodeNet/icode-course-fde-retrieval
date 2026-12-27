@@ -6,7 +6,9 @@ A search over a customer's documents takes an afternoon to demonstrate. Inside a
 
 **Who it is for:** people who know what [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) teaches (BM25, embeddings, chunking), and who write Python the way [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) and [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), courses 1 and 2 of the track, teach it. This course links back to them rather than teaching them again.
 
-**What you build:** step by step, the first version of a policy and committee paper search for Acme Vale District Council, part of acme-council, an invented council. Residents, officers and councillors sign in and ask questions; each gets answers only from the documents they may see, with a quote and a link to the exact paragraph, or a plain "I cannot find this". The capstone adds the evidence the council signs off: finding scores per audience, a leak rate of zero and a stale rate of zero.
+**What you build:** step by step, the first version of a policy and committee paper search for Acme Vale District Council, part of acme-council, an invented council. Residents, officers and councillors sign in and ask questions; each gets answers only from the documents they may see, with a quote and a link to the exact paragraph, or a plain "I cannot find this". The capstone adds the evidence the council signs off: finding scores per audience, a leak rate of zero and a stale rate of zero. It is the first version of [Councils 3, icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search) in iCode's councils portfolio.
+
+**Why:** residents and staff cannot find the policy that applies to them, and a search that shows a confidential paper to the public is a data breach. At the end you can show an employer or a customer a search whose every quote is checked and whose leak rate is measured.
 
 **Free and offline.** There is no account, no API key and no charge. In every test the embedding model and the language model are played by recorded vectors and replies, so the tests run offline, give the same answer every time and cost nothing; CI never calls a provider. The database modules run PostgreSQL inside Node.js, installed by `npm run setup`, so no server is needed. Trying a real embedding model is optional and free with [Ollama](https://ollama.com/). Every council, person, document and figure is made up. `npm run setup` installs the packages the lessons use into the course's own Python environment, at the versions pinned in [`pyproject.toml`](pyproject.toml) and [`requirements.lock`](requirements.lock).
 
@@ -19,16 +21,16 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 0.1 | Start here | The goal, the main terms and the path, and why the course needs no key and no server | The council's access rule in code: three audiences, deny by default, a reason that never quotes a title | Written |
 | 0.2 | The demo that passed and the pilot that failed | A demo's 100% hides leaks, stale passages, misses and citations their passages do not back | An audit of a pilot's eight questions that names each finding by id and counts it against the module that fixes it | Written |
 | 0.3 | Recap | What Module 0 solved | | Written |
-| 1 | PostgreSQL and pgvector as the store | A schema for passages you can cite; loading in transactions; vectors; exact and approximate search | The council's documents, versions and paragraphs in PostgreSQL, searched with an HNSW index whose recall is measured | Planned |
-| 2 | Who may see what | The access model as tables; the filter inside the query; row-level security; one identity per request on a pooled connection; leaks around the passage | A search that a forgotten filter or a reused connection cannot make leak | Planned |
-| 3 | Connectors to the customer's document stores | A contract; SharePoint through Microsoft Graph; the committee system's export; PDF and Word to paragraphs; untrusted input | Connectors, played by recorded responses, that bring documents and permissions | Planned |
-| 4 | Keeping the index fresh | What changed; deletes and permission changes first; a queue in PostgreSQL; a new embedding model; freshness you can show | An index that keeps up, and a lag the council can see | Planned |
-| 5 | Hybrid search and reranking | Full-text search in PostgreSQL; fusion in one query; a cross-encoder; LlamaIndex | A search that finds `POL-WST-002` by its number and "bin not emptied" by its meaning | Planned |
-| 6 | Answers with citations | Quotes checked against the paragraph; "not found"; links a resident can follow | Answers whose every quote is checked in code | Planned |
-| 7 | Measuring retrieval for the customer | A golden set per audience; the leak rate; tuning by the numbers | A report the council signs off | Planned |
-| 8 | Capstone (advanced) | acme-council's policy and committee paper search | The service, end to end, with its evidence pack | Planned |
+| 1 | PostgreSQL and pgvector as the store | A schema for passages you can cite; loading in transactions; vectors; exact and approximate search | The council's documents, versions and paragraphs in PostgreSQL, searched with an HNSW index whose recall is measured | Coming soon |
+| 2 | Who may see what | The access model as tables; the filter inside the query; row-level security; one identity per request on a pooled connection; leaks around the passage | A search that a forgotten filter or a reused connection cannot make leak | Coming soon |
+| 3 | Connectors to the customer's document stores | A contract; SharePoint through Microsoft Graph; the committee system's export; PDF and Word to paragraphs; untrusted input | Connectors, played by recorded responses, that bring documents and permissions | Coming soon |
+| 4 | Keeping the index fresh | What changed; deletes and permission changes first; a queue in PostgreSQL; a new embedding model; freshness you can show | An index that keeps up, and a lag the council can see | Coming soon |
+| 5 | Hybrid search and reranking | Full-text search in PostgreSQL; fusion in one query; a cross-encoder; LlamaIndex | A search that finds `POL-WST-002` by its number and "bin not emptied" by its meaning | Coming soon |
+| 6 | Answers with citations | Quotes checked against the paragraph; "not found"; links a resident can follow | Answers whose every quote is checked in code | Coming soon |
+| 7 | Measuring retrieval for the customer | A golden set per audience; the leak rate; tuning by the numbers | A report the council signs off | Coming soon |
+| 8 | Capstone (advanced) | acme-council's policy and committee paper search | The service, end to end, with its evidence pack | Coming soon |
 
-The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. Planned modules get their step numbers when they are written; the course plan lists them.
+The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. Modules that are coming soon get their step numbers when they are written; the course plan lists them.
 
 ## Where this course fits
 
@@ -36,12 +38,12 @@ It is course 4 of the **forward deployed AI engineer** track. A forward deployed
 
 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python): the engineering under every AI system.
 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models): calling hosted models safely.
-3. MCP servers and agent skills for customer systems (planned).
-4. **This course:** retrieval in the customer's own documents, under its rules. Its capstone builds the first version of the policy and committee paper search, a project in iCode's councils portfolio.
-5. Eval gates and production monitoring (planned), which turns this course's golden set and leak test into gates.
-6. Data pipelines for AI (planned).
-7. Ship it in the customer's environment (planned).
-8. The field engagement capstone (planned).
+3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents).
+4. **This course:** retrieval in the customer's own documents, under its rules. Its capstone builds the first version of the policy and committee paper search, [icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search), a project in iCode's councils portfolio.
+5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals), which turns this course's golden set and leak test into gates.
+6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data).
+7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship).
+8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone).
 
 On the track, [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) comes just before this course, and this course assumes its lessons on BM25, embeddings and chunking. [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs) teaches security trimming, hybrid search, the semantic ranker and retrieval metrics on a cloud service; this course links those lessons and does the same jobs in PostgreSQL with open-source libraries.
 

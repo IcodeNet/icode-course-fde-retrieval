@@ -18,12 +18,12 @@ A search over a customer's documents works in a demo, and inside a real organisa
 **Where this course fits.** It is course 4 of the forward deployed AI engineer track.
 
 - Courses 1 and 2, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) and [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models): the engineering and the model calls this course uses.
-- [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course), then course 3, MCP servers and agent skills for customer systems (planned): agents on the same path. Step 1.7 of LangChain and LangGraph, [Retrieval and RAG](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/07/README.md), is a first look at retrieval through a framework.
+- [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course), then [course 3, MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents): agents on the same path. Step 1.7 of LangChain and LangGraph, [Retrieval and RAG](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/07/README.md), is a first look at retrieval through a framework.
 - [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search): BM25, embeddings and chunking, which this course assumes and does not teach again.
-- **This course, course 4:** retrieval inside an organisation, under its rules. Its capstone is acme-council's policy and committee paper search.
-- Course 5, Eval gates and production monitoring (planned): gates built from this course's golden set and leak test.
+- **This course, course 4:** retrieval inside an organisation, under its rules. Its capstone is acme-council's policy and committee paper search ([icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search)).
+- [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): gates built from this course's golden set and leak test.
 
-**What is ready:** Module 0, the opening, the council's first rule in code, and the audit of a pilot that failed. Modules 1 to 8 are planned.
+**What is ready:** Module 0, the opening, the council's first rule in code, and the audit of a pilot that failed. Modules 1 to 8 are coming, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
 
 **Before you start:** you need the RAG course, or the same ideas, and Python 3.12 or later from [python.org](https://www.python.org/downloads/) (`python3 --version` checks it). `npm run setup` installs the course's packages into its own environment, and `npm run doctor` checks them. The modules with a database run PostgreSQL inside Node.js, installed by `npm run setup`: no server, no Docker, no account. Step 0.1, **Start here**, explains everything in full.
 
