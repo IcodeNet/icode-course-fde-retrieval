@@ -196,6 +196,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 
 Each item gates its module: the module's pull request records the check and its result.
 
+- **Module 1:** a live Windows check that `useCourseVenv` puts `course/.venv` first for a child process when the environment spells the search path `Path`. Unit tests cover `Path`, `PATH` and empty environments; the check is recorded on the first Windows learner run.
 - **Module 3:** Microsoft Graph's delta query for drive items and its permissions endpoint, checked on Microsoft Learn: field names, paging, the delta link, deleted items, throttling headers. Recorded responses are built to those pages.
 - **Module 5:** the size of the CPU-only install of sentence-transformers and PyTorch on Linux, macOS and Windows, for the optional extra's instructions.
 - **Module 5:** how LlamaIndex's PostgreSQL vector store applies metadata filters (in the query or after it).
