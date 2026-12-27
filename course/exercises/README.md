@@ -1,21 +1,32 @@
-This is the course home page, the first thing a learner sees. Say in one or two sentences which problem the course solves. Keep the page short, so that the outline below stays in view. Step 01 explains everything in full.
+A search over a customer's documents works in a demo, and inside a real organisation it shows people what they may not see, answers from old versions, misses a policy asked for by its number, and cites words its passage does not contain. This course teaches the retrieval engineering that a customer's staff and the public can trust, in Python, for a synthetic council, with every test offline and at no cost.
 
-**The goal.** Say in one sentence what the learner can do at the end.
+**The goal.** Answer from a customer's documents with citations to the exact paragraph, return only what each person may see, store and search in PostgreSQL with pgvector, bring documents and permissions in through connectors, keep the index fresh, find more with hybrid search and reranking, and prove it all with numbers.
 
 **The main terms.**
 
 | Term | The question it answers |
 |---|---|
-| First term | Replace with a plain question |
-| Second term | Replace with a plain question |
+| Passage, anchor and citation | Which paragraph did the answer come from, and does it say that? |
+| Permission-aware retrieval | Does each person get only what they may see? |
+| Row-level security | What stops a query that forgets its filter? |
+| pgvector and HNSW | How do we store vectors in PostgreSQL and find the closest fast? |
+| Connector | How do documents and their permissions get here from the customer's systems? |
+| Freshness | Does the index still match the documents at their source? |
+| Hybrid search and reranking | How do we find a reference number and a paraphrase, and put the best first? |
+| Golden set and leak rate | How well does it find, and did it ever show someone what they may not see? |
 
-**Where this course fits.** Show the path to becoming an AI engineer, with this course on it.
+**Where this course fits.** It is course 4 of the forward deployed AI engineer track.
 
-1. The course before, with a link: what it gives the learner.
-2. **This course:** what it adds.
-3. The course after, with a link: what it builds on top.
+1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) and [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), courses 1 and 2: the engineering and the model calls this course uses.
+2. [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search): BM25, embeddings and chunking, which this course assumes and does not teach again.
+3. **This course:** retrieval inside an organisation, under its rules. Its capstone is acme-council's policy and committee paper search.
+4. Eval gates and production monitoring, course 5 (planned): gates built from this course's golden set and leak test.
 
-**Before you start:** say what the learner needs to know and install, with a link for each program and the command that checks it.
+**What is ready:** Module 0, the opening, the council's first rule in code, and the audit of a pilot that failed. Modules 1 to 8 are planned.
+
+**Before you start:** you need the RAG course, or the same ideas, and Python 3.12 or later from [python.org](https://www.python.org/downloads/) (`python3 --version` checks it). `npm run setup` installs the course's packages into its own environment, and `npm run doctor` checks them. The modules with a database run PostgreSQL inside Node.js, installed by `npm run setup`: no server, no Docker, no account. Step 0.1, **Start here**, explains everything in full.
+
+**Optional, free: a real embedding model on your computer.** [Ollama](https://ollama.com/download) runs open models locally. No test needs it; Module 1 is the first to use it. `npm run local-model` checks it, starts it, and downloads the course's embedding model, `all-minilm:22m` (46 MB); if Ollama is missing, it says how to install it.
 
 **Not sure what is set up?** Run `npm run help` in the `course` folder. It shows what is done, explains each step and gives the next command. It changes nothing.
 

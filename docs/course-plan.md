@@ -1,0 +1,191 @@
+# Course plan: Retrieval in the enterprise
+
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Module 0 is written; every other module is planned, and each is written in its own pull request after this plan is reviewed.
+
+## The plan in seven parts
+
+- **Problem:** a search over a customer's documents answers every question in a demo. Inside the organisation it shows people papers they may not see, answers from versions that have changed and documents that are gone, misses a policy asked for by its reference number, and cites words its passage does not contain. The demo's own score does not see any of it.
+- **Goal:** build retrieval for an organisation the way production teams do, in Python: answers that cite the exact paragraph and say when nothing answers; results limited to what each person may see, by a filter in every query and by PostgreSQL row-level security behind it; passages and vectors in PostgreSQL with pgvector; connectors that bring documents and their permissions from the customer's systems; an index that keeps up with changes, deletes and permission changes; hybrid search and reranking; and numbers, per audience, that show how well it finds and that it leaks nothing. All of it tested offline, at £0.
+- **Main terms:** enterprise retrieval; passage and anchor; citation; permission-aware retrieval (security trimming); row-level security; pgvector and HNSW (approximate nearest-neighbour search); connector and delta (a feed of what changed); freshness; hybrid search and reciprocal rank fusion; reranking with a cross-encoder; golden set and leak rate.
+- **Before:** [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search) for BM25, embeddings and chunking (assumed, linked, not taught again). Course 1, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), for uv, Pydantic, pytest, httpx fakes, retries and FastAPI. Course 2, [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), for structured output, recorded replies and provider adapters. Simple SQL. Course 3 (MCP servers, planned) helps for the capstone's optional MCP tool, and is not required.
+- **Lessons:** Module 0, start here (written): the council's first rule in code, and the audit of a pilot that failed, whose four kinds of finding map to Modules 2, 4, 5 and 6 → 1, PostgreSQL and pgvector as the store → 2, who may see what → 3, connectors → 4, keeping the index fresh → 5, hybrid search and reranking → 6, answers with citations → 7, measuring retrieval for the customer → 8, capstone (advanced).
+- **Ends with:** the first version of **Councils 3, policy and committee paper search**, for acme-council: a FastAPI service where residents, officers and councillors sign in and search the council's policies and committee papers; PostgreSQL with pgvector and row-level security; two connectors played by recorded responses; a freshness job; hybrid search with reranking; answers that quote and link the exact paragraph, or say they cannot find one; and an evidence pack (golden-set report per audience, leak rate 0, stale rate 0, latency) the council can sign off.
+- **Next:** course 5, Eval gates and production monitoring (planned), turns Module 7's golden set and leak test into CI gates and monitors the freshness lag in production. Course 7, Ship it in the customer's environment (planned), deploys the capstone. Course 8, the field engagement (planned), can start from it. The Forward Deployed newsletter's edition 7, "Enterprise retrieval" (Saturday 23 January 2027), links Module 2 if it is live and reviewed by Thursday 21 January.
+
+## Why the modules are in this order
+
+- **1 before 2:** row-level security and a filter inside the query need the tables and the vector index they protect.
+- **2 before 3:** a connector brings permissions with every document, and needs the access model to map them into.
+- **3 before 4:** freshness is about what connectors report: changes, deletes and permission changes.
+- **4 before 5:** hybrid search and reranking are tuned on an index that is complete and current; tuning a stale index tunes the wrong thing.
+- **5 before 6:** the answer cites what retrieval found; better retrieval first, then the answer.
+- **6 before 7:** Module 7 measures the whole path, retrieval and citations, and needs both.
+- **Measuring last, but not only last.** Each module measures its own change with recall@k on a small golden set from the RAG course's method. Module 7 adds what a customer signs off: judgments per audience, the leak rate and stale rate as separate gates, and tuning on one split confirmed on another.
+
+## What's new here
+
+Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search); "Labs" is [Azure AI Search for Apps and Agents](https://github.com/IcodeNet/senior-ai-engineer-labs), whose step numbers are the ones its workshop shows. A RAG lesson marked (planned) is in that course's plan and not yet written; until it is, the FDE lesson gives the idea in two or three sentences and links the Labs lesson.
+
+| Step | Lesson | Builds on | What is new here |
+|---|---|---|---|
+| 0.1 | Start here | RAG 0.1 (the terms of search and RAG) | The enterprise terms; the council's access rule in code, deny by default |
+| 0.2 | The demo that passed and the pilot that failed | New | Auditing a pilot for leaks, stale passages, misses and unsupported citations |
+| 1.1 | A database on your laptop | New | PGlite and a full PostgreSQL from the same psycopg code; checks of the server and pgvector |
+| 1.2 | A schema for passages you can cite | RAG 1.3 (chunking compared) | Documents, versions and paragraphs with stable anchors; migrations applied once |
+| 1.3 | Loading in transactions | Course 1 (Pydantic validation) | One transaction per document version, upserts on (document, version, anchor), COPY |
+| 1.4 | Vectors in pgvector | RAG 1.2 (embeddings and similarity); Labs 4.3 (vector fields and HNSW) | The `vector` column pinned to one model and version; distance operators; recorded embeddings |
+| 1.5 | Exact or approximate | Labs 4.3 (HNSW profiles) | HNSW in pgvector; `ef_search`; the index's recall measured against an exact scan; filtered queries |
+| 2.1 | The access model as tables | Step 0.1; Labs 6.2 (per-user security trimming) | Groups, memberships and audiences in PostgreSQL; deny by default in SQL |
+| 2.2 | The filter inside the query | RAG (planned: access rights); Labs 6.2 | Why filtering after ranking leaks and empties the top k; the filter in the vector query itself |
+| 2.3 | Row-level security, the second lock | New | Roles, `FORCE ROW LEVEL SECURITY`, policies on session settings; tests with the filter left out |
+| 2.4 | One request, one identity, one pooled connection | Labs 6.2 (group claims); course 1 Module 5 (FastAPI dependencies) | `SET LOCAL` inside a transaction so a pooled connection never keeps the last person's groups; groups from a verified token |
+| 2.5 | Leaks around the passage | Labs A2.1 (tenant isolation and document ACLs) | Titles, snippets, counts, caches and logs that leak without returning a passage |
+| 3.1 | A connector contract | Course 2 7.1 and 7.2 (an interface of our own; contract tests) | One `Protocol` for every document store: changes since a cursor, content, versions, permissions, deletes |
+| 3.2 | SharePoint through Microsoft Graph | Course 1 Module 4 (httpx, retries) | Delta queries, paging, the delta link saved after the last page, deleted items, throttling, permissions mapped to groups; recorded Graph responses |
+| 3.3 | The committee system's export | New | Meetings, agenda items, exempt items and the date an exemption ends |
+| 3.4 | From PDF and Word to cited paragraphs | RAG 1.3 (chunking compared) | Text extraction, headers and page numbers removed, headings kept, anchors that survive an edit elsewhere |
+| 3.5 | What arrives is untrusted | Labs 6.4 (prompt injection in retrieved text) | Limits and checks at ingestion: size, type, encoding, personal data flagged, instructions in text marked |
+| 4.1 | What changed | RAG (planned: documents that change) | Content hashes per paragraph; re-embedding only what changed |
+| 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; permissions applied before content |
+| 4.3 | A queue in PostgreSQL | New | `FOR UPDATE SKIP LOCKED`, retries with back-off, items that keep failing set aside |
+| 4.4 | A new embedding model without downtime | New | A column per model version, backfill, switch by a setting, switch back |
+| 4.5 | Freshness you can show | New | The lag per source, and a check that alerts when it grows |
+| 5.1 | Full-text search in PostgreSQL | RAG 1.1 (BM25 by hand) | `tsvector`, `websearch_to_tsquery`, the `english` and `simple` configurations, reference numbers; how `ts_rank` differs from BM25 |
+| 5.2 | Hybrid search in one query | RAG (planned: hybrid search); Labs 5.2 (hybrid search and RRF) | Both searches and the permission filter in one SQL query, fused by reciprocal rank |
+| 5.3 | Reranking with a cross-encoder | Labs 5.3 (semantic ranker) | An open cross-encoder run by us; how many to rerank; latency; recorded scores in tests |
+| 5.4 | The same retriever through LlamaIndex | New | What the framework gives and hides; where the permission filter goes |
+| 6.1 | Citations to the paragraph | Course 2 Module 2 (structured output); Labs 8.1 and 8.3; RAG (planned: grounded answers) | A structured answer with anchors and quotes; every quote checked in code against its passage |
+| 6.2 | Not found, partly found, superseded | Labs 8.2 (empty results and "I don't know") | Partial answers; dates and versions of policies in the answer |
+| 6.3 | Links a resident can follow | New | Deep links to the paragraph on the public site, staff links to the source system, links that never reveal an exempt title |
+| 7.1 | A golden set per audience | Labs 7.2 (a labelled evaluation set); RAG 1.1 (golden set) | Questions from residents, officers and councillors, judged per audience with the council's officers |
+| 7.2 | The numbers that decide | Labs 7.1 (Precision@k, Recall@k, MRR, NDCG) | Finding scores per audience; leak rate and stale rate as gates of their own; latency |
+| 7.3 | Tuning by the numbers | Labs 5.4 (the retrieval bake-off) | `ef_search`, candidate pool, fusion constant and rerank depth chosen by a rule written first, on one split, confirmed on another |
+| 8.x | Capstone | All of the above | The council's search, end to end, with its evidence pack |
+
+## Modules and steps
+
+Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`–`M9`, its recap is `M9`. Learner numbers are in the first column.
+
+### Module 0 · Start here (written)
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 0.1 | `01` | Start here: the goal, the terms and the path | `may_see`, `visible` and `explain`: the council's three audiences, deny by default, reasons that never quote a title |
+| 0.2 | `02` | The demo that passed and the pilot that failed | `audit_run`, `audit` and `summary` over `pilot.json`: two leaks, two stale passages, two misses and two unsupported citations, each named by id |
+| 0.3 | `09` | Recap: what we learned | |
+
+### Module 1 · PostgreSQL and pgvector as the store (planned)
+
+| Step | ID | Title | The learner builds | Libraries |
+|---|---|---|---|---|
+| 1.1 | `10` | A database on your laptop | A connection from settings, and a check of the server version and of pgvector, the same against PGlite and a full server | psycopg 3, pydantic-settings; PGlite (npm) |
+| 1.2 | `12` | A schema for passages you can cite | Numbered migrations applied once; constraints that refuse a passage with no anchor or version | psycopg |
+| 1.3 | `14` | Loading in transactions | A loader that writes a document version whole or not at all, and upserts | psycopg |
+| 1.4 | `16` | Vectors in pgvector | A `vector(384)` column for `all-minilm:22m`, the model's name and version beside it, and nearest-passage queries | pgvector (Python), numpy |
+| 1.5 | `18` | Exact or approximate | An HNSW index, and a measure of its recall against an exact scan as `ef_search` changes | pgvector |
+| 1.6 | `19` | Recap | | |
+
+### Module 2 · Who may see what (planned)
+
+| Step | ID | Title | The learner builds | Libraries |
+|---|---|---|---|---|
+| 2.1 | `20` | The access model as tables | Groups, memberships and audiences, and a SQL function that says who may see a document | psycopg |
+| 2.2 | `22` | The filter inside the query | A vector search whose permission filter is in the same query, and a test that filtering afterwards loses results and leaks counts | pgvector |
+| 2.3 | `24` | Row-level security, the second lock | A search role and policies, and tests that a query with no filter still returns nothing a resident may not see | psycopg |
+| 2.4 | `26` | One request, one identity, one pooled connection | `SET LOCAL` of the person's groups per transaction from a pool, groups from a verified token, and a test that the next request does not inherit them | psycopg_pool, PyJWT |
+| 2.5 | `28` | Leaks around the passage | Results, counts, titles and cache keys that reveal nothing outside the person's audience | |
+| 2.6 | `29` | Recap | | |
+
+### Module 3 · Connectors to the customer's document stores (planned)
+
+| Step | ID | Title | The learner builds | Libraries |
+|---|---|---|---|---|
+| 3.1 | `30` | A connector contract | A `Protocol` and contract tests, held by a connector over a folder of files | |
+| 3.2 | `32` | SharePoint through Microsoft Graph | A delta-query connector played by recorded Graph responses: pages, the delta link, deleted items, 429 with Retry-After, permissions to groups | httpx |
+| 3.3 | `34` | The committee system's export | A connector for meetings and agenda items, with exempt items restricted until the exemption ends | |
+| 3.4 | `36` | From PDF and Word to cited paragraphs | Paragraphs with anchors from invented PDF and Word papers | pypdf, python-docx |
+| 3.5 | `38` | What arrives is untrusted | Checks at ingestion that refuse, flag or mark what a connector brings | |
+| 3.6 | `39` | Recap | | |
+
+### Module 4 · Keeping the index fresh (planned)
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 4.1 | `40` | What changed | Hashes per paragraph; only changed paragraphs re-embedded |
+| 4.2 | `42` | Deletes and permission changes first | Tombstones, and permission changes applied before content changes |
+| 4.3 | `44` | A queue in PostgreSQL | Workers that claim jobs with `SKIP LOCKED`, retry, and set aside what keeps failing |
+| 4.4 | `46` | A new embedding model without downtime | A second vector column, a backfill, a switch and a switch back |
+| 4.5 | `48` | Freshness you can show | The lag per source, and an alert when it passes the agreed limit |
+| 4.6 | `49` | Recap | |
+
+### Module 5 · Hybrid search and reranking (planned)
+
+| Step | ID | Title | The learner builds | Libraries |
+|---|---|---|---|---|
+| 5.1 | `50` | Full-text search in PostgreSQL | A `tsvector` column and queries that find `POL-WST-002` by its number | |
+| 5.2 | `52` | Hybrid search in one query | Both searches, one permission filter, fused by reciprocal rank in SQL, measured against each alone | |
+| 5.3 | `54` | Reranking with a cross-encoder | A reranker over the top candidates, with recorded scores in tests and a live run optional | sentence-transformers |
+| 5.4 | `56` | The same retriever through LlamaIndex | The retriever on the same tables through LlamaIndex, with the permission filter proved in place | llama-index-core, llama-index-vector-stores-postgres |
+| 5.5 | `59` | Recap | | |
+
+### Module 6 · Answers with citations (planned)
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 6.1 | `60` | Citations to the paragraph | A structured answer (recorded replies, course 2's adapters) whose every quote is checked against its passage before anyone sees it |
+| 6.2 | `62` | Not found, partly found, superseded | Answers that say what they cannot find, and give the version and date of a policy |
+| 6.3 | `64` | Links a resident can follow | Links to the exact paragraph, per audience |
+| 6.4 | `69` | Recap | |
+
+### Module 7 · Measuring retrieval for the customer (planned)
+
+| Step | ID | Title | The learner builds |
+|---|---|---|---|
+| 7.1 | `70` | A golden set per audience | About 40 questions, judged per audience, with checks that a resident's expected answer is public |
+| 7.2 | `72` | The numbers that decide | A report with finding scores per audience, the leak rate, the stale rate and latency |
+| 7.3 | `74` | Tuning by the numbers | A rule written first, applied on a tuning split, confirmed on a held-out split |
+| 7.4 | `79` | Recap | |
+
+### Module 8 · Capstone (advanced): policy and committee paper search (planned)
+
+| Step | ID | Title |
+|---|---|---|
+| 8.1 | `80` | The council's brief and its success criteria, written as numbers |
+| 8.2 | `82` | The service: FastAPI, sign-in, row-level security, pooled connections |
+| 8.3 | `84` | Ingestion: two connectors and the freshness job |
+| 8.4 | `86` | Search and answers: hybrid search, reranking, cited answers |
+| 8.5 | `88` | The evidence pack and the handover note |
+| 8.6 | `89` | Recap |
+
+## Local and free
+
+- **Database:** PGlite, PostgreSQL compiled to WebAssembly, run inside Node.js, which the workshop needs already. Its npm packages are added to `course/package.json` in Module 1, so `npm run setup` installs them, and each test starts its own database. Python connects with psycopg through PGlite's socket server, which speaks PostgreSQL's network protocol.
+- **A full PostgreSQL server is optional:** the [`pgvector/pgvector`](https://github.com/pgvector/pgvector) image in [Docker](https://docs.docker.com/get-started/get-docker/). Module 1 adds one command, `npm run database`, which checks Docker, starts a local container on this computer only, prints how to install Docker when it is missing, installs nothing itself and never deletes anything. Home page, Module 0 and step 1.1 name it then, as `AGENTS.md` asks.
+- **Embeddings:** recorded vectors in every test. Live vectors are optional, free with Ollama (`npm run local-model`, `all-minilm:22m`, 46 MB).
+- **Language model:** recorded replies in every test, as in course 2. Live answers are optional: Ollama, or a paid key in a step marked paid-optional.
+- **Reranker:** recorded scores in every test. A live cross-encoder is optional (see "To check").
+- **Connectors:** recorded responses of Microsoft Graph and of an invented committee system; no tenant, no account.
+
+## Facts checked for this plan, and how
+
+- PGlite 0.6.4 with `@electric-sql/pglite-pgvector` runs `CREATE EXTENSION vector`, a `vector(3)` column, an HNSW index with `vector_cosine_ops`, the `<=>` operator, `CREATE ROLE`, `GRANT`, `ENABLE ROW LEVEL SECURITY`, a policy for one role, `SET ROLE` (the policy applied: a resident's role saw only the public row) and `ts_rank` with `websearch_to_tsquery('english', ...)`. Run on 27 December 2026 in this sandbox, Node.js 22.23; it reports PostgreSQL 19.0.
+- `@electric-sql/pglite-socket` 0.3.5's `pglite-server` serves PGlite on a local port with `--max-connections`; psycopg 3.3 with `pgvector` 0.5.1 for Python connected, created the extension, stored and searched a vector. Same day, same sandbox.
+- The RAG course's written lessons are 0.1, 1.1 (BM25), 1.2 (embeddings) and 1.3 (chunking); hybrid search, grounded answers, access rights, metrics, changing documents and an Azure step are planned there. Read from its README and `course/course.json` on 27 December 2026.
+- The Labs lessons named above exist with those titles (read from its `course/course.json` and lesson files, 27 December 2026).
+
+## To check before the module that needs it
+
+Each item gates its module: the module's pull request records the check and its result.
+
+- **Module 1:** which pgvector version PGlite's package carries, and whether it has iterative index scans for filtered HNSW queries (`hnsw.iterative_scan`, pgvector 0.8). If not, step 1.5 and step 2.2 show the filtered-recall problem and its fix on the optional full server, and the tests on PGlite cover the rest.
+- **Module 1:** how PGlite's socket server behaves with several connections at once (it runs one database in one process), for step 2.4's pool and step 4.3's queue. If it serialises them, step 4.3's concurrency test runs on the optional full server and is skipped, with a reason, without it.
+- **Module 3:** Microsoft Graph's delta query for drive items and its permissions endpoint, checked on Microsoft Learn: field names, paging, the delta link, deleted items, throttling headers. Recorded responses are built to those pages.
+- **Module 5:** the size of a CPU-only install of sentence-transformers and PyTorch on Linux, macOS and Windows. If it is too big for `npm run setup`, the reranker is an optional extra installed by its own command, and the tests use recorded scores only.
+- **Module 5:** LlamaIndex's PostgreSQL vector store against PGlite, and how it applies metadata filters (in the query or after it).
+- **Module 6:** whether step 6.1 reuses course 2's adapter interface as a copied file, or as a small package both courses install.
+
+## Departures from fde-track.md
+
+- The track's table names "PostgreSQL and pgvector" and this plan keeps them. It adds PGlite as the default way to run them, so that no learner and no CI run needs a server; a full server is optional.
+- The capstone is the track's Councils 3, unchanged. The synthetic customer is Acme Vale District Council (acme-council).
+- Regression gates in CI are course 5's, so Module 7 stops at a signed-off report and links course 5.

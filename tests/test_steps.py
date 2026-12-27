@@ -1,0 +1,109 @@
+"""The shape of every step: shared tests and given files, starters that say "Not implemented", module blocks and
+recaps, sizes, invented data, and no secrets."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+EXERCISES = ROOT / "course" / "exercises"
+HANDS_ON = sorted(path.name for path in EXERCISES.iterdir() if (path / "problem" / "test_main.py").exists())
+# Each file in a step stays under this size, so the workshop's editor and the engine's checks handle it.
+MAX_FILE_BYTES = 100_000
+# Text that looks like a real key or a connection string with a password: Anthropic keys start "sk-ant-", OpenAI keys
+# "sk-" and then a long run of letters and digits; a PostgreSQL URL carries a password after "user:".
+KEY_PATTERN = re.compile(r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}|postgres(?:ql)?://[^\s:/@]+:[^\s@]+@")
+
+
+def course():
+    return json.loads((ROOT / "course" / "course.json").read_text(encoding="utf-8"))
+
+
+def listed_steps():
+    return [step for module in course()["modules"] for exercise in module["exercises"] for step in exercise["steps"]]
+
+
+def lab(step):
+    return json.loads((EXERCISES / step / "lab.json").read_text(encoding="utf-8"))
+
+
+def test_every_listed_step_that_is_not_a_recap_has_tests():
+    recaps = [step for step in listed_steps() if lab(step).get("isRecap")]
+    assert sorted(set(listed_steps()) - set(recaps)) == HANDS_ON
+
+
+def test_each_written_module_owns_its_block_of_ids_and_ends_with_its_recap():
+    # A planned module is listed with no exercises yet, so the outline shows the whole course. A written one has steps
+    # M0 to M9 in order, with its recap at M9.
+    for number, module in enumerate(course()["modules"]):
+        assert module["title"].startswith(f"Module {number} · "), module["title"]
+        steps = [step for exercise in module["exercises"] for step in exercise["steps"]]
+        if not steps:
+            continue
+        assert all(step[0] == str(number) for step in steps), module["title"]
+        assert steps == sorted(steps) and steps[-1] == f"{number}9", module["title"]
+        assert lab(steps[-1]).get("isRecap") is True
+
+
+def test_the_written_modules_come_first():
+    written = [bool(module["exercises"]) for module in course()["modules"]]
+    assert written == sorted(written, reverse=True)
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_problem_and_solution_share_their_tests_and_given_files(step):
+    problem, solution = EXERCISES / step / "problem", EXERCISES / step / "solution"
+    assert sorted(path.name for path in problem.iterdir() if path.is_file()) == sorted(
+        path.name for path in solution.iterdir() if path.is_file()
+    )
+    for path in problem.iterdir():
+        if path.is_file() and path.name != "main.py":
+            assert path.read_bytes() == (solution / path.name).read_bytes(), f"{step}: {path.name}"
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_every_starter_function_says_not_implemented(step):
+    source = (EXERCISES / step / "problem" / "main.py").read_text(encoding="utf-8")
+    names = re.findall(r'raise NotImplementedError\("Not implemented: (\w+)"\)', source)
+    assert names
+    for name in names:
+        assert re.search(rf"def {name}[\[(]", source), name  # a generic function has [T] before its arguments
+
+
+def test_every_file_in_a_step_is_under_the_size_limit():
+    for path in EXERCISES.rglob("*"):
+        if path.is_file() and not any(part.startswith((".", "__")) for part in path.relative_to(EXERCISES).parts):
+            assert path.stat().st_size < MAX_FILE_BYTES, path.relative_to(ROOT)
+
+
+def test_no_file_holds_something_that_looks_like_a_real_key():
+    for folder in ("course/exercises", "docs", "tests"):
+        for path in (ROOT / folder).rglob("*"):
+            if path.is_file() and path.suffix in {".py", ".json", ".md", ".ini", ".toml"}:
+                assert not KEY_PATTERN.search(path.read_text(encoding="utf-8")), path.relative_to(ROOT)
+
+
+def test_the_key_pattern_finds_a_password_in_a_connection_string():
+    # Built in two parts, so that this file does not hold one itself.
+    assert KEY_PATTERN.search("postgresql://search:" + "not-a-real-password@db.acme.example/council")
+    assert not KEY_PATTERN.search("postgresql://postgres@127.0.0.1:5432/postgres")
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(p for p in EXERCISES.glob("*/problem/*.json") if p.name != "lab.json"),
+    ids=lambda p: p.parent.parent.name,
+)
+def test_every_data_file_says_it_is_invented(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert "Invented" in data.get("_about", ""), path.relative_to(ROOT)
+
+
+def test_every_customer_in_the_data_is_an_acme():
+    # The council is invented, with an acme- name; no real council is named in any step's data.
+    for path in EXERCISES.glob("*/problem/*.json"):
+        text = path.read_text(encoding="utf-8")
+        for name in re.findall(r"\b([A-Z][a-z]+(?: [A-Z][a-z]+)*) (?:District|Borough|County|City) Council\b", text):
+            assert name.startswith("Acme"), f"{path.relative_to(ROOT)}: {name}"
