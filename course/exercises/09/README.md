@@ -15,7 +15,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 0.2 · The demo that passed and the pilot that failed
 
 - **The problem.** The demo's score was 100%, because it counted answers. It did not see two leaks, two stale passages, two missed documents and two unsupported citations.
-- **Our approach.** Audit every run against the council's catalogue: who asked, what they may see, which version is in force, what answers the question, and whether each quote is in its paragraph letter for letter. One finding per document and kind, named by id, never by title or text, and each kind counted against the module that fixes it.
+- **Our approach.** Audit every run against the council's catalogue: who asked, what they may see, which version is in force, what answers the question, and whether each quote is in its paragraph letter for letter. A document both returned and cited is one finding; a superseded version counts once per version, and a withdrawn document once. Each finding is named by id, never by title or text, and each kind is counted against the module that fixes it.
 - **In production?** Yes, as the first thing a forward deployed engineer does with a customer's pilot. The pilot's questions become the start of the golden set in Module 7, written per audience, and the leak check becomes a test that runs on every change.
 
 ## Check questions
@@ -34,7 +34,7 @@ explanation: >-
 
 ```question
 id: recap-four-kinds
-prompt: Which kind of finding can a better ranking fix on its own?
+prompt: Which kind of finding can better retrieval and ranking fix on their own?
 options:
   - leak
   - stale
@@ -42,7 +42,7 @@ options:
   - unsupported
 answer: missed
 explanation: >-
-  Ranking decides what comes first among the passages a person may see. It cannot make a forbidden passage safe (a
+  Retrieval and ranking decide which of the passages a person may see are found, and which come first. It cannot make a forbidden passage safe (a
   leak), an old version current (stale), or a wrong quote true (unsupported). Each of those needs its own fix, in its
   own module.
 ```

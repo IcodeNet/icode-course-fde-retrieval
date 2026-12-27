@@ -1,6 +1,7 @@
 """The shape of every step: shared tests and given files, starters that say "Not implemented", module blocks and
 recaps, sizes, invented data, and no secrets."""
 
+import ast
 import json
 import re
 from pathlib import Path
@@ -34,22 +35,15 @@ def test_every_listed_step_that_is_not_a_recap_has_tests():
     assert sorted(set(listed_steps()) - set(recaps)) == HANDS_ON
 
 
-def test_each_written_module_owns_its_block_of_ids_and_ends_with_its_recap():
-    # A planned module is listed with no exercises yet, so the outline shows the whole course. A written one has steps
-    # M0 to M9 in order, with its recap at M9.
+def test_each_module_owns_its_block_of_ids_and_ends_with_its_recap():
+    # Only written modules are listed, as in course 2. Each has steps M0 to M9 in order, with its recap at M9.
     for number, module in enumerate(course()["modules"]):
         assert module["title"].startswith(f"Module {number} · "), module["title"]
         steps = [step for exercise in module["exercises"] for step in exercise["steps"]]
-        if not steps:
-            continue
+        assert steps, module["title"]
         assert all(step[0] == str(number) for step in steps), module["title"]
         assert steps == sorted(steps) and steps[-1] == f"{number}9", module["title"]
         assert lab(steps[-1]).get("isRecap") is True
-
-
-def test_the_written_modules_come_first():
-    written = [bool(module["exercises"]) for module in course()["modules"]]
-    assert written == sorted(written, reverse=True)
 
 
 @pytest.mark.parametrize("step", HANDS_ON)
@@ -70,6 +64,39 @@ def test_every_starter_function_says_not_implemented(step):
     assert names
     for name in names:
         assert re.search(rf"def {name}[\[(]", source), name  # a generic function has [T] before its arguments
+
+
+# The functions the learner writes in each step. Every other function in a starter is given, the same as the solution's.
+LEARNER_FUNCTIONS = {
+    "01": ["may_see", "visible", "explain"],
+    "02": ["audit_run", "audit", "summary"],
+}
+
+
+def test_every_hands_on_step_names_its_learner_functions():
+    assert sorted(LEARNER_FUNCTIONS) == HANDS_ON
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_each_learner_function_in_the_starter_only_raises_not_implemented(step):
+    tree = ast.parse((EXERCISES / step / "problem" / "main.py").read_text(encoding="utf-8"))
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    for name in LEARNER_FUNCTIONS[step]:
+        body = functions[name].body
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+            body = body[1:]  # the docstring
+        assert len(body) == 1 and ast.unparse(body[0]) == f"raise NotImplementedError('Not implemented: {name}')", (
+            f"{step}: {name}"
+        )
+
+
+@pytest.mark.parametrize("step", HANDS_ON)
+def test_the_starter_and_solution_differ_only_in_the_learner_functions(step):
+    def given(variant):
+        tree = ast.parse((EXERCISES / step / variant / "main.py").read_text(encoding="utf-8"))
+        return [ast.dump(node) for node in tree.body if getattr(node, "name", None) not in LEARNER_FUNCTIONS[step]]
+
+    assert given("problem") == given("solution")
 
 
 def test_every_file_in_a_step_is_under_the_size_limit():

@@ -17,10 +17,11 @@ A search over a customer's documents works in a demo, and inside a real organisa
 
 **Where this course fits.** It is course 4 of the forward deployed AI engineer track.
 
-1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) and [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models), courses 1 and 2: the engineering and the model calls this course uses.
-2. [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search): BM25, embeddings and chunking, which this course assumes and does not teach again.
-3. **This course:** retrieval inside an organisation, under its rules. Its capstone is acme-council's policy and committee paper search.
-4. Eval gates and production monitoring, course 5 (planned): gates built from this course's golden set and leak test.
+- Courses 1 and 2, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) and [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models): the engineering and the model calls this course uses.
+- [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course), then course 3, MCP servers and agent skills for customer systems (planned): agents on the same path. Step 1.7 of LangChain and LangGraph, [Retrieval and RAG](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/07/README.md), is a first look at retrieval through a framework.
+- [RAG and semantic search, on a laptop](https://github.com/IcodeNet/icode-course-rag-search): BM25, embeddings and chunking, which this course assumes and does not teach again.
+- **This course, course 4:** retrieval inside an organisation, under its rules. Its capstone is acme-council's policy and committee paper search.
+- Course 5, Eval gates and production monitoring (planned): gates built from this course's golden set and leak test.
 
 **What is ready:** Module 0, the opening, the council's first rule in code, and the audit of a pilot that failed. Modules 1 to 8 are planned.
 

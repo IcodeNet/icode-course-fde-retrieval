@@ -29,17 +29,18 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | Step | Lesson | Builds on | What is new here |
 |---|---|---|---|
 | 0.1 | Start here | RAG 0.1 (the terms of search and RAG) | The enterprise terms; the council's access rule in code, deny by default |
-| 0.2 | The demo that passed and the pilot that failed | New | Auditing a pilot for leaks, stale passages, misses and unsupported citations |
-| 1.1 | A database on your laptop | New | PGlite and a full PostgreSQL from the same psycopg code; checks of the server and pgvector |
+| 0.2 | The demo that passed and the pilot that failed | Labs 7.3 (citation checks in code) | The audit by kind, per person: leaks, stale passages, misses and unsupported citations, named by id |
+| 0.3 | Recap | Steps 0.1 and 0.2 | New, no new content |
+| 1.1 | A database on your laptop | New | PGlite and a full PostgreSQL from the same psycopg code; checks of the server and pgvector; what PGlite is not (one session; no pooling, no locks across sessions, no real performance or operations) |
 | 1.2 | A schema for passages you can cite | RAG 1.3 (chunking compared) | Documents, versions and paragraphs with stable anchors; migrations applied once |
 | 1.3 | Loading in transactions | Course 1 (Pydantic validation) | One transaction per document version, upserts on (document, version, anchor), COPY |
 | 1.4 | Vectors in pgvector | RAG 1.2 (embeddings and similarity); Labs 4.3 (vector fields and HNSW) | The `vector` column pinned to one model and version; distance operators; recorded embeddings |
-| 1.5 | Exact or approximate | Labs 4.3 (HNSW profiles) | HNSW in pgvector; `ef_search`; the index's recall measured against an exact scan; filtered queries |
+| 1.5 | Exact or approximate | Labs 4.3 (HNSW profiles) | HNSW in pgvector; `ef_search`; the index's recall measured against an exact scan; iterative index scans on PGlite |
 | 2.1 | The access model as tables | Step 0.1; Labs 6.2 (per-user security trimming) | Groups, memberships and audiences in PostgreSQL; deny by default in SQL |
-| 2.2 | The filter inside the query | RAG (planned: access rights); Labs 6.2 | Why filtering after ranking leaks and empties the top k; the filter in the vector query itself |
+| 2.2 | The filter inside the query | Labs 5.1 (vector queries: k, filters, preFilter and postFilter; post-filtering returns fewer than k); Labs 6.1 (a server-built filter the caller cannot widen); RAG (planned: access rights) | The filter in pgvector's HNSW query; `ef_search` cutting filtered results short and iterative index scans fixing it; counts that leak |
 | 2.3 | Row-level security, the second lock | New | Roles, `FORCE ROW LEVEL SECURITY`, policies on session settings; tests with the filter left out |
-| 2.4 | One request, one identity, one pooled connection | Labs 6.2 (group claims); course 1 Module 5 (FastAPI dependencies) | `SET LOCAL` inside a transaction so a pooled connection never keeps the last person's groups; groups from a verified token |
-| 2.5 | Leaks around the passage | Labs A2.1 (tenant isolation and document ACLs) | Titles, snippets, counts, caches and logs that leak without returning a passage |
+| 2.4 | One request, one identity, one pooled connection | Labs 6.2 (group claims); course 1 Module 5 (FastAPI dependencies) | `SET LOCAL` inside a transaction so a pooled connection never keeps the last person's groups; groups from a verified token. Its concurrency tests run on the full server |
+| 2.5 | Leaks around the passage | Labs A2.1 (tenant isolation and document ACLs) | Titles, snippets, counts, caches and logs that leak without returning a passage; what the asker sees when something is withheld |
 | 3.1 | A connector contract | Course 2 7.1 and 7.2 (an interface of our own; contract tests) | One `Protocol` for every document store: changes since a cursor, content, versions, permissions, deletes |
 | 3.2 | SharePoint through Microsoft Graph | Course 1 Module 4 (httpx, retries) | Delta queries, paging, the delta link saved after the last page, deleted items, throttling, permissions mapped to groups; recorded Graph responses |
 | 3.3 | The committee system's export | New | Meetings, agenda items, exempt items and the date an exemption ends |
@@ -47,20 +48,27 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 3.5 | What arrives is untrusted | Labs 6.4 (prompt injection in retrieved text) | Limits and checks at ingestion: size, type, encoding, personal data flagged, instructions in text marked |
 | 4.1 | What changed | RAG (planned: documents that change) | Content hashes per paragraph; re-embedding only what changed |
 | 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; permissions applied before content |
-| 4.3 | A queue in PostgreSQL | New | `FOR UPDATE SKIP LOCKED`, retries with back-off, items that keep failing set aside |
+| 4.3 | A queue in PostgreSQL | New | `FOR UPDATE SKIP LOCKED`, retries with back-off, items that keep failing set aside. Its concurrency tests run on the full server |
 | 4.4 | A new embedding model without downtime | New | A column per model version, backfill, switch by a setting, switch back |
 | 4.5 | Freshness you can show | New | The lag per source, and a check that alerts when it grows |
 | 5.1 | Full-text search in PostgreSQL | RAG 1.1 (BM25 by hand) | `tsvector`, `websearch_to_tsquery`, the `english` and `simple` configurations, reference numbers; how `ts_rank` differs from BM25 |
-| 5.2 | Hybrid search in one query | RAG (planned: hybrid search); Labs 5.2 (hybrid search and RRF) | Both searches and the permission filter in one SQL query, fused by reciprocal rank |
+| 5.2 | Hybrid search in one query | RAG (planned: hybrid search); Labs 5.2 (hybrid search and RRF) | One SQL query with the permission filter in both branches; candidate pool sizes |
 | 5.3 | Reranking with a cross-encoder | Labs 5.3 (semantic ranker) | An open cross-encoder run by us; how many to rerank; latency; recorded scores in tests |
-| 5.4 | The same retriever through LlamaIndex | New | What the framework gives and hides; where the permission filter goes |
-| 6.1 | Citations to the paragraph | Course 2 Module 2 (structured output); Labs 8.1 and 8.3; RAG (planned: grounded answers) | A structured answer with anchors and quotes; every quote checked in code against its passage |
-| 6.2 | Not found, partly found, superseded | Labs 8.2 (empty results and "I don't know") | Partial answers; dates and versions of policies in the answer |
+| 5.4 | The same retriever through LlamaIndex | New | What the framework gives and hides; where the permission filter goes. Runs on the full server (LlamaIndex opens its own connections) |
+| 6.1 | Citations to the paragraph | Course 2 Module 2 (structured output); Labs 8.1 and 8.3; Labs 7.3 (groundedness, relevance and citation fidelity); LangChain 1.7 (Retrieval and RAG); RAG (planned: grounded answers) | A structured answer with anchors and quotes; every quote checked in code against its passage before anyone sees it |
+| 6.2 | Not found, partly found, superseded | Labs 8.2 (empty results and "I don't know"); LangChain 1.7 (Retrieval and RAG); RAG (planned: grounded answers) | Partial answers; dates and versions of policies in the answer |
 | 6.3 | Links a resident can follow | New | Deep links to the paragraph on the public site, staff links to the source system, links that never reveal an exempt title |
 | 7.1 | A golden set per audience | Labs 7.2 (a labelled evaluation set); RAG 1.1 (golden set) | Questions from residents, officers and councillors, judged per audience with the council's officers |
-| 7.2 | The numbers that decide | Labs 7.1 (Precision@k, Recall@k, MRR, NDCG) | Finding scores per audience; leak rate and stale rate as gates of their own; latency |
+| 7.2 | The numbers that decide | Labs 7.1 (Precision@k, Recall@k, MRR, NDCG); RAG (planned: retrieval and answer metrics) | Finding scores per audience; leak rate and stale rate as gates of their own; latency, measured on the full server |
 | 7.3 | Tuning by the numbers | Labs 5.4 (the retrieval bake-off) | `ef_search`, candidate pool, fusion constant and rerank depth chosen by a rule written first, on one split, confirmed on another |
-| 8.x | Capstone | All of the above | The council's search, end to end, with its evidence pack |
+| 8.1 | The council's brief and its success criteria | Step 0.2; Module 7 | Success criteria written as numbers before the build |
+| 8.2 | The service | Course 1 Module 5 (FastAPI); Module 2 | Sign-in, row-level security and pooled connections in one service; concurrency tests on the full server |
+| 8.3 | Ingestion | Modules 3 and 4 | Two connectors and the freshness job running together |
+| 8.4 | Search and answers | Modules 5 and 6 | Hybrid search, reranking and cited answers, end to end |
+| 8.5 | The evidence pack and the handover note | Module 7 | The pack the council signs: scores per audience, leak rate 0, stale rate 0, latency on the full server; each recorded output carries its `leaked_documents` and `stale_passages` |
+| M9 | Recaps (steps 1.6, 2.6, 3.6, 4.6, 5.5, 6.4, 7.4, 8.6) | The module's steps | New, no new content |
+
+"LangChain" is [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course); its step 1.7 is [Retrieval and RAG](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/07/README.md).
 
 ## Modules and steps
 
@@ -123,7 +131,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
 | 5.1 | `50` | Full-text search in PostgreSQL | A `tsvector` column and queries that find `POL-WST-002` by its number | |
-| 5.2 | `52` | Hybrid search in one query | Both searches, one permission filter, fused by reciprocal rank in SQL, measured against each alone | |
+| 5.2 | `52` | Hybrid search in one query | Both searches, one permission filter in both branches, fused by reciprocal rank in SQL, with the candidate pool sizes as settings | |
 | 5.3 | `54` | Reranking with a cross-encoder | A reranker over the top candidates, with recorded scores in tests and a live run optional | sentence-transformers |
 | 5.4 | `56` | The same retriever through LlamaIndex | The retriever on the same tables through LlamaIndex, with the permission filter proved in place | llama-index-core, llama-index-vector-stores-postgres |
 | 5.5 | `59` | Recap | | |
@@ -142,7 +150,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
 | 7.1 | `70` | A golden set per audience | About 40 questions, judged per audience, with checks that a resident's expected answer is public |
-| 7.2 | `72` | The numbers that decide | A report with finding scores per audience, the leak rate, the stale rate and latency |
+| 7.2 | `72` | The numbers that decide | A report with finding scores per audience, the leak rate, the stale rate and latency (latency measured on the full server: PGlite runs as 32-bit WebAssembly, so its timings are not production numbers) |
 | 7.3 | `74` | Tuning by the numbers | A rule written first, applied on a tuning split, confirmed on a held-out split |
 | 7.4 | `79` | Recap | |
 
@@ -154,35 +162,43 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 8.2 | `82` | The service: FastAPI, sign-in, row-level security, pooled connections |
 | 8.3 | `84` | Ingestion: two connectors and the freshness job |
 | 8.4 | `86` | Search and answers: hybrid search, reranking, cited answers |
-| 8.5 | `88` | The evidence pack and the handover note |
+| 8.5 | `88` | The evidence pack and the handover note: each recorded output records its `leaked_documents` and `stale_passages`, so the pack needs no separate catalogue snapshot |
 | 8.6 | `89` | Recap |
 
 ## Local and free
 
 - **Database:** PGlite, PostgreSQL compiled to WebAssembly, run inside Node.js, which the workshop needs already. Its npm packages are added to `course/package.json` in Module 1, so `npm run setup` installs them, and each test starts its own database. Python connects with psycopg through PGlite's socket server, which speaks PostgreSQL's network protocol.
-- **A full PostgreSQL server is optional:** the [`pgvector/pgvector`](https://github.com/pgvector/pgvector) image in [Docker](https://docs.docker.com/get-started/get-docker/). Module 1 adds one command, `npm run database`, which checks Docker, starts a local container on this computer only, prints how to install Docker when it is missing, installs nothing itself and never deletes anything. Home page, Module 0 and step 1.1 name it then, as `AGENTS.md` asks.
+- **A full PostgreSQL server is optional:** the [`pgvector/pgvector`](https://github.com/pgvector/pgvector) image in [Docker](https://docs.docker.com/get-started/get-docker/). A codespace starts it beside the workshop at no extra cost (`.devcontainer/docker-compose.yml`). PGlite serves every connection from one session, one at a time, so the tests of concurrent sessions (steps 2.4, 4.3, 5.4 and 8.2) run on the full server and are skipped, with the reason, on PGlite. Module 1 adds one command, `npm run database`, which checks Docker, starts a local container on this computer only, prints how to install Docker when it is missing, installs nothing itself and never deletes anything. Home page, Module 0 and step 1.1 name it then, as `AGENTS.md` asks.
 - **Embeddings:** recorded vectors in every test. Live vectors are optional, free with Ollama (`npm run local-model`, `all-minilm:22m`, 46 MB).
 - **Language model:** recorded replies in every test, as in course 2. Live answers are optional: Ollama, or a paid key in a step marked paid-optional.
-- **Reranker:** recorded scores in every test. A live cross-encoder is optional (see "To check").
+- **Reranker:** recorded scores in every test. A live cross-encoder (sentence-transformers) is an optional extra with its own install command, from PyTorch's CPU-only package index, so `npm run setup` never downloads PyTorch.
 - **Connectors:** recorded responses of Microsoft Graph and of an invented committee system; no tenant, no account.
 
 ## Facts checked for this plan, and how
 
 - PGlite 0.6.4 with `@electric-sql/pglite-pgvector` runs `CREATE EXTENSION vector`, a `vector(3)` column, an HNSW index with `vector_cosine_ops`, the `<=>` operator, `CREATE ROLE`, `GRANT`, `ENABLE ROW LEVEL SECURITY`, a policy for one role, `SET ROLE` (the policy applied: a resident's role saw only the public row) and `ts_rank` with `websearch_to_tsquery('english', ...)`. Run on 27 December 2026 in this sandbox, Node.js 22.23; it reports PostgreSQL 19.0.
-- `@electric-sql/pglite-socket` 0.3.5's `pglite-server` serves PGlite on a local port with `--max-connections`; psycopg 3.3 with `pgvector` 0.5.1 for Python connected, created the extension, stored and searched a vector. Same day, same sandbox.
+- `@electric-sql/pglite-socket` 0.3.5's `pglite-server` serves PGlite on a local port; psycopg 3.3 with `pgvector` 0.5.1 for Python connected, created the extension, stored and searched a vector. Same day, same sandbox. Every connection shares one session, served one at a time (see Decisions).
 - The RAG course's written lessons are 0.1, 1.1 (BM25), 1.2 (embeddings) and 1.3 (chunking); hybrid search, grounded answers, access rights, metrics, changing documents and an Azure step are planned there. Read from its README and `course/course.json` on 27 December 2026.
 - The Labs lessons named above exist with those titles (read from its `course/course.json` and lesson files, 27 December 2026).
+
+## Decisions
+
+- **PGlite is the default database, with its limits taught.** PGlite's socket server serves one session, one connection at a time: the review measured the same backend process for two psycopg connections, a `SET` visible across them, three one-second queries taking 3.03 seconds, and `SKIP LOCKED` under an open transaction dropping the connection. So steps 2.4 (pooled connections), 4.3 (the queue), 5.4 (LlamaIndex, which opens its own connections) and 8.2 (the service) run their concurrency tests on the full server, and skip them with the reason on PGlite. Step 1.1 says plainly what PGlite is not: one session; no pooling, no locks across sessions, no real performance numbers, no operations work.
+- **Filtered HNSW queries are taught on PGlite.** PGlite's pgvector is 1.0.0 and supports `hnsw.iterative_scan`. With `ef_search` 10 and a filter that keeps 10% of 2,000 rows, a filtered top 10 returned 2 rows with iterative scans off and 10 with `relaxed_order` (measured in the review). Steps 1.5 and 2.2 teach the problem and its fix on PGlite.
+- **Latency is measured on the full server.** PGlite runs as 32-bit WebAssembly, so its timings are not production numbers. Step 7.2 and the capstone's evidence pack measure latency on the full server when it is present, and say so when it is not.
+- **The reranker is an optional extra.** sentence-transformers needs PyTorch; the live reranker installs from PyTorch's CPU-only package index with its own command, and every test uses recorded scores.
+- **LlamaIndex runs on the full server** in step 5.4, because it opens its own connections.
+- **Course 2's provider adapter is a copied file** in step 6.1, with a header naming its source repository, file and commit.
+- **The capstone's outputs record their own evidence.** Each recorded output in step 8.5 records `leaked_documents` and `stale_passages`, so `cases.jsonl` is checked without a separate `catalogue.json` snapshot.
+- **FDE 4 does not wait for the RAG course.** Its planned lessons are linked as planned; the newsletter's edition 7 (Saturday 23 January 2027) needs Module 2 live and reviewed by Thursday 21 January.
 
 ## To check before the module that needs it
 
 Each item gates its module: the module's pull request records the check and its result.
 
-- **Module 1:** which pgvector version PGlite's package carries, and whether it has iterative index scans for filtered HNSW queries (`hnsw.iterative_scan`, pgvector 0.8). If not, step 1.5 and step 2.2 show the filtered-recall problem and its fix on the optional full server, and the tests on PGlite cover the rest.
-- **Module 1:** how PGlite's socket server behaves with several connections at once (it runs one database in one process), for step 2.4's pool and step 4.3's queue. If it serialises them, step 4.3's concurrency test runs on the optional full server and is skipped, with a reason, without it.
 - **Module 3:** Microsoft Graph's delta query for drive items and its permissions endpoint, checked on Microsoft Learn: field names, paging, the delta link, deleted items, throttling headers. Recorded responses are built to those pages.
-- **Module 5:** the size of a CPU-only install of sentence-transformers and PyTorch on Linux, macOS and Windows. If it is too big for `npm run setup`, the reranker is an optional extra installed by its own command, and the tests use recorded scores only.
-- **Module 5:** LlamaIndex's PostgreSQL vector store against PGlite, and how it applies metadata filters (in the query or after it).
-- **Module 6:** whether step 6.1 reuses course 2's adapter interface as a copied file, or as a small package both courses install.
+- **Module 5:** the size of the CPU-only install of sentence-transformers and PyTorch on Linux, macOS and Windows, for the optional extra's instructions.
+- **Module 5:** how LlamaIndex's PostgreSQL vector store applies metadata filters (in the query or after it).
 
 ## Departures from fde-track.md
 

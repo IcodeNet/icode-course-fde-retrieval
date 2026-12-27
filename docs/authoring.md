@@ -34,7 +34,7 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `02` | 0.2 | The demo that passed and the pilot that failed |
 | `09` | 0.3 | Recap: what we learned (Module 0) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 8; they are reserved here as each module is written. A planned module is listed in `course/course.json` with no exercises and "(planned)" at the end of its title, so the outline shows the whole course; `tests/test_steps.py` checks that the written modules come first.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the planned IDs of Modules 1 to 8; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the planned ones are in the course plan.
 
 ## Plan the course
 

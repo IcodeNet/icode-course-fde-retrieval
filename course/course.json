@@ -46,46 +46,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "module-01-postgres-pgvector",
-      "title": "Module 1 · PostgreSQL and pgvector as the store (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-02-who-may-see-what",
-      "title": "Module 2 · Who may see what (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-03-connectors",
-      "title": "Module 3 · Connectors to the customer's document stores (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-04-freshness",
-      "title": "Module 4 · Keeping the index fresh (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-05-hybrid-reranking",
-      "title": "Module 5 · Hybrid search and reranking (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-06-cited-answers",
-      "title": "Module 6 · Answers with citations (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-07-measuring",
-      "title": "Module 7 · Measuring retrieval for the customer (planned)",
-      "exercises": []
-    },
-    {
-      "id": "module-08-capstone",
-      "title": "Module 8 · Capstone (advanced): policy and committee paper search (planned)",
-      "exercises": []
     }
   ]
 }
