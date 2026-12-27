@@ -74,6 +74,15 @@ export async function steps({ root, run = spawnSync, fetchImpl = fetch, node = p
       link: "https://ollama.com/download (skip this if you already have it)",
     });
   }
+  if (pkg.scripts.database) {
+    list.push({
+      title: "A full PostgreSQL server, in Docker",
+      state: process.env.COURSE_DATABASE_URL ? "done" : "optional",
+      why: "The tests run on PGlite, which set-up installs. The few tests that need separate sessions at once use a full PostgreSQL server when COURSE_DATABASE_URL names one, and skip without it. The command starts one in Docker on this computer only, or shows how to install Docker. It deletes nothing.",
+      command: "npm run database",
+      link: "https://docs.docker.com/get-started/get-docker/ (skip this if you already have it)",
+    });
+  }
   return { title: course.title, list };
 }
 

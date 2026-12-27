@@ -23,9 +23,11 @@ A search over a customer's documents works in a demo, and inside a real organisa
 - **This course, course 4:** retrieval inside an organisation, under its rules. Its capstone is acme-council's policy and committee paper search ([icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search)).
 - [Course 5, Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals): gates built from this course's golden set and leak test.
 
-**What is ready:** Module 0, the opening, the council's first rule in code, and the audit of a pilot that failed. Modules 1 to 8 are coming, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
+**What is ready:** Module 0, the opening, the council's first rule in code, and the audit of a pilot that failed; and Module 1, the council's documents in PostgreSQL with pgvector: a schema for citations, loads that are whole or nothing, vectors, and an index whose losses are measured. Modules 2 to 8 are coming, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
 
 **Before you start:** you need the RAG course, or the same ideas, and Python 3.12 or later from [python.org](https://www.python.org/downloads/) (`python3 --version` checks it). `npm run setup` installs the course's packages into its own environment, and `npm run doctor` checks them. The modules with a database run PostgreSQL inside Node.js, installed by `npm run setup`: no server, no Docker, no account. Step 0.1, **Start here**, explains everything in full.
+
+**Optional, free: a full PostgreSQL server.** The tests run on PGlite. The few that need separate sessions at once use a full server, and skip, with the reason, without one. [Docker](https://docs.docker.com/get-started/get-docker/) runs it: `npm run database` checks Docker and starts PostgreSQL with pgvector on this computer only, or says how to install Docker. A codespace has one already.
 
 **Optional, free: a real embedding model on your computer.** [Ollama](https://ollama.com/download) runs open models locally. No test needs it; Module 1 is the first to use it. `npm run local-model` checks it, starts it, and downloads the course's embedding model, `all-minilm:22m` (46 MB); if Ollama is missing, it says how to install it.
 

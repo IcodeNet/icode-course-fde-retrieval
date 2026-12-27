@@ -9,7 +9,7 @@
       "title": "Python",
       "language": "Python",
       "runtime": "python",
-      "description": "Python 3.12 or later with Pydantic, pytest, uv, ruff and mypy, installed by npm run setup. Every test plays the embedding model and the language model with recorded vectors and replies, so it runs offline, with no API key and at no cost.",
+      "description": "Python 3.12 or later with psycopg, pgvector, Pydantic, pytest, ruff and mypy, and PGlite, PostgreSQL run inside Node.js, all installed by npm run setup. Every test runs offline, with recorded or stand-in vectors and replies, no API key, no database server and no cost.",
       "setup": "setup:python",
       "doctor": "doctor:python",
       "requires": {
@@ -43,6 +43,54 @@
           "title": "Recap: what we learned",
           "steps": [
             "09"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "module-01-postgres-pgvector",
+      "title": "Module 1 · PostgreSQL and pgvector as the store",
+      "exercises": [
+        {
+          "id": "database-on-laptop",
+          "title": "A database on your laptop",
+          "steps": [
+            "10"
+          ]
+        },
+        {
+          "id": "schema-for-citations",
+          "title": "A schema for passages you can cite",
+          "steps": [
+            "12"
+          ]
+        },
+        {
+          "id": "loading-in-transactions",
+          "title": "Loading in transactions",
+          "steps": [
+            "14"
+          ]
+        },
+        {
+          "id": "vectors-in-pgvector",
+          "title": "Vectors in pgvector",
+          "steps": [
+            "16"
+          ]
+        },
+        {
+          "id": "exact-or-approximate",
+          "title": "Exact or approximate",
+          "steps": [
+            "18"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "19"
           ]
         }
       ]

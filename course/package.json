@@ -21,9 +21,13 @@
     "test:tools": "vitest run --dir icode --testTimeout=60000 && node icode/python-env.mjs repo-tests",
     "local-model": "node icode/local-model.mjs",
     "setup:python": "node icode/python-env.mjs setup",
-    "doctor:python": "node icode/python-env.mjs doctor"
+    "doctor:python": "node icode/python-env.mjs doctor",
+    "database": "node icode/database.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-pgvector": "0.2.0",
+    "@electric-sql/pglite-socket": "0.3.5",
     "@playwright/test": "1.65.2",
     "vitest": "5.1.2"
   },

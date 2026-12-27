@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Loading in transactions",
+  "description": "Load the council's document versions so that a reader sees each version whole or not at all: one transaction per version, a reload that changes nothing, a conflict when a published version comes back different, a current version that never moves back, and a batch that goes on past a failure without quoting the document.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement load_version and load_batch in main.py, then run the tests."
+}

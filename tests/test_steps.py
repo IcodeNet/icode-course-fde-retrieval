@@ -15,7 +15,10 @@ HANDS_ON = sorted(path.name for path in EXERCISES.iterdir() if (path / "problem"
 MAX_FILE_BYTES = 100_000
 # Text that looks like a real key or a connection string with a password: Anthropic keys start "sk-ant-", OpenAI keys
 # "sk-" and then a long run of letters and digits; a PostgreSQL URL carries a password after "user:".
-KEY_PATTERN = re.compile(r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}|postgres(?:ql)?://[^\s:/@]+:[^\s@]+@")
+# The two placeholders a lesson or test may write instead, "<password>" and "not-a-real-password", are allowed.
+KEY_PATTERN = re.compile(
+    r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}|postgres(?:ql)?://[^\s:/@]+:(?!<password>@|not-a-real-password@)[^\s@]+@"
+)
 
 
 def course():
@@ -70,6 +73,11 @@ def test_every_starter_function_says_not_implemented(step):
 LEARNER_FUNCTIONS = {
     "01": ["may_see", "visible", "explain"],
     "02": ["audit_run", "audit", "summary"],
+    "10": ["safe_dsn", "server_report", "readiness", "skip_reason"],
+    "12": ["passages_migration", "apply_migrations"],
+    "14": ["load_version", "load_batch"],
+    "16": ["store_embeddings", "nearest", "missing_embeddings"],
+    "18": ["create_hnsw_index", "apply_setting", "search", "recall"],
 }
 
 
@@ -114,8 +122,9 @@ def test_no_file_holds_something_that_looks_like_a_real_key():
 
 def test_the_key_pattern_finds_a_password_in_a_connection_string():
     # Built in two parts, so that this file does not hold one itself.
-    assert KEY_PATTERN.search("postgresql://search:" + "not-a-real-password@db.acme.example/council")
+    assert KEY_PATTERN.search("postgresql://search:" + "fake-" + "secret@db.acme.example/council")
     assert not KEY_PATTERN.search("postgresql://postgres@127.0.0.1:5432/postgres")
+    assert not KEY_PATTERN.search("postgresql://search:<password>@db.acme.example/council")
 
 
 @pytest.mark.parametrize(
@@ -134,3 +143,10 @@ def test_every_customer_in_the_data_is_an_acme():
         text = path.read_text(encoding="utf-8")
         for name in re.findall(r"\b([A-Z][a-z]+(?: [A-Z][a-z]+)*) (?:District|Borough|County|City) Council\b", text):
             assert name.startswith("Acme"), f"{path.relative_to(ROOT)}: {name}"
+
+
+def test_every_database_step_has_the_same_given_database_files():
+    # One fact, one place: database.py and conftest.py are the same in every step that uses the database.
+    for name in ("database.py", "conftest.py"):
+        copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
+        assert len(copies) <= 1, name
