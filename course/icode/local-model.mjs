@@ -44,11 +44,16 @@ export function installHelp(platform = process.platform) {
 
 /**
  * The variables Ollama is given. An allow-list: only what Ollama needs to find its programs, its home folder and its
- * models, a temporary folder, Windows' own folder, Ollama's settings (OLLAMA_*) and the proxy settings. Everything
- * else stays out, so no key or token reaches it, whatever its name (ANTHROPIC_API_KEY, GITHUB_TOKEN). The server keeps
- * running in the background with what it was given.
+ * models, a temporary folder, Windows' own folder, Ollama's settings (OLLAMA_*), the proxy settings, the certificates
+ * a proxy may need (SSL_CERT_FILE, SSL_CERT_DIR: the server does the downloads), and which graphics cards it may use
+ * (CUDA_VISIBLE_DEVICES and the like). Everything else stays out, so no key or token reaches it, whatever its name
+ * (ANTHROPIC_API_KEY, GITHUB_TOKEN). The server keeps running in the background with what it was given.
  */
-const OLLAMA_NEEDS = /^(PATH|HOME|USERPROFILE|TMP|TEMP|TMPDIR|OLLAMA_[A-Z0-9_]+|(HTTP|HTTPS|ALL|NO)_PROXY|(http|https|all|no)_proxy)$/;
+const OLLAMA_NEEDS =
+  /^(PATH|HOME|USERPROFILE|TMP|TEMP|TMPDIR|OLLAMA_[A-Z0-9_]+|(HTTP|HTTPS|ALL|NO)_PROXY|(http|https|all|no)_proxy|SSL_CERT_FILE|SSL_CERT_DIR|CUDA_VISIBLE_DEVICES|ROCR_VISIBLE_DEVICES|HIP_VISIBLE_DEVICES|GPU_DEVICE_ORDINAL|GGML_VK_VISIBLE_DEVICES|HSA_OVERRIDE_GFX_VERSION)$/;
+// A credential is never passed, even under an OLLAMA_ name: OLLAMA_API_KEY signs a client in to ollama.com, and a
+// server started here would keep it until it stops.
+const CREDENTIAL = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH/i;
 // Windows reads environment names in any case (Path, PATH and path are one variable), so there the names are matched
 // in any case too, and Windows' own folder (SystemRoot), which its programs need to start, is passed as well.
 const OLLAMA_NEEDS_ON_WINDOWS = new RegExp(OLLAMA_NEEDS.source.replace("^(", "^(SYSTEMROOT|"), "i");
@@ -56,7 +61,7 @@ const OLLAMA_NEEDS_ON_WINDOWS = new RegExp(OLLAMA_NEEDS.source.replace("^(", "^(
 /** A copy of `env` with only the variables in OLLAMA_NEEDS (OLLAMA_NEEDS_ON_WINDOWS on Windows). */
 export function ollamaEnv(env = process.env, platform = process.platform) {
   const needed = platform === "win32" ? OLLAMA_NEEDS_ON_WINDOWS : OLLAMA_NEEDS;
-  return Object.fromEntries(Object.entries(env).filter(([name]) => needed.test(name)));
+  return Object.fromEntries(Object.entries(env).filter(([name]) => needed.test(name) && !CREDENTIAL.test(name)));
 }
 
 /** The names of the downloaded models, or null when the server does not answer. */

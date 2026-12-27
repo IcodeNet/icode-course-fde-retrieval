@@ -9,6 +9,7 @@ import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workshopPorts } from "./ports.mjs";
 import { copyCourse, scratchDir, stateHashes } from "./scratch.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -65,20 +66,14 @@ if (!process.env.ICODE_ENGINE_DIR) {
 }
 const engineDir = process.env.ICODE_ENGINE_DIR ? { ICODE_ENGINE_DIR: resolve(root, process.env.ICODE_ENGINE_DIR) } : {};
 const env = { ...process.env, ...engineDir, XDG_CONFIG_HOME: configHome, APPDATA: configHome };
-// The three ports the workshop serves on, as the engine sets them (packages/web in Icode Workshop).
-// The Workshop API: it runs the tests, reads and saves the playground files, and records the track.
-const API_PORT = 4317;
-// The Workshop sandbox: a second address the page loads lesson previews and apps from, in frames, so they cannot
-// reach the page itself (WORKSHOP_SANDBOX_PORT in the engine).
-const SANDBOX_PORT = 4318;
-// The Vite page: the workshop as the learner sees it in the browser, which this test opens.
-const PAGE_PORT = 5173;
-const PORTS = { [API_PORT]: "the Workshop API", [SANDBOX_PORT]: "the Workshop sandbox", [PAGE_PORT]: "the workshop page" };
+// The three ports the workshop it starts will serve on (ports.mjs says what each is): 4317, 4318 and 5173, or the API
+// and sandbox ports that WORKSHOP_API_PORT and WORKSHOP_SANDBOX_PORT in its environment choose.
+const PORTS = workshopPorts(env);
 // Another workshop already on these ports would answer this test instead of the copy it starts, and the test would
 // fail on that workshop's state (such as its track). Say so plainly before starting.
-for (const [port, name] of Object.entries(PORTS)) {
+for (const { port, name } of PORTS) {
   try {
-    await released(Number(port));
+    await released(port);
   } catch {
     console.error(`Port ${port} (${name}) is already in use, probably by another workshop. Stop it (or wait for it to finish), then run npm run test:browser again.`);
     process.exit(1);
@@ -140,11 +135,15 @@ try {
   const TRACK_WAIT_MS = 5000;
   const recordedTrack = async () =>
     JSON.parse(await readFile(join(scratch, ".workshop/track.json"), "utf8").catch(() => "{}")).selected;
+  // Each click and wait gets only what is left of those 5 seconds, so one stuck try cannot outlast them.
+  const deadline = Date.now() + TRACK_WAIT_MS;
+  const left = () => Math.max(1, deadline - Date.now());
   const trackWait = await until(
     async () => {
+      if (Date.now() >= deadline) throw new Error(`the workshop did not record a track within ${TRACK_WAIT_MS / 1000} seconds`);
       if (await chooser.isVisible()) {
-        await page.locator('button.track-card[data-track="python"]').click();
-        await chooser.waitFor({ state: "detached" });
+        await page.locator('button.track-card[data-track="python"]').click({ timeout: left() });
+        await chooser.waitFor({ state: "detached", timeout: left() });
       }
       return (await recordedTrack()) !== undefined;
     },
@@ -216,8 +215,8 @@ try {
 } finally {
   await stopAll();
 }
-for (const port of Object.keys(PORTS)) await released(Number(port));
-evidence.push(`Stopping the workshop releases ports ${API_PORT}, ${SANDBOX_PORT} and ${PAGE_PORT}`);
+for (const { port } of PORTS) await released(port);
+evidence.push(`Stopping the workshop releases ports ${PORTS.map(({ port }) => port).join(", ").replace(/, (?=\d+$)/, " and ")}`);
 assert.deepEqual(await stateHashes(learnerState), learnerStateBefore, "the learner's .workshop (playgrounds, backups, progress) must not change");
 evidence.push("The learner's .workshop is unchanged");
 await writeFile(join(root, "acceptance-results/browser.json"), JSON.stringify({ evidence }, null, 2) + "\n");

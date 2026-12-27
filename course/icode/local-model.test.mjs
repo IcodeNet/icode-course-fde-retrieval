@@ -141,6 +141,13 @@ describe("local-model", () => {
     expect(ollamaEnv({ SystemRoot: "C:\\Windows" }, "darwin")).toEqual({});
   });
 
+  it("passes the certificate and graphics-card settings, and no credential even under an OLLAMA_ name", () => {
+    const kept = { SSL_CERT_FILE: "/etc/ssl/proxy.pem", SSL_CERT_DIR: "/etc/ssl/certs", CUDA_VISIBLE_DEVICES: "-1", ROCR_VISIBLE_DEVICES: "0", OLLAMA_HOST: "127.0.0.1:11434" };
+    const credentials = { OLLAMA_API_KEY: "test-not-real", OLLAMA_AUTH_TOKEN: "test-not-real", OLLAMA_PASSWORD: "x" };
+    expect(ollamaEnv({ ...kept, ...credentials }, "linux")).toEqual(kept);
+    expect(ollamaEnv({ Ollama_Api_Key: "test-not-real" }, "win32")).toEqual({});
+  });
+
   it("matches the names in any case on Windows, as Windows does, and in exact case elsewhere", () => {
     const windows = { Path: "C:\\bin", USERPROFILE: "C:\\Users\\a", SystemRoot: "C:\\Windows", Temp: "C:\\t", ollama_models: "D:\\m" };
     expect(ollamaEnv({ ...windows, Github_Token: "test-not-real", Openai_Api_Key: "test-not-real" }, "win32")).toEqual(windows);

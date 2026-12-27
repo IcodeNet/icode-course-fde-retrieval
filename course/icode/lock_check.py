@@ -75,7 +75,11 @@ def main(argv):
     failures, notes = problems(Path(argv[1]).read_text(encoding="utf-8"))
     check = subprocess.run([sys.executable, "-m", "pip", "check"], capture_output=True, text=True)
     if check.returncode != 0:
-        failures += [f"pip check: {line}" for line in check.stdout.splitlines() if line.strip()]
+        # Every failed `pip check` fails the check, also one that says nothing on stdout (no pip, for example).
+        lines = [line for line in check.stdout.splitlines() if line.strip()]
+        lines = lines or [line for line in check.stderr.splitlines() if line.strip()][-3:]
+        stopped = f"pip check stopped with exit status {check.returncode}"
+        failures += [f"pip check: {line}" for line in lines] or [stopped]
     for line in failures:
         print(line)
     for line in notes:

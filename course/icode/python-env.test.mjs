@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -60,6 +61,20 @@ describe("python-env", () => {
       const result = lockCheck();
       expect(result.failures).toEqual([]);
       expect(result.ok).toBe(true);
+    });
+
+    it("fails when `pip check` fails without a word on stdout, as it does when pip is missing", () => {
+      // A stand-in pip, found first through PYTHONPATH, that only writes to stderr and exits with status 1.
+      const folder = mkdtempSync(join(tmpdir(), "icode-nopip-"));
+      mkdirSync(join(folder, "pip"));
+      writeFileSync(join(folder, "pip", "__init__.py"), "");
+      writeFileSync(join(folder, "pip", "__main__.py"), "import sys\nsys.stderr.write('No module named pip\\n')\nsys.exit(1)\n");
+      const lock = join(import.meta.dirname, "..", "..", "requirements.lock");
+      const result = spawnSync(venvPython(), [join(import.meta.dirname, "lock_check.py"), lock], { encoding: "utf8", env: { ...process.env, PYTHONPATH: folder } });
+      rmSync(folder, { recursive: true, force: true });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("pip check: No module named pip");
+      expect(result.stdout).not.toMatch(/^ok$/m);
     });
 
     it("fails for a package at another version or missing, and skips a package for another system", () => {
