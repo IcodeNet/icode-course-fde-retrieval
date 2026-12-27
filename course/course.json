@@ -94,6 +94,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-02-who-may-see-what",
+      "title": "Module 2 · Who may see what",
+      "exercises": [
+        {
+          "id": "access-model",
+          "title": "The access model as tables",
+          "steps": [
+            "20"
+          ]
+        },
+        {
+          "id": "filter-inside-query",
+          "title": "The filter inside the query",
+          "steps": [
+            "22"
+          ]
+        },
+        {
+          "id": "row-level-security",
+          "title": "Row-level security, the second lock",
+          "steps": [
+            "24"
+          ]
+        },
+        {
+          "id": "identity-per-request",
+          "title": "One request, one identity, one pooled connection",
+          "steps": [
+            "26"
+          ]
+        },
+        {
+          "id": "leaks-around-passage",
+          "title": "Leaks around the passage",
+          "steps": [
+            "28"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "29"
+          ]
+        }
+      ]
     }
   ]
 }

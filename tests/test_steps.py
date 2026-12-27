@@ -78,6 +78,11 @@ LEARNER_FUNCTIONS = {
     "14": ["load_version", "load_batch"],
     "16": ["store_embeddings", "nearest", "missing_embeddings"],
     "18": ["create_hnsw_index", "apply_setting", "search", "recall"],
+    "20": ["may_see_function", "groups_of", "visible_documents", "unknown_groups"],
+    "22": ["search", "count_results", "leaks"],
+    "24": ["rls_migration", "as_person", "rls_problems"],
+    "26": ["groups_from_token", "reset_connection", "search_request"],
+    "28": ["cache_key", "suggest_titles", "results_for", "log_record"],
 }
 
 
@@ -147,6 +152,6 @@ def test_every_customer_in_the_data_is_an_acme():
 
 def test_every_database_step_has_the_same_given_database_files():
     # One fact, one place: database.py and conftest.py are the same in every step that uses the database.
-    for name in ("database.py", "conftest.py"):
+    for name in ("database.py", "conftest.py", "council.py"):
         copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
         assert len(copies) <= 1, name

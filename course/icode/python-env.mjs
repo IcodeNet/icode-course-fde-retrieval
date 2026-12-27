@@ -29,6 +29,9 @@ export const LIBRARIES = {
   pgvector: "pgvector",
   numpy: "numpy",
   "pydantic-settings": "pydantic_settings",
+  // Module 2: a pool of connections, and PyJWT, which checks the signed sign-in tokens that carry a person's groups.
+  "psycopg-pool": "psycopg_pool",
+  pyjwt: "jwt",
 };
 // PGlite, the course's database for tests: npm packages that `npm run setup` installs into course/node_modules, and the
 // script that serves one in-memory database to a test (icode/pglite-server.mjs).

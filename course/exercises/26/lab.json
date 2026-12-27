@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "One request, one identity, one pooled connection",
+  "description": "Take a person's groups only from a signed sign-in token the server checks, set them for each request's own transaction on a connection borrowed from a pool, and hand every connection back clean, so the next request never inherits the last person's access. The test of requests at the same time runs on a full PostgreSQL server and skips on PGlite with the reason.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement groups_from_token, reset_connection and search_request in main.py, then run the tests."
+}
