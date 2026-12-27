@@ -6,6 +6,9 @@
 //   its canonical URL, and #anchors must match a heading of the fetched page.
 // - aka.ms and other hosts: HEAD (GET when HEAD is refused), following redirects.
 // - Hosts in scripts/link-allowlist.json (sign-in-only or known-flaky) are skipped.
+// - A link to a file of this repository on main (https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/<path>) is ok when
+//   <path> is in the checked-out tree, without fetching it: a pull request that adds the file can link to it before
+//   it is on GitHub's main.
 // - Every network call is retried with exponential backoff, so a transient error doesn't fail a build.
 //
 // Usage:
@@ -25,6 +28,8 @@ export const LEARN_HOST = "learn.microsoft.com";
 /** What microsoft_docs_fetch answers for a page it can't retrieve. */
 export const NOT_FOUND = /could not be retrieved|404|not found/i;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** This repository on GitHub. Its own `blob/main/...` links are checked against the checked-out tree (localTarget). */
+export const THIS_REPO = "https://github.com/IcodeNet/icode-course-fde-retrieval";
 const SKIP_DIRS = new Set(["node_modules", ".icode", ".workshop", ".git", "acceptance-results", "playwright-report"]);
 
 // ---------------------------------------------------------------- collect
@@ -273,6 +278,32 @@ export function learnMcp({ endpoint = MCP_ENDPOINT, fetchImpl = fetch, timeoutMs
 // ---------------------------------------------------------------- checks
 
 /**
+ * For a link to a file of this repository on main (`<THIS_REPO>/blob/main/<path>`), the path of that file when it is in
+ * the checked-out tree at `root`; otherwise null. A path that leads outside the tree (with "..") is never local.
+ */
+export function localTarget(href, { repo = THIS_REPO, root = ROOT } = {}) {
+  let url, base;
+  try {
+    url = new URL(href);
+    base = new URL(repo);
+  } catch {
+    return null;
+  }
+  if (url.host.toLowerCase() !== base.host.toLowerCase()) return null;
+  const prefix = base.pathname.replace(/\/$/, "").toLowerCase() + "/blob/main/";
+  if (!url.pathname.toLowerCase().startsWith(prefix)) return null;
+  let path;
+  try {
+    path = decodeURIComponent(url.pathname.slice(prefix.length)).replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+  const full = resolve(root, path);
+  if (!path || relative(root, full).startsWith("..") || !existsSync(full)) return null;
+  return path;
+}
+
+/**
  * One Learn link: exists (microsoft_docs_fetch), not moved (HEAD without following redirects, locale changes ignored),
  * and its #anchor is a heading of the page. A 429 or 5xx HEAD is retried (honouring Retry-After); a HEAD that still
  * fails, or answers with anything but 2xx or 3xx, leaves the move unchecked: the link is `unverified`, never `ok`.
@@ -417,7 +448,7 @@ export async function proposeReplacement(link, { mcp, retry = withRetry }) {
 }
 
 /** Check links with a small concurrency limit; identical URLs are checked once. */
-export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retry = withRetry, retryHead = headRetry, headGate = createGate(), concurrency = 4, titles = {} } = {}) {
+export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retry = withRetry, retryHead = headRetry, headGate = createGate(), concurrency = 4, titles = {}, repo = THIS_REPO, root = ROOT } = {}) {
   const byUrl = new Map();
   for (const l of links) if (!byUrl.has(l.url)) byUrl.set(l.url, l);
   const results = new Map();
@@ -425,7 +456,9 @@ export async function checkAll(links, { allow = [], mcp, fetchImpl = fetch, retr
   const worker = async () => {
     for (let link; (link = queue.shift()); ) {
       const host = new URL(link.url).host;
-      if (allow.some((h) => host === h || host.endsWith("." + h))) results.set(link.url, { ...link, status: "skipped", detail: "allowlisted host" });
+      const local = localTarget(link.url, { repo, root });
+      if (local) results.set(link.url, { ...link, status: "ok", detail: `local: ${local} is in the checked-out tree` });
+      else if (allow.some((h) => host === h || host.endsWith("." + h))) results.set(link.url, { ...link, status: "skipped", detail: "allowlisted host" });
       else if (host === LEARN_HOST) results.set(link.url, await checkLearn(link, { mcp, fetchImpl, retry, retryHead, headGate, titles }).catch((e) => ({ ...link, status: "error", detail: e.message })));
       else results.set(link.url, await checkHttp(link, { fetchImpl, retry }));
     }

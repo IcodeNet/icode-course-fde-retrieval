@@ -65,6 +65,25 @@ if (!process.env.ICODE_ENGINE_DIR) {
 }
 const engineDir = process.env.ICODE_ENGINE_DIR ? { ICODE_ENGINE_DIR: resolve(root, process.env.ICODE_ENGINE_DIR) } : {};
 const env = { ...process.env, ...engineDir, XDG_CONFIG_HOME: configHome, APPDATA: configHome };
+// The three ports the workshop serves on, as the engine sets them (packages/web in Icode Workshop).
+// The Workshop API: it runs the tests, reads and saves the playground files, and records the track.
+const API_PORT = 4317;
+// The Workshop sandbox: a second address the page loads lesson previews and apps from, in frames, so they cannot
+// reach the page itself (WORKSHOP_SANDBOX_PORT in the engine).
+const SANDBOX_PORT = 4318;
+// The Vite page: the workshop as the learner sees it in the browser, which this test opens.
+const PAGE_PORT = 5173;
+const PORTS = { [API_PORT]: "the Workshop API", [SANDBOX_PORT]: "the Workshop sandbox", [PAGE_PORT]: "the workshop page" };
+// Another workshop already on these ports would answer this test instead of the copy it starts, and the test would
+// fail on that workshop's state (such as its track). Say so plainly before starting.
+for (const [port, name] of Object.entries(PORTS)) {
+  try {
+    await released(Number(port));
+  } catch {
+    console.error(`Port ${port} (${name}) is already in use, probably by another workshop. Stop it (or wait for it to finish), then run npm run test:browser again.`);
+    process.exit(1);
+  }
+}
 // Its own process group (outside Windows) lets a stuck workshop be killed together with the engine it starts.
 child = spawn(process.execPath, ["icode/run.mjs", "start"], { cwd: scratch, stdio: ["ignore", "pipe", "pipe"], env, detached: process.platform !== "win32" });
 closed = once(child, "close");
@@ -81,10 +100,12 @@ async function ready(url) {
   }
   throw new Error("Workshop did not start:\n" + logs);
 }
+// until() checks, then pauses this long before the next try, so a number of tries is a time: 300 tries are about 30 s.
+const POLL_MS = 100;
 async function until(check, message, attempts = 300) {
   for (let i = 0; i < attempts; i++) {
     if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, POLL_MS));
   }
   throw new Error(message);
 }
@@ -113,12 +134,28 @@ try {
   const chooser = page.getByRole("heading", { name: "Choose your track" });
   const expandAll = page.getByRole("button", { name: "Expand all modules" }).first();
   await chooser.or(expandAll).first().waitFor();
-  if (await chooser.isVisible()) {
-    await page.locator('button.track-card[data-track="python"]').click();
-    await chooser.waitFor({ state: "detached" });
-  }
-  const selected = JSON.parse(await readFile(join(scratch, ".workshop/track.json"), "utf8").catch(() => "{}")).selected;
-  assert.equal(selected, "python", "the browser test runs the Python track, and the workshop records it (npm run track python)");
+  // The outline can appear a moment before the chooser does, and the workshop writes track.json just after a track is
+  // chosen. So for up to TRACK_WAIT_MS (5 seconds): choose Python whenever the chooser shows, until track.json records
+  // a track. When none is recorded in time, that reason is kept and shown with the failure below.
+  const TRACK_WAIT_MS = 5000;
+  const recordedTrack = async () =>
+    JSON.parse(await readFile(join(scratch, ".workshop/track.json"), "utf8").catch(() => "{}")).selected;
+  const trackWait = await until(
+    async () => {
+      if (await chooser.isVisible()) {
+        await page.locator('button.track-card[data-track="python"]').click();
+        await chooser.waitFor({ state: "detached" });
+      }
+      return (await recordedTrack()) !== undefined;
+    },
+    `the workshop did not record a track within ${TRACK_WAIT_MS / 1000} seconds`,
+    TRACK_WAIT_MS / POLL_MS,
+  ).then(
+    () => null,
+    (error) => error,
+  );
+  const selected = await recordedTrack();
+  assert.equal(selected, "python", `the browser test runs the Python track, and the workshop records it (npm run track python)${trackWait ? `: ${trackWait.message}` : ""}`);
 
   // Modules start collapsed; open them all so every step is in the sidebar.
   await expandAll.click();
@@ -179,8 +216,8 @@ try {
 } finally {
   await stopAll();
 }
-for (const port of [4317, 5173]) await released(port);
-evidence.push("Stopping the workshop releases ports 4317 and 5173");
+for (const port of Object.keys(PORTS)) await released(Number(port));
+evidence.push(`Stopping the workshop releases ports ${API_PORT}, ${SANDBOX_PORT} and ${PAGE_PORT}`);
 assert.deepEqual(await stateHashes(learnerState), learnerStateBefore, "the learner's .workshop (playgrounds, backups, progress) must not change");
 evidence.push("The learner's .workshop is unchanged");
 await writeFile(join(root, "acceptance-results/browser.json"), JSON.stringify({ evidence }, null, 2) + "\n");

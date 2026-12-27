@@ -1,10 +1,10 @@
 // Unit tests for the link checker, with the Learn MCP server and HTTP mocked. Nothing here touches the network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FAILING, OPEN_GATE, isClassic, isSignIn, issueBody, KNOWN_SIGN_IN, planFixes, retiredNotice, anchorsOf, checkAll, checkHttp, checkLearn, createGate, learnSection, pageTitle, titleFits, titleWords, extractLinks, learnMcp, proposeReplacement, retryAfterMs, rewriteLink, samePage, slug, withRetry } from "./check-links.mjs";
+import { FAILING, OPEN_GATE, isClassic, isSignIn, issueBody, KNOWN_SIGN_IN, planFixes, retiredNotice, anchorsOf, checkAll, checkHttp, checkLearn, localTarget, THIS_REPO, createGate, learnSection, pageTitle, titleFits, titleWords, extractLinks, learnMcp, proposeReplacement, retryAfterMs, rewriteLink, samePage, slug, withRetry } from "./check-links.mjs";
 
 const noWait = (fn) => withRetry(fn, { attempts: 3, wait: async () => {} });
 const response = (status, { headers = {}, body = "", url = "" } = {}) => ({
@@ -425,4 +425,30 @@ test("a known sign-in link stays out of the nightly issue; any other sign-in res
   // Next to a real finding, the expected one is still left out.
   const body = issueBody({ results: [signIn(chooser, 73), signIn("https://portal.example.com/", 12)], proposals: [], manual: [] });
   assert.ok(body.includes("- sign-in: https://portal.example.com/ ") && !body.includes(chooser), body);
+});
+
+test("a link to this repository's own file on main is ok when the file is in the checked-out tree, without a fetch", async () => {
+  const root = mkdtempSync(join(tmpdir(), "links-local-"));
+  mkdirSync(join(root, "docs"));
+  writeFileSync(join(root, "docs", "course-plan.md"), "# Plan\n");
+  const repo = "https://github.com/IcodeNet/example-course";
+  assert.equal(localTarget(repo + "/blob/main/docs/course-plan.md", { repo, root }), "docs/course-plan.md");
+  assert.equal(localTarget(repo + "/blob/main/docs/course-plan.md#module-2", { repo, root }), "docs/course-plan.md");
+  // A file the tree does not have, another branch, another repository and a path out of the tree are fetched as usual.
+  assert.equal(localTarget(repo + "/blob/main/docs/missing.md", { repo, root }), null);
+  assert.equal(localTarget(repo + "/blob/other/docs/course-plan.md", { repo, root }), null);
+  assert.equal(localTarget("https://github.com/IcodeNet/another-course/blob/main/docs/course-plan.md", { repo, root }), null);
+  assert.equal(localTarget(repo + "/blob/main/..%2F..%2Fetc%2Fpasswd", { repo, root }), null);
+  const fetched = [];
+  const fetchImpl = async (url) => (fetched.push(url), response(404, { url }));
+  const links = [
+    { url: repo + "/blob/main/docs/course-plan.md", file: "README.md", line: 1 },
+    { url: repo + "/blob/main/docs/missing.md", file: "README.md", line: 2 },
+  ];
+  const [local, missing] = await checkAll(links, { mcp: fakeMcp({}), fetchImpl, retry: noWait, headGate: OPEN_GATE, repo, root });
+  assert.equal(local.status, "ok");
+  assert.match(local.detail, /^local: docs\/course-plan\.md/);
+  assert.equal(missing.status, "dead");
+  assert.deepEqual(fetched, [repo + "/blob/main/docs/missing.md"]);
+  assert.match(THIS_REPO, /^https:\/\/github\.com\/IcodeNet\//);
 });

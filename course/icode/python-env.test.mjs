@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LIBRARIES, TOOLS, atLeast, parseVersion, useCourseVenv, venvBin, venvPython } from "./python-env.mjs";
+import { atLeast, LIBRARIES, lockCheck, parseVersion, TOOLS, useCourseVenv, venvBin, venvPython } from "./python-env.mjs";
 
 describe("python-env", () => {
   it("reads a version from Python's output", () => {
@@ -52,5 +52,37 @@ describe("python-env", () => {
   it("checks only libraries that requirements.lock pins", () => {
     const lock = readFileSync(new URL("../../requirements.lock", import.meta.url), "utf8");
     for (const name of Object.keys(LIBRARIES)) expect(lock).toMatch(new RegExp(`^${name}==\\d`, "m"));
+  });
+
+  // These run the course's own Python, so they need `npm run setup` first, as CI does before `npm run test:tools`.
+  describe.skipIf(!existsSync(venvPython()))("the check of the installed packages against requirements.lock", () => {
+    it("passes for the environment that setup made", () => {
+      const result = lockCheck();
+      expect(result.failures).toEqual([]);
+      expect(result.ok).toBe(true);
+    });
+
+    it("fails for a package at another version or missing, and skips a package for another system", () => {
+      const folder = mkdtempSync(join(tmpdir(), "icode-lock-"));
+      const lock = join(folder, "requirements.lock");
+      const pydantic = /^pydantic==(\S+)/m.exec(readFileSync(new URL("../../requirements.lock", import.meta.url), "utf8"))[1];
+      writeFileSync(
+        lock,
+        [
+          "pydantic==0.0.1 \\",
+          "    --hash=sha256:0000",
+          "not-a-real-package-icode==1.0",
+          // A condition that is never true here: the check leaves this package out.
+          "also-not-real-icode==1.0 ; sys_platform == 'no-such-system'",
+          "",
+        ].join("\n"),
+      );
+      const result = lockCheck(venvPython(), lock);
+      rmSync(folder, { recursive: true, force: true });
+      expect(result.ok).toBe(false);
+      expect(result.failures).toContain(`pydantic is ${pydantic}, and requirements.lock pins 0.0.1`);
+      expect(result.failures).toContain("not-a-real-package-icode 1.0 is not installed");
+      expect(result.failures.join("\n")).not.toContain("also-not-real-icode");
+    });
   });
 });
