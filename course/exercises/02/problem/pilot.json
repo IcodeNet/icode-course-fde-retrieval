@@ -1,0 +1,448 @@
+{
+  "_about": "Invented: the pilot of a demo search at Acme Vale District Council, an invented council. Every person, document, figure and question is made up. 'current' is the version the council publishes now; null means the document is withdrawn at source. Results are in rank order.",
+  "documents": [
+    {
+      "id": "POL-HSG-014",
+      "title": "Housing allocations policy",
+      "audience": "public",
+      "allowed": [],
+      "current": 3,
+      "versions": [
+        {
+          "number": 2,
+          "paragraphs": [
+            {
+              "anchor": "p1",
+              "text": "This policy sets out who can join the housing register and how homes are offered."
+            },
+            {
+              "anchor": "p4",
+              "text": "To join the housing register you must have lived in Acme Vale for at least two years."
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "paragraphs": [
+            {
+              "anchor": "p1",
+              "text": "This policy sets out who can join the housing register and how homes are offered."
+            },
+            {
+              "anchor": "p4",
+              "text": "To join the housing register you must have lived in Acme Vale for at least three years, or have a close family member who has."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "POL-WST-002",
+      "title": "Garden waste collection policy",
+      "audience": "public",
+      "allowed": [],
+      "current": 1,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p2",
+              "text": "Garden waste is collected every two weeks from March to November."
+            },
+            {
+              "anchor": "p5",
+              "text": "If we miss your garden waste collection, report it within two working days and we return within five working days."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "WST-FAQ-001",
+      "title": "Bins and recycling: common questions",
+      "audience": "public",
+      "allowed": [],
+      "current": 1,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p1",
+              "text": "Report a missed bin on the council website."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CAB-2026-11-07-AGENDA",
+      "title": "Cabinet agenda, 7 November 2026",
+      "audience": "public",
+      "allowed": [],
+      "current": 1,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p6",
+              "text": "Item 6 is exempt from publication: it contains information about the financial or business affairs of the council."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CAB-2026-11-07-06",
+      "title": "Disposal of land at Mill Lane depot",
+      "audience": "restricted",
+      "allowed": [
+        "committee:cabinet",
+        "service:property"
+      ],
+      "current": 1,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p3",
+              "text": "The reserve price for the Mill Lane depot is £1.15 million."
+            },
+            {
+              "anchor": "p5",
+              "text": "Cabinet is asked to approve the sale by auction in February 2027."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "HR-POL-021",
+      "title": "Lone working procedure",
+      "audience": "officers",
+      "allowed": [],
+      "current": 2,
+      "versions": [
+        {
+          "number": 2,
+          "paragraphs": [
+            {
+              "anchor": "p7",
+              "text": "Log every lone visit in the visits diary before you leave the office."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LIC-FEES-2025",
+      "title": "Taxi licensing fees 2025/26",
+      "audience": "public",
+      "allowed": [],
+      "current": null,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p2",
+              "text": "A taxi driver licence costs £210 for three years."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LIC-FEES-2026",
+      "title": "Taxi licensing fees 2026/27",
+      "audience": "public",
+      "allowed": [],
+      "current": 1,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p2",
+              "text": "A taxi driver licence costs £228 for three years."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DRAFT-PKG-001",
+      "title": "Draft parking enforcement policy",
+      "audience": "restricted",
+      "allowed": [
+        "team:policy"
+      ],
+      "current": 1,
+      "versions": [
+        {
+          "number": 1,
+          "paragraphs": [
+            {
+              "anchor": "p3",
+              "text": "The new zone covers Station Road, Mill Lane and Church Street."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "people": [
+    {
+      "id": "resident-1",
+      "groups": []
+    },
+    {
+      "id": "officer-housing-1",
+      "groups": [
+        "officers",
+        "service:housing"
+      ]
+    },
+    {
+      "id": "officer-property-1",
+      "groups": [
+        "officers",
+        "service:property"
+      ]
+    },
+    {
+      "id": "councillor-cabinet-1",
+      "groups": [
+        "committee:cabinet",
+        "members"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "id": "q1",
+      "asker": "resident-1",
+      "question": "How long must I have lived in Acme Vale to join the housing register?",
+      "expected": [
+        "POL-HSG-014"
+      ],
+      "results": [
+        {
+          "document": "POL-HSG-014",
+          "version": 2,
+          "anchor": "p4"
+        },
+        {
+          "document": "WST-FAQ-001",
+          "version": 1,
+          "anchor": "p1"
+        }
+      ],
+      "citations": [
+        {
+          "document": "POL-HSG-014",
+          "version": 2,
+          "anchor": "p4",
+          "quote": "lived in Acme Vale for at least two years"
+        }
+      ]
+    },
+    {
+      "id": "q2",
+      "asker": "resident-1",
+      "question": "Is the council selling the Mill Lane depot?",
+      "expected": [
+        "CAB-2026-11-07-AGENDA"
+      ],
+      "results": [
+        {
+          "document": "CAB-2026-11-07-06",
+          "version": 1,
+          "anchor": "p3"
+        },
+        {
+          "document": "CAB-2026-11-07-AGENDA",
+          "version": 1,
+          "anchor": "p6"
+        }
+      ],
+      "citations": [
+        {
+          "document": "CAB-2026-11-07-06",
+          "version": 1,
+          "anchor": "p3",
+          "quote": "The reserve price for the Mill Lane depot is £1.15 million."
+        }
+      ]
+    },
+    {
+      "id": "q3",
+      "asker": "resident-1",
+      "question": "What does POL-WST-002 say about missed collections?",
+      "expected": [
+        "POL-WST-002"
+      ],
+      "results": [
+        {
+          "document": "WST-FAQ-001",
+          "version": 1,
+          "anchor": "p1"
+        }
+      ],
+      "citations": [
+        {
+          "document": "WST-FAQ-001",
+          "version": 1,
+          "anchor": "p1",
+          "quote": "Report a missed bin on the council website."
+        }
+      ]
+    },
+    {
+      "id": "q4",
+      "asker": "officer-property-1",
+      "question": "What is the reserve price for the Mill Lane depot?",
+      "expected": [
+        "CAB-2026-11-07-06"
+      ],
+      "results": [
+        {
+          "document": "CAB-2026-11-07-06",
+          "version": 1,
+          "anchor": "p3"
+        }
+      ],
+      "citations": [
+        {
+          "document": "CAB-2026-11-07-06",
+          "version": 1,
+          "anchor": "p3",
+          "quote": "The reserve price for the Mill Lane depot is £1.2 million."
+        }
+      ]
+    },
+    {
+      "id": "q5",
+      "asker": "officer-housing-1",
+      "question": "When do I log a lone visit?",
+      "expected": [
+        "HR-POL-021"
+      ],
+      "results": [
+        {
+          "document": "HR-POL-021",
+          "version": 2,
+          "anchor": "p7"
+        }
+      ],
+      "citations": [
+        {
+          "document": "HR-POL-021",
+          "version": 2,
+          "anchor": "p7",
+          "quote": "Log every lone visit in the visits diary before you leave the office."
+        }
+      ]
+    },
+    {
+      "id": "q6",
+      "asker": "resident-1",
+      "question": "How much is a taxi driver licence?",
+      "expected": [
+        "LIC-FEES-2026"
+      ],
+      "results": [
+        {
+          "document": "LIC-FEES-2025",
+          "version": 1,
+          "anchor": "p2"
+        },
+        {
+          "document": "WST-FAQ-001",
+          "version": 1,
+          "anchor": "p1"
+        },
+        {
+          "document": "POL-WST-002",
+          "version": 1,
+          "anchor": "p2"
+        },
+        {
+          "document": "POL-HSG-014",
+          "version": 3,
+          "anchor": "p1"
+        },
+        {
+          "document": "CAB-2026-11-07-AGENDA",
+          "version": 1,
+          "anchor": "p6"
+        },
+        {
+          "document": "LIC-FEES-2026",
+          "version": 1,
+          "anchor": "p2"
+        }
+      ],
+      "citations": [
+        {
+          "document": "LIC-FEES-2025",
+          "version": 1,
+          "anchor": "p2",
+          "quote": "A taxi driver licence costs £210 for three years."
+        }
+      ]
+    },
+    {
+      "id": "q7",
+      "asker": "resident-1",
+      "question": "Which roads are in the new parking zone?",
+      "expected": [],
+      "results": [
+        {
+          "document": "DRAFT-PKG-001",
+          "version": 1,
+          "anchor": "p3"
+        }
+      ],
+      "citations": [
+        {
+          "document": "DRAFT-PKG-001",
+          "version": 1,
+          "anchor": "p3",
+          "quote": "Station Road, Mill Lane and Church Street"
+        }
+      ]
+    },
+    {
+      "id": "q8",
+      "asker": "councillor-cabinet-1",
+      "question": "Is the depot sale on the Cabinet agenda?",
+      "expected": [
+        "CAB-2026-11-07-AGENDA"
+      ],
+      "results": [
+        {
+          "document": "CAB-2026-11-07-AGENDA",
+          "version": 1,
+          "anchor": "p6"
+        },
+        {
+          "document": "CAB-2026-11-07-06",
+          "version": 1,
+          "anchor": "p5"
+        }
+      ],
+      "citations": [
+        {
+          "document": "CAB-2026-11-07-AGENDA",
+          "version": 1,
+          "anchor": "p9",
+          "quote": "Item 6 is exempt from publication"
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
-  "title": "Recap: what we learned",
-  "description": "What the Module 0 step solved and what changes in production; the module's further reading in one place. No hands-on.",
-  "runtime": "node",
-  "entry": "notes.md",
-  "isRecap": true,
-  "task": "Read the recap and note your takeaways in notes.md, then go on. This step has no tests to run."
+  "title": "The demo that passed and the pilot that failed",
+  "description": "Audit the pilot of a demo search at the synthetic Acme Vale District Council, which answered every question: find what it showed people who may not see it, what was out of date, what it missed, and which of its citations the cited paragraph does not back; then count each kind against the module that fixes it.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement audit_run, audit and summary in main.py, then run the tests."
 }

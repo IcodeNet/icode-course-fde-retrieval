@@ -1,59 +1,48 @@
 {
   "schemaVersion": 1,
-  "title": "Course title · Replace with your course's subject",
-  "subtitle": "Replace with one sentence: what the learner can do at the end.",
-  "repository": "https://github.com/IcodeNet/icode-course-template",
+  "title": "Retrieval in the enterprise",
+  "subtitle": "Answer from a customer's own documents with citations, for the people allowed to see them: PostgreSQL with pgvector, row-level security, connectors, a fresh index, hybrid search, reranking and measurement, for a synthetic council, tested offline at no cost.",
+  "repository": "https://github.com/IcodeNet/icode-course-fde-retrieval",
   "tracks": [
     {
-      "id": "typescript",
-      "title": "TypeScript",
-      "language": "TypeScript",
-      "runtime": "node",
-      "description": "TypeScript on Node.js 22 with Vitest: the course's default track, with every step.",
+      "id": "python",
+      "title": "Python",
+      "language": "Python",
+      "runtime": "python",
+      "description": "Python 3.12 or later with Pydantic, pytest, uv, ruff and mypy, installed by npm run setup. Every test plays the embedding model and the language model with recorded vectors and replies, so it runs offline, with no API key and at no cost.",
+      "setup": "setup:python",
+      "doctor": "doctor:python",
       "requires": {
-        "tool": "Node.js",
-        "minVersion": "22.13.0",
-        "installUrl": "https://nodejs.org/en/download"
+        "tool": "Python",
+        "minVersion": "3.12",
+        "installUrl": "https://www.python.org/downloads/"
       }
     }
   ],
   "modules": [
     {
-      "id": "module-00-welcome",
-      "title": "Module 0 · Welcome",
+      "id": "module-00-start-here",
+      "title": "Module 0 · Start here",
       "exercises": [
         {
-          "id": "course-orientation",
-          "title": "How this course works",
+          "id": "start-here",
+          "title": "Start here: the goal, the terms and the path",
           "steps": [
             "01"
           ]
         },
         {
-          "id": "module-recap",
-          "title": "Recap: what we learned",
+          "id": "pilot-audit",
+          "title": "The demo that passed and the pilot that failed",
           "steps": [
             "02"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "module-01-first-topic",
-      "title": "Module 1 · Your first topic",
-      "exercises": [
-        {
-          "id": "slugify",
-          "title": "Turn titles into URL slugs",
-          "steps": [
-            "03"
           ]
         },
         {
           "id": "module-recap",
           "title": "Recap: what we learned",
           "steps": [
-            "04"
+            "09"
           ]
         }
       ]

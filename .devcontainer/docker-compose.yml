@@ -1,0 +1,24 @@
+# The codespace: the workshop container, and a full PostgreSQL server with pgvector beside it, at no cost beyond the
+# codespace itself. The tests never need the server: they run on PGlite, installed by `npm run setup`. The server is
+# for the steps whose concurrency tests need real separate sessions, and for trying the course's SQL on a full server.
+services:
+  workshop:
+    image: mcr.microsoft.com/devcontainers/javascript-node:22
+    volumes:
+      - ..:/workspaces/icode-course-fde-retrieval:cached
+    command: sleep infinity
+    # The workshop shares the database's network, so the server is at 127.0.0.1:5432 from the workshop's terminal.
+    network_mode: service:database
+    environment:
+      # No password: the server is reachable only inside this codespace, and its port is not forwarded.
+      COURSE_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/council
+  database:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: council
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - council-data:/var/lib/postgresql/data
+volumes:
+  council-data:

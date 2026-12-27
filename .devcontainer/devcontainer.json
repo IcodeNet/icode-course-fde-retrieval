@@ -1,8 +1,15 @@
 {
-  "name": "Icode course",
-  // Node.js 22 (the course needs 22.13 or later) with git. A course that needs more tools adds devcontainer features here.
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
-  // Once, when the codespace is created: the pinned engine and the course dependencies.
+  "name": "Retrieval in the enterprise",
+  // Node.js 22 (the Icode Workshop engine needs 22.13 or later) with git, plus Python 3.12 (the course needs 3.12 or later). Setup installs Pydantic, pytest, uv, ruff and mypy into course/.venv. No API key is needed.
+  // docker-compose.yml adds a full PostgreSQL server with pgvector beside the workshop, at 127.0.0.1:5432 (database
+  // "council", user "postgres", no password, never forwarded). The tests do not need it: they run on PGlite.
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "workshop",
+  "workspaceFolder": "/workspaces/icode-course-fde-retrieval",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  // Once, when the codespace is created: the pinned engine, the course dependencies and the Python environment.
   "postCreateCommand": "cd course && npm run setup",
   // Each time a client attaches, after setup: `npm start` in a terminal of its own, unless the workshop is already
   // running (start-workshop.sh checks port 5173 first).
@@ -14,6 +21,7 @@
   "portsAttributes": {
     "5173": { "label": "Workshop", "onAutoForward": "openBrowser" },
     "4317": { "label": "Workshop API (internal)", "onAutoForward": "ignore" },
-    "4318": { "label": "Workshop sandbox", "onAutoForward": "silent" }
+    "4318": { "label": "Workshop sandbox", "onAutoForward": "silent" },
+    "5432": { "label": "PostgreSQL (internal)", "onAutoForward": "ignore" }
   }
 }
