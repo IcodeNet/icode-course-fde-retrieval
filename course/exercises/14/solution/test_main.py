@@ -152,6 +152,20 @@ def test_a_late_old_version_never_moves_the_pointer_back(db):
     assert current(db, "POL-HSG-014") == 3
 
 
+def test_a_late_old_version_never_changes_who_may_see_the_document(db):
+    # Version 3 narrows the paper to the Cabinet. Version 2, which was for all officers, arrives late or is retried.
+    load_version(db, HOUSING_2.model_copy(update={"audience": "officers", "current": True}))
+    narrowed = HOUSING_3.model_copy(update={"audience": "restricted", "allowed": ["committee:cabinet"]})
+    load_version(db, narrowed)
+    for late in (
+        HOUSING_2.model_copy(update={"audience": "officers"}),
+        HOUSING_2.model_copy(update={"audience": "public"}),
+    ):
+        load_version(db, late)
+        assert db.execute("SELECT audience, allowed FROM documents").fetchone() == ("restricted", ["committee:cabinet"])
+    assert current(db, "POL-HSG-014") == 3
+
+
 def test_an_unchanged_reload_still_moves_the_pointer_forward(db):
     load_version(db, HOUSING_3.model_copy(update={"current": False}))
     assert current(db, "POL-HSG-014") is None

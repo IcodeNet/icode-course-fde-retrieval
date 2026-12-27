@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CONTAINER, EXIT, IMAGE, chosenPort, databaseUrl, installHelp, main, removeHelp } from "./database.mjs";
+import { CONTAINER, EXIT, IMAGE, chosenPort, databaseUrl, installHelp, main, publishedPort, removeHelp } from "./database.mjs";
 
 /** A pretend Docker. `installed`, `running`, `container` ("none", "stopped", "running") and `ready` are its state. */
-function docker({ installed = true, running = true, container = "none", ready = true, createCode = 0 } = {}) {
+function docker({ installed = true, running = true, container = "none", ready = true, createCode = 0, published = null } = {}) {
   const state = { calls: [], out: [], err: [] };
   const run = (command, args) => {
     state.calls.push([command, ...args].join(" "));
@@ -13,6 +13,10 @@ function docker({ installed = true, running = true, container = "none", ready = 
     if (verb === "inspect") return container === "none" ? { status: 1, stdout: "" } : { status: 0, stdout: container === "running" ? "true\n" : "false\n" };
     if (verb === "start" || verb === "run") return { status: verb === "run" ? createCode : 0, stdout: "", stderr: createCode ? "port is already allocated" : "" };
     if (verb === "exec") return { status: ready ? 0 : 1, stdout: "" };
+    if (verb === "port") {
+      const asked = state.calls.find((call) => call.startsWith("docker run"))?.match(/127\.0\.0\.1:(\d+):5432/)?.[1] ?? "5432";
+      return published === "none" ? { status: 0, stdout: "" } : { status: 0, stdout: `127.0.0.1:${published ?? asked}\n` };
+    }
     return { status: 1, stdout: "" };
   };
   const options = { run, env: {}, log: (line) => state.out.push(line), error: (line) => state.err.push(line), wait: async () => {}, tries: 3 };
@@ -80,6 +84,25 @@ describe("database", () => {
     const { state, options } = docker({ ready: false });
     expect(await main(options)).toBe(EXIT.failed);
     expect(state.err.join("\n")).toContain("did not answer");
+  });
+
+  it("prints the port the container really publishes, with a warning when it differs", async () => {
+    const { state, options } = docker({ container: "stopped", published: 55432 });
+    expect(await main(options)).toBe(EXIT.ready);
+    expect(state.out.join("\n")).toContain("was made with port 55432, not 5432");
+    expect(state.out.join("\n")).toContain("export COURSE_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/council");
+  });
+
+  it("refuses a container that does not publish on 127.0.0.1", async () => {
+    const { state, options } = docker({ container: "running", published: "none" });
+    expect(await main(options)).toBe(EXIT.failed);
+    expect(state.err.join("\n")).toContain("docker rm -f");
+    expect(publishedPort("0.0.0.0:5432")).toBeNull();
+    expect(publishedPort("127.0.0.1:6000\n[::1]:6000")).toBe(6000);
+  });
+
+  it("pins the image to an exact pgvector release", () => {
+    expect(IMAGE).toMatch(/^pgvector\/pgvector:\d+\.\d+\.\d+-pg\d+$/);
   });
 
   it("builds the address and the help text", () => {

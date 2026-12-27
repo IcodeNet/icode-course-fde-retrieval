@@ -13,10 +13,12 @@ services:
       # No password: the server is reachable only inside this codespace, and its port is not forwarded.
       COURSE_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/council
   database:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:0.8.1-pg17
     restart: unless-stopped
     environment:
       POSTGRES_DB: council
+      # Trust authentication: no password. Any container on this codespace's Docker network can connect, so add no
+      # other services to this file that should not reach the database.
       POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - council-data:/var/lib/postgresql/data

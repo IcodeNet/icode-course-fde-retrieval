@@ -16,7 +16,7 @@ What it adds is where the vectors live. In a demo they sit in a Python list or a
 
 **Only what the council publishes now.** The nearest paragraph can be from version 2 of the housing policy, or from the withdrawn fees table: Module 0's stale findings. The search joins `documents` and keeps only rows whose version is the document's `current_version`. A withdrawn document has `current_version` `NULL`, which matches no version, so it has no results.
 
-**Check before storing.** A vector of the wrong size is refused by the column, but only after part of a batch may be written; a vector with `NaN` (not a number) or infinity is accepted by some versions and poisons every distance. The code checks every vector first, and stores the whole set in one transaction, so a bad vector stores nothing.
+**Check before storing.** A vector of the wrong size is refused by the column, but only after part of a batch may be written; a vector with `NaN` (not a number) or infinity is accepted by some versions and poisons every distance. A vector of zeros has no direction, so its cosine distance to anything is undefined; the stand-in makes one for a text with no words, such as "?!". The given `check_vector` refuses all three, and the code checks every vector first and stores the whole set in one transaction, so a bad vector stores nothing.
 
 **Psycopg and pgvector together.** `conftest.py` registers [pgvector's psycopg adapter](https://github.com/pgvector/pgvector-python), so a numpy array passed as a parameter goes to PostgreSQL as a `vector`, and a `vector` comes back as pgvector's `Vector` type (`.to_list()` gives the numbers).
 

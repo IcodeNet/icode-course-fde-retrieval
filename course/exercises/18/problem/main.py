@@ -95,9 +95,9 @@ def search(conn: Connection, query: list[float], k: int, setting: Setting, audie
     """The ids of the `k` rows nearest to `query` by cosine distance, nearest first, ties by id.
 
     Inside one transaction, apply_setting, then search. With `audience`, keep only rows of that audience, in the same
-    query. An iterative scan in relaxed_order can return rows slightly out of order, so sort the rows the index returns
-    by distance (then id) in an outer query: a MATERIALIZED common table expression keeps PostgreSQL from folding the
-    two together.
+    query, passed as a parameter. An iterative scan in relaxed_order can return rows slightly out of order, so sort the
+    rows the index returns by distance (then id) in an outer query: a MATERIALIZED common table expression keeps
+    PostgreSQL from folding the two together.
     """
     raise NotImplementedError("Not implemented: search")
 

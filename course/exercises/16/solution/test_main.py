@@ -169,6 +169,18 @@ def test_similarity_is_one_minus_the_cosine_distance_rounded(embedded):
         assert hit.similarity == round(hit.similarity, 6)
 
 
+def test_a_query_of_zeros_is_refused(embedded):
+    with pytest.raises(ValueError) as caught:
+        nearest(embedded, STAND_IN, hash_embed("?!"))
+    assert str(caught.value) == "the query: every value is zero, so it has no direction"
+
+
+def test_a_vector_of_zeros_stores_nothing(db):
+    with pytest.raises(ValueError):
+        store_embeddings(db, STAND_IN, {("POL-WST-002", 1, "p2"): [0.0] * DIMENSIONS})
+    assert stored(db) == 0
+
+
 def test_a_query_of_the_wrong_size_is_refused(embedded):
     with pytest.raises(ValueError) as caught:
         nearest(embedded, STAND_IN, [0.5] * 10)

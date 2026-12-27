@@ -47,6 +47,7 @@ def test_a_string_that_cannot_be_read_is_not_repeated():
     assert str(caught.value) == "the connection string cannot be read"
     assert "not-a-real-password" not in str(caught.value)
     assert caught.value.__cause__ is None
+    assert caught.value.__suppress_context__ is True
 
 
 # server_report: what the server says about itself.

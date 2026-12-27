@@ -166,12 +166,16 @@ def all_passages(conn: Connection) -> dict[Key, str]:
 def check_vector(model: EmbeddingModel, vector: Sequence[float], label: str) -> None:
     """Raise ValueError unless `vector` has the model's size and only finite numbers. Given.
 
-    "<label>: 12 numbers, and acme-hash-384 makes 384" or "<label>: not every value is a finite number".
+    "<label>: 12 numbers, and acme-hash-384 makes 384", "<label>: not every value is a finite number", or
+    "<label>: every value is zero, so it has no direction". A vector of zeros has no cosine distance to anything: the
+    stand-in makes one for a text with no words.
     """
     if len(vector) != model.dimensions:
         raise ValueError(f"{label}: {len(vector)} numbers, and {model.name} makes {model.dimensions}")
     if not all(math.isfinite(x) for x in vector):
         raise ValueError(f"{label}: not every value is a finite number")
+    if not any(vector):
+        raise ValueError(f"{label}: every value is zero, so it has no direction")
 
 
 def store_embeddings(conn: Connection, model: EmbeddingModel, vectors: Mapping[Key, Sequence[float]]) -> int:

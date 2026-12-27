@@ -9,15 +9,18 @@
 // not. When Docker is not installed it prints the download link and stops: installing Docker is the learner's decision.
 // It never deletes a container, an image or a volume. To remove them, run the commands it prints, yourself.
 //
-// The server has no password and listens on 127.0.0.1 only, so only programs on this computer reach it. Keep it that
-// way: never publish its port to other machines.
+// The server has no password and its port is published on 127.0.0.1 only, so only programs on this computer reach it.
+// Keep it that way: never publish its port to other machines. Trust authentication also lets any other container on
+// the same Docker network connect without a password, so do not attach this container to a shared network.
+//
+// The image is pinned to an exact pgvector release on PostgreSQL 17, so every learner gets the same server.
 //
 // Exit codes: 0 ready, 1 failed, 2 Docker is not installed.
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 export const DOWNLOAD = "https://docs.docker.com/get-started/get-docker/";
-export const IMAGE = "pgvector/pgvector:pg17";
+export const IMAGE = "pgvector/pgvector:0.8.1-pg17";
 export const CONTAINER = "icode-council-db";
 export const VOLUME = "icode-council-data";
 export const DATABASE = "council";
@@ -53,9 +56,15 @@ export function removeHelp() {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/** The port on this computer that the container's 5432 is published on, from `docker port`, or null. */
+export function publishedPort(text) {
+  const match = /127\.0\.0\.1:(\d+)/.exec(text ?? "");
+  return match ? Number(match[1]) : null;
+}
+
 /** Checks Docker, then starts or creates the container, and waits until the server answers. */
 export async function main({ run = spawnSync, env = process.env, log = console.log, error = console.error, wait = sleep, tries = 30 } = {}) {
-  const port = chosenPort(env);
+  let port = chosenPort(env);
   if (port === null) {
     error(`COURSE_DATABASE_PORT is not a port from 1024 to 65535: ${env.COURSE_DATABASE_PORT}`);
     return EXIT.failed;
@@ -96,6 +105,15 @@ export async function main({ run = spawnSync, env = process.env, log = console.l
   }
   for (let attempt = 0; attempt < tries; attempt++) {
     if (docker(["exec", CONTAINER, "pg_isready", "--username", "postgres", "--dbname", DATABASE]).status === 0) {
+      // A container made earlier keeps the port it was made with, which may not be the one asked for now.
+      const real = publishedPort(docker(["port", CONTAINER, "5432/tcp"]).stdout);
+      if (real === null) {
+        error(`The container ${CONTAINER} does not publish its port on 127.0.0.1. Remove it yourself (below) and run this again.`);
+        error(removeHelp());
+        return EXIT.failed;
+      }
+      if (real !== port) log(`warn  The container ${CONTAINER} was made with port ${real}, not ${port}. The address below uses ${real}.`);
+      port = real;
       log(`ok    PostgreSQL with pgvector answers at ${databaseUrl(port)}`);
       log("");
       log("To let the tests that need separate sessions use it, set this in the terminal that runs `npm start`:");

@@ -92,7 +92,9 @@ def load_version(conn: Connection, doc: DocumentVersion) -> str:
     """Store one version of one document in one transaction, and return "loaded" or "unchanged".
 
     Inside one transaction (`with conn.transaction():`):
-    1. Insert the document, or update its title, audience and allowed groups if it exists.
+    1. Insert the document, or update its title, audience and allowed groups if it exists, but only when this version
+       is not older than the document's current version: a late or retried old version never changes who may see the
+       document (`WHERE documents.current_version IS NULL OR documents.current_version <= <this version>`).
     2. If the version is stored already: when its published_on and its paragraphs (the same anchors, each with the same
        text) are the same, change nothing more and return "unchanged"; otherwise raise
        VersionConflict("<id> version <v> is stored with other contents").

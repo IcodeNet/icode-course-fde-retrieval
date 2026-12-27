@@ -274,6 +274,25 @@ PLANTED = [
         "shares.append(len(found & set(exact)) / len(exact) if exact else 1.0)",
         "shares.append(len(found & set(exact)) / k)",
     ),
+    (
+        "14",
+        "a late old version changes who may see the document",
+        '"WHERE documents.current_version IS NULL OR documents.current_version <= %s",',
+        '"WHERE %s > 0",',
+    ),
+    (
+        "12",
+        "a migration and its ledger row are not one transaction",
+        "        with conn.transaction():\n            # The SQL",
+        "        with conn.cursor():\n            # The SQL",
+    ),
+    (
+        "10",
+        "the original error is kept in the traceback",
+        'raise ValueError("the connection string cannot be read") from None',
+        'raise ValueError("the connection string cannot be read")',
+    ),
+    ("16", "a query of zeros is accepted", "    if not any(vector):\n", "    if False:\n"),
 ]
 
 

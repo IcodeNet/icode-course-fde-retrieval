@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Module 0 is written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 and 1 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -33,8 +33,8 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 0.3 | Recap | Steps 0.1 and 0.2 | New, no new content |
 | 1.1 | A database on your laptop | New | PGlite and a full PostgreSQL from the same psycopg code; checks of the server and pgvector; what PGlite is not (one session; no pooling, no locks across sessions, no real performance or operations) |
 | 1.2 | A schema for passages you can cite | RAG 1.3 (chunking compared) | Documents, versions and paragraphs with stable anchors; migrations applied once |
-| 1.3 | Loading in transactions | Course 1 (Pydantic validation) | One transaction per document version, upserts on (document, version, anchor), COPY |
-| 1.4 | Vectors in pgvector | RAG 1.2 (embeddings and similarity); Labs 4.3 (vector fields and HNSW) | The `vector` column pinned to one model and version; distance operators; recorded embeddings |
+| 1.3 | Loading in transactions | Course 1 (Pydantic validation) | One transaction per document version, `executemany` for the paragraphs (`COPY` only on the full server, because PGlite's socket server does not support it), a document upsert that an older version cannot apply |
+| 1.4 | Vectors in pgvector | RAG 1.2 (embeddings and similarity); Labs 4.3 (vector fields and HNSW) | The `vector` column sized for one model, the model's name in the key; distance operators; the course's stand-in embedding model in tests |
 | 1.5 | Exact or approximate | Labs 4.3 (HNSW profiles) | HNSW in pgvector; `ef_search`; the index's recall measured against an exact scan; iterative index scans on PGlite |
 | 2.1 | The access model as tables | Step 0.1; Labs 6.2 (per-user security trimming) | Groups, memberships and audiences in PostgreSQL; deny by default in SQL |
 | 2.2 | The filter inside the query | Labs 5.1 (vector queries: k, filters, preFilter and postFilter; post-filtering returns fewer than k); Labs 6.1 (a server-built filter the caller cannot widen); RAG (to build: access rights) | The filter in pgvector's HNSW query; `ef_search` cutting filtered results short and iterative index scans fixing it; counts that leak |
@@ -82,14 +82,14 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 0.2 | `02` | The demo that passed and the pilot that failed | `audit_run`, `audit` and `summary` over `pilot.json`: two leaks, two stale passages, two misses and two unsupported citations, each named by id |
 | 0.3 | `09` | Recap: what we learned | |
 
-### Module 1 · PostgreSQL and pgvector as the store (coming soon)
+### Module 1 · PostgreSQL and pgvector as the store (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
 | 1.1 | `10` | A database on your laptop | A connection from settings, and a check of the server version and of pgvector, the same against PGlite and a full server | psycopg 3, pydantic-settings; PGlite (npm) |
 | 1.2 | `12` | A schema for passages you can cite | Numbered migrations applied once; constraints that refuse a passage with no anchor or version | psycopg |
 | 1.3 | `14` | Loading in transactions | A loader that writes a document version whole or not at all, and upserts | psycopg |
-| 1.4 | `16` | Vectors in pgvector | A `vector(384)` column for `all-minilm:22m`, the model's name and version beside it, and nearest-passage queries | pgvector (Python), numpy |
+| 1.4 | `16` | Vectors in pgvector | A `vector(384)` column sized for `all-minilm:22m`, the model's name beside each vector, and nearest-passage queries | pgvector (Python), numpy |
 | 1.5 | `18` | Exact or approximate | An HNSW index, and a measure of its recall against an exact scan as `ef_search` changes | pgvector |
 | 1.6 | `19` | Recap | | |
 
@@ -184,7 +184,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 ## Decisions
 
 - **PGlite is the default database, with its limits taught.** PGlite's socket server serves one session, one connection at a time: the review measured the same backend process for two psycopg connections, a `SET` visible across them, three one-second queries taking 3.03 seconds, and `SKIP LOCKED` under an open transaction dropping the connection. So steps 2.4 (pooled connections), 4.3 (the queue), 5.4 (LlamaIndex, which opens its own connections) and 8.2 (the service) run their concurrency tests on the full server, and skip them with the reason on PGlite. Step 1.1 says plainly what PGlite is not: one session; no pooling, no locks across sessions, no real performance numbers, no operations work.
-- **Filtered HNSW queries are taught on PGlite.** PGlite's pgvector is 1.0.0 and supports `hnsw.iterative_scan`. With `ef_search` 10 and a filter that keeps 10% of 2,000 rows, a filtered top 10 returned 2 rows with iterative scans off and 10 with `relaxed_order` (measured in the review). Steps 1.5 and 2.2 teach the problem and its fix on PGlite.
+- **Filtered HNSW queries are taught on PGlite.** PGlite's pgvector is 1.0.0 and supports `hnsw.iterative_scan`. With `ef_search` 10 and a filter that keeps 10% of 2,000 rows, a filtered top 10 returned about 1 of 10 rows with iterative scans off and 10 with `relaxed_order` (measured in the review, and in step 1.5: 0.8 of 10 on average over 20 probes). Steps 1.5 and 2.2 teach the problem and its fix on PGlite.
 - **Latency is measured on the full server.** PGlite runs as 32-bit WebAssembly, so its timings are not production numbers. Step 7.2 and the capstone's evidence pack measure latency on the full server when it is present, and say so when it is not.
 - **The reranker is an optional extra.** sentence-transformers needs PyTorch; the live reranker installs from PyTorch's CPU-only package index with its own command, and every test uses recorded scores.
 - **LlamaIndex runs on the full server** in step 5.4, because it opens its own connections.

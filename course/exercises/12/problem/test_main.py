@@ -98,6 +98,16 @@ def test_a_failing_migration_leaves_no_trace_and_keeps_the_ones_before(conn):
     assert conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
 
 
+def test_a_migration_and_its_ledger_row_commit_together(conn):
+    # PostgreSQL text cannot hold the character \x00, so this ledger row cannot be written. The table the migration
+    # made in the same transaction must not survive it.
+    bad = Migration(version=2, name="t2\x00", sql="CREATE TABLE t2 (id integer)")
+    with pytest.raises((psycopg.Error, ValueError)):
+        apply_migrations(conn, [migrations()[0], bad])
+    assert "t2" not in tables(conn)
+    assert ledger(conn) == [(1, "documents")]
+
+
 def test_the_ledger_is_created_once(conn):
     conn.execute(LEDGER_SQL)
     assert apply_migrations(conn, migrations()) == ["documents", "passages"]

@@ -111,20 +111,21 @@ def search(conn: Connection, query: list[float], k: int, setting: Setting, audie
     """The ids of the `k` rows nearest to `query` by cosine distance, nearest first, ties by id.
 
     Inside one transaction, apply_setting, then search. With `audience`, keep only rows of that audience, in the same
-    query. An iterative scan in relaxed_order can return rows slightly out of order, so sort the rows the index returns
-    by distance (then id) in an outer query: a MATERIALIZED common table expression keeps PostgreSQL from folding the
-    two together.
+    query, passed as a parameter. An iterative scan in relaxed_order can return rows slightly out of order, so sort the
+    rows the index returns by distance (then id) in an outer query: a MATERIALIZED common table expression keeps
+    PostgreSQL from folding the two together.
     """
     vector = np.array(query, dtype=np.float32)
-    where = sql.SQL("WHERE audience = {}").format(sql.Literal(audience)) if audience is not None else sql.SQL("")
+    # The audience is a parameter, like every value: never written into the SQL.
+    where = "WHERE audience = %(audience)s" if audience is not None else ""
     statement = sql.SQL(
         "WITH found AS MATERIALIZED ("
-        "SELECT id, embedding <=> %s AS distance FROM bench {} ORDER BY embedding <=> %s LIMIT %s"
-        ") SELECT id FROM found ORDER BY distance, id"
-    ).format(where)
+        "SELECT id, embedding <=> %(query)s AS distance FROM bench " + where + " ORDER BY embedding <=> %(query)s "
+        "LIMIT %(k)s) SELECT id FROM found ORDER BY distance, id"
+    )
     with conn.transaction():
         apply_setting(conn, setting)
-        rows = conn.execute(statement, (vector, vector, k)).fetchall()
+        rows = conn.execute(statement, {"query": vector, "audience": audience, "k": k}).fetchall()
     return [int(row[0]) for row in rows]
 
 
