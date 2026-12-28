@@ -11,6 +11,7 @@ from main import (
     changes_since,
     contract_problems,
     decode_cursor,
+    invalid_metadata,
     read_document,
     snapshot,
     write_example,
@@ -44,6 +45,18 @@ def test_a_text_without_metadata_is_never_delivered(folder):
     assert "CAB-2026-PROP-001" not in snapshot(folder)
     assert "ORPHAN-001" not in snapshot(folder)
     assert "CAB-2026-PROP-001" not in [c.source_id for c in changes_since(folder, None).changes]
+
+
+def test_one_bad_metadata_file_never_stops_the_others(folder):
+    write_example(folder, "A-1", "A notice", "everyone", [], "Invented words.")
+    (folder / "B-1.txt").write_text("More invented words.", encoding="utf-8")
+    (folder / "B-1.json").write_text("{not json", encoding="utf-8")
+    try:
+        documents = snapshot(folder)
+    except Exception as error:  # the test reports a crash as a failed check
+        pytest.fail(f"one bad metadata file stopped the snapshot: {type(error).__name__}")
+    assert "A-1" not in documents and "B-1" not in documents and "POL-WST-002" in documents
+    assert invalid_metadata(folder) == ["A-1: ValidationError", "B-1: JSONDecodeError"]
 
 
 def test_the_revision_changes_with_the_text_and_with_the_access(folder):

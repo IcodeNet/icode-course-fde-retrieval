@@ -20,6 +20,8 @@ PAGE_NUMBER = re.compile(r"^(?:Page )?\d+(?: of \d+)?$")
 # A numbered heading in the council's PDFs: "2. How we decide". Paragraphs are numbered "2.1 ...", so they never match.
 HEADING = re.compile(r"^\d+\. \S.*$")
 MAX_HEADING = 80
+# No council paper comes near this. A file of a few megabytes can hold thousands of pages, and every page is laid out.
+MAX_PAGES = 500
 # A paragraph that ends with one of these is finished; one that does not may go on over the page break.
 SENTENCE_END = (".", ":", ";", "?", "!")
 
@@ -70,6 +72,8 @@ def is_heading(text: str) -> bool:
 def pdf_blocks(data: bytes) -> list[Block]:
     """The headings and paragraphs of a PDF, in reading order, without its running headers, footers and page numbers.
 
+    0. A PDF of more than MAX_PAGES pages raises ValueError("the PDF has more than <MAX_PAGES> pages"), before any
+       page is read.
     1. Each page's text with pypdf's layout mode (`page.extract_text(extraction_mode="layout")`), which keeps blank
        lines where the page has space between lines. Each line has its spaces at both ends removed.
     2. With more than one page, a line that is on every page, such as a running header, is removed from all of them.
@@ -83,9 +87,11 @@ def pdf_blocks(data: bytes) -> list[Block]:
     A PDF with no text at all, such as a scan without OCR, raises ValueError("the PDF has no text layer: it needs
     OCR"), because a silent empty document would look like a document with nothing to say.
     """
+    reader = PdfReader(io.BytesIO(data))
+    if len(reader.pages) > MAX_PAGES:
+        raise ValueError(f"the PDF has more than {MAX_PAGES} pages")
     pages = [
-        [line.strip() for line in page.extract_text(extraction_mode="layout").splitlines()]
-        for page in PdfReader(io.BytesIO(data)).pages
+        [line.strip() for line in page.extract_text(extraction_mode="layout").splitlines()] for page in reader.pages
     ]
     on_every_page = set.intersection(*(set(lines) for lines in pages)) - {""} if len(pages) > 1 else set()
     paragraphs: list[str] = []
@@ -141,13 +147,13 @@ def docx_blocks(data: bytes) -> list[Block]:
     return blocks
 
 
-def anchor_passages(blocks: list[Block], previous: dict[str, str], highest: int = 0) -> list[Passage]:
+def anchor_passages(blocks: list[Block], previous: dict[str, str], *, highest: int) -> list[Passage]:
     """The paragraphs of a new version as passages, with anchors that survive an edit elsewhere in the document.
 
     `previous` is the last version's passages, {anchor: text} (empty for a first version). `highest` is the highest
     anchor number that any earlier version of the document has used, which the index knows from its passages (0 for
-    a first version). Each paragraph block, in order, becomes a Passage under the latest heading before it (None
-    before any):
+    a first version). It has no default, so that no caller can forget it. Each paragraph block, in order, becomes a
+    Passage under the latest heading before it (None before any):
     - a paragraph whose normalised text is word for word one in `previous` keeps that anchor. When the same text is
       there more than once, each of its anchors is used once, lowest number first;
     - any other paragraph gets a new anchor: "p" and the next number after both `highest` and the highest anchor in
@@ -176,12 +182,12 @@ def anchor_passages(blocks: list[Block], previous: dict[str, str], highest: int 
 
 
 if __name__ == "__main__":
-    first = anchor_passages(pdf_blocks(housing_policy_pdf(1)), {})
-    second = anchor_passages(pdf_blocks(housing_policy_pdf(2)), {p.anchor: p.text for p in first})
+    first = anchor_passages(pdf_blocks(housing_policy_pdf(1)), {}, highest=0)
+    second = anchor_passages(pdf_blocks(housing_policy_pdf(2)), {p.anchor: p.text for p in first}, highest=4)
     for name, passages in (("POL-HSG-014 version 1", first), ("POL-HSG-014 version 2", second)):
         print(f"\n{name}")
         for passage in passages:
             print(f"  {passage.anchor:4} [{passage.heading}] {passage.text}")
     print("\nPOL-WST-002")
-    for passage in anchor_passages(docx_blocks(garden_waste_docx()), {}):
+    for passage in anchor_passages(docx_blocks(garden_waste_docx()), {}, highest=0):
         print(f"  {passage.anchor:4} [{passage.heading}] {passage.text}")

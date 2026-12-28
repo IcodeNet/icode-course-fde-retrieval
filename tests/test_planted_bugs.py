@@ -604,12 +604,6 @@ PLANTED = [
     ("32", "Retry-After is ignored", "            wait = retry_after(response)\n", "            wait = None\n"),
     (
         "32",
-        "a wait has no cap",
-        "            sleep(min(BACKOFF_SECONDS * 2**attempt if wait is None else wait, MAX_WAIT))\n",
-        "            sleep(BACKOFF_SECONDS * 2**attempt if wait is None else wait)\n",
-    ),
-    (
-        "32",
         "an anonymous link makes a document public",
         '        group_id = (granted.get("group") or {}).get("id")\n',
         '        group_id = (granted.get("group") or {}).get("id")\n        if (permission.get("link") or {}).get("scope") == "anonymous":\n            mapped.add("public")\n',
@@ -756,6 +750,59 @@ PLANTED = [
         "    next_number = max([highest, *(int(a[1:]) for a in previous)]) + 1\n",
         "    next_number = max([0, *(int(a[1:]) for a in previous)]) + 1\n",
     ),
+    ("32", "a delta link on another port is accepted", " and url.port in (None, 443)", ""),
+    (
+        "30",
+        "a document is read again for its upsert",
+        'Change(kind="upsert", source_id=sid, document=doc)',
+        'Change(kind="upsert", source_id=sid, document=read_document(folder, sid))',
+    ),
+    (
+        "30",
+        "one bad metadata file stops the sync",
+        "            except BAD_METADATA:\n",
+        "            except KeyboardInterrupt:\n",
+    ),
+    (
+        "32",
+        "a cursor made under another group map is accepted",
+        "            if saved != fingerprint:\n",
+        "            if False:\n",
+    ),
+    (
+        "32",
+        "a 503 with Retry-After is not throttling",
+        'return response.status_code == 429 or (response.status_code == 503 and "Retry-After" in response.headers)',
+        "return response.status_code == 429",
+    ),
+    (
+        "32",
+        "a long Retry-After is cut short",
+        "            if wait is not None and wait > MAX_WAIT:\n",
+        "            if False:\n",
+    ),
+    ("34", "an export that reuses a paper id is accepted", "        if repeated:\n", "        if False:\n"),
+    ("36", "a PDF of any length is read", "    if len(reader.pages) > MAX_PAGES:\n", "    if False:\n"),
+    (
+        "38",
+        "paragraphs are extracted before the file check",
+        "    problem = file_problem(doc, data)\n",
+        "    extract(data)\n    problem = file_problem(doc, data)\n",
+    ),
+    ("38", "format characters are kept", "for c in text if unicodedata.category(c) != FORMAT)", "for c in text)"),
+    (
+        "38",
+        "the title is not checked for personal data",
+        '" ".join([clean(doc.title), *(m.text for m in marked)])',
+        '" ".join(m.text for m in marked)',
+    ),
+    (
+        "38",
+        "a damaged Word member is not caught",
+        "        except UNREADABLE as error:\n",
+        "        except KeyboardInterrupt as error:\n",
+    ),
+    ("38", "the +44 (0) form is missed", "(?:\\(0\\)[\\s.-]?)?", ""),
 ]
 
 

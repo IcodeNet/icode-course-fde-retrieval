@@ -48,6 +48,24 @@ def folder_id(folder: Path) -> str:
     return hashlib.sha256(str(folder.resolve()).encode("utf-8")).hexdigest()[:16]
 
 
+# What read_document raises for metadata that is not valid JSON or does not fit SourceDocument: json's and pydantic's
+# errors are ValueErrors, a missing field is a KeyError, a field of the wrong kind a TypeError.
+BAD_METADATA = (ValueError, KeyError, TypeError)
+
+
+def invalid_metadata(folder: Path) -> list[str]:
+    """The source ids whose metadata cannot be read, with the error's class name, for the records manager. Given."""
+    found: list[str] = []
+    for meta in sorted(folder.glob("*.json")):
+        try:
+            read_document(folder, meta.stem)
+        except FileNotFoundError:
+            continue
+        except BAD_METADATA as error:
+            found.append(f"{meta.stem}: {type(error).__name__}")
+    return found
+
+
 def encode_cursor(folder: Path, state: dict[str, str]) -> str:
     """A cursor that holds the folder's state and which folder gave it out: the URL-safe base64 of the JSON
     {"folder": folder_id(folder), "state": state}, with sorted keys. Given."""
@@ -78,13 +96,18 @@ def snapshot(folder: Path) -> dict[str, SourceDocument]:
     that has its metadata file `<id>.json`, in order of source id.
 
     A text file without its metadata is left out: with no metadata nobody knows who may see it, so the connector
-    never delivers it (deny by default). A metadata file without its text is left out too.
+    never delivers it (deny by default). A metadata file without its text is left out too. So is a document whose
+    metadata cannot be read or is not valid (read_document raises one of BAD_METADATA): one bad file never stops the
+    others, and invalid_metadata reports it.
     """
     documents: dict[str, SourceDocument] = {}
     for text in sorted(folder.glob("*.txt")):
         source_id = text.stem
         if (folder / f"{source_id}.json").is_file():
-            documents[source_id] = read_document(folder, source_id)
+            try:
+                documents[source_id] = read_document(folder, source_id)
+            except BAD_METADATA:
+                continue
     return documents
 
 

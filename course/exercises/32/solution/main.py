@@ -4,9 +4,10 @@ Run it with `python main.py`: it runs a full sync and then a later sync of acme-
 graph.json, and shows the changes, the delta link it keeps, and the permissions it could not map.
 """
 
+import hashlib
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,7 @@ class SyncResult(BaseModel):
     delta_link: str
     unmapped: dict[str, tuple[str, ...]]
     skipped: tuple[str, ...]
+    duplicates: tuple[str, ...] = ()
 
 
 def recorded(scenario: str, path: Path = HERE / "graph.json") -> tuple[httpx.MockTransport, list[httpx.Request]]:
@@ -115,31 +117,45 @@ def revision_of(etag: str, access: Access) -> str:
 
 
 def is_delta_link(cursor: str) -> bool:
-    """Whether a cursor is a delta link of this library: https, Graph's host and DELTA_URL's path, whatever its query
-    string. Given."""
-    url, base = httpx.URL(cursor), httpx.URL(DELTA_URL)
-    return (url.scheme, url.host, url.path) == (base.scheme, base.host, base.path)
+    """Whether a cursor is a delta link of this library: https, Graph's host on the default port (none written, or
+    443), and DELTA_URL's path, whatever its query string. A cursor that is not a URL at all is not one. Given."""
+    try:
+        url = httpx.URL(cursor)
+    except httpx.InvalidURL:
+        return False
+    base = httpx.URL(DELTA_URL)
+    return (url.scheme, url.host, url.path) == (base.scheme, base.host, base.path) and url.port in (None, 443)
+
+
+def is_throttled(response: httpx.Response) -> bool:
+    """Whether Graph is throttling: 429, or 503 with a Retry-After header, as Microsoft's guidance for scanning
+    SharePoint describes. A 503 without Retry-After is an outage, not throttling. Given."""
+    return response.status_code == 429 or (response.status_code == 503 and "Retry-After" in response.headers)
 
 
 def get_json(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Json:
     """GET `url` and return its JSON body, waiting and trying again while Graph throttles.
 
     - 200: the body.
-    - 429 Too Many Requests: wait the Retry-After seconds, or with no usable header BACKOFF_SECONDS * 2 ** n for the
-      n-th retry (1, 2, 4, 8), never more than MAX_WAIT, by calling `sleep`, then try again. After MAX_ATTEMPTS
-      requests that all answered 429, raise Throttled("still throttled after <MAX_ATTEMPTS> attempts"), with no wait
-      after the last one.
+    - Throttled (is_throttled): 429 Too Many Requests, or 503 Service Unavailable with a Retry-After header. Wait the
+      Retry-After seconds, or with no usable header BACKOFF_SECONDS * 2 ** n for the n-th retry (1, 2, 4, 8), by
+      calling `sleep`, then try again. A Retry-After longer than MAX_WAIT is never cut short: raise
+      Throttled("Graph asks to wait <seconds> seconds, longer than <MAX_WAIT> seconds") at once, without waiting, so
+      that the caller comes back later. After MAX_ATTEMPTS requests that were all throttled, raise
+      Throttled("still throttled after <MAX_ATTEMPTS> attempts"), with no wait after the last one.
     - 410 Gone: the delta link has expired. Raise ResyncRequired with the response's Location header (a new link that
       starts a full sync) as its message.
     - Anything else: response.raise_for_status(), which raises httpx.HTTPStatusError. No retry.
     """
     for attempt in range(MAX_ATTEMPTS):
         response = client.get(url)
-        if response.status_code == 429:
+        if is_throttled(response):
             if attempt == MAX_ATTEMPTS - 1:
                 break
             wait = retry_after(response)
-            sleep(min(BACKOFF_SECONDS * 2**attempt if wait is None else wait, MAX_WAIT))
+            if wait is not None and wait > MAX_WAIT:
+                raise Throttled(f"Graph asks to wait {wait:g} seconds, longer than {MAX_WAIT:g} seconds")
+            sleep(BACKOFF_SECONDS * 2**attempt if wait is None else wait)
             continue
         if response.status_code == 410:
             raise ResyncRequired(response.headers.get("Location", ""))
@@ -156,7 +172,8 @@ def access_from_permissions(permissions: list[Json], group_map: dict[str, str]) 
     "public", "officers" or a council group. Everything else grants nothing, and is listed in `unmapped`, in the
     order given, as "<permission id>: <reason>":
     - a sharing link: "link <its scope>" (a link says who holds a URL, not who is in a group);
-    - a grant to one person: "user";
+    - a grant to one person: "user" (Graph's user), or "site user" (SharePoint's own record of a person);
+    - a SharePoint site group, which belongs to one site and is not a Microsoft Entra group: "site group <its id>";
     - a group not in the map: "group <its id>";
     - anything else: "other".
 
@@ -176,6 +193,10 @@ def access_from_permissions(permissions: list[Json], group_map: dict[str, str]) 
             unmapped.append(f"{permission['id']}: link {permission['link'].get('scope')}")
         elif "user" in granted:
             unmapped.append(f"{permission['id']}: user")
+        elif "siteUser" in granted:
+            unmapped.append(f"{permission['id']}: site user")
+        elif "siteGroup" in granted:
+            unmapped.append(f"{permission['id']}: site group {granted['siteGroup'].get('id')}")
         elif group_id is not None:
             unmapped.append(f"{permission['id']}: group {group_id}")
         else:
@@ -187,6 +208,29 @@ def access_from_permissions(permissions: list[Json], group_map: dict[str, str]) 
     else:
         access = Access(audience="restricted", allowed=tuple(sorted(mapped)))
     return Mapped(access=access, unmapped=tuple(unmapped))
+
+
+def all_permissions(client: httpx.Client, item_id: str, sleep: Callable[[float], None]) -> list[Json]:
+    """Every permission of an item, following "@odata.nextLink" if Graph pages the list. Given. A page left out would
+    only narrow who may see the item, never widen it, but it would still be wrong."""
+    url: str | None = f"{GRAPH}/drives/{DRIVE}/items/{item_id}/permissions"
+    found: list[Json] = []
+    while url is not None:
+        page = get_json(client, url, sleep)
+        found.extend(page.get("value", []))
+        url = page.get("@odata.nextLink")
+    return found
+
+
+def duplicate_ids(changes: Sequence[Change]) -> tuple[str, ...]:
+    """The council document ids that more than one item of this sync claims: "<document id>: <item ids, sorted,
+    joined by ', '>", in order of document id. Given. The index keys documents by store and item id, so both are kept;
+    the records manager decides which is the council's."""
+    items: dict[str, list[str]] = {}
+    for change in changes:
+        if change.document is not None:
+            items.setdefault(change.document.document_id, []).append(change.source_id)
+    return tuple(f"{doc}: {', '.join(sorted(ids))}" for doc, ids in sorted(items.items()) if len(ids) > 1)
 
 
 def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> SyncResult:
@@ -203,7 +247,7 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
          "<item id>: the name does not start with a council document id": if it was delivered under a council id
          before and has been renamed, the index must drop it, and a delete of an item the index never had changes
          nothing;
-       - any other file: its permissions from get_json(f"{GRAPH}/drives/{DRIVE}/items/<id>/permissions"), mapped by
+       - any other file: its permissions from all_permissions (given), mapped by
          access_from_permissions with GROUP_MAP, and an upsert of SourceDocument(source="sharepoint", source_id=<item
          id>, document_id and title from NAME, revision=revision_of(<its eTag>, access), content_type=<its file's
          mimeType>, access). Its unmapped permissions, if any, go in `unmapped` under the item id.
@@ -235,7 +279,7 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
             skipped.append(f"{item_id}: the name does not start with a council document id")
             changes.append(Change(kind="delete", source_id=item_id))
             continue
-        permissions = get_json(client, f"{GRAPH}/drives/{DRIVE}/items/{item_id}/permissions", sleep)["value"]
+        permissions = all_permissions(client, item_id, sleep)
         mapped = access_from_permissions(permissions, GROUP_MAP)
         if mapped.unmapped:
             unmapped[item_id] = mapped.unmapped
@@ -249,12 +293,28 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
             access=mapped.access,
         )
         changes.append(Change(kind="upsert", source_id=item_id, document=document))
-    return SyncResult(changes=tuple(changes), delta_link=delta_link, unmapped=unmapped, skipped=tuple(skipped))
+    return SyncResult(
+        changes=tuple(changes),
+        delta_link=delta_link,
+        unmapped=unmapped,
+        skipped=tuple(skipped),
+        duplicates=duplicate_ids(changes),
+    )
+
+
+def map_hash(group_map: dict[str, str]) -> str:
+    """A fingerprint of the group map: the first 16 hex digits of the SHA-256 of its JSON, with sorted keys. Given."""
+    return hashlib.sha256(json.dumps(group_map, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
 class GraphConnector:
-    """Step 3.1's contract over the policy library. Given. The cursor is the delta link; one Batch holds every page,
-    because Graph's changes count only once the last page has arrived."""
+    """Step 3.1's contract over the policy library. Given. One Batch holds every page, because Graph's changes count
+    only once the last page has arrived.
+
+    The cursor is "<map_hash(GROUP_MAP)> <delta link>". A delta link brings only the items that changed in
+    SharePoint, so a change to the group map would never reach the files that did not. A cursor made under another
+    map raises ResyncRequired: the caller runs a full sync, which reads every file's permissions through the new map,
+    and compares it with the index."""
 
     name = "sharepoint"
 
@@ -262,10 +322,16 @@ class GraphConnector:
         self.client, self.sleep = client, sleep
 
     def changes(self, cursor: str | None) -> Batch:
-        if cursor is not None and not is_delta_link(cursor):
-            raise ResyncRequired("the cursor is not a delta link of this library")
-        result = sync(self.client, cursor or DELTA_URL, self.sleep)
-        return Batch(changes=result.changes, cursor=result.delta_link, more=False)
+        fingerprint = map_hash(GROUP_MAP)
+        link = DELTA_URL
+        if cursor is not None:
+            saved, _, link = cursor.partition(" ")
+            if saved != fingerprint:
+                raise ResyncRequired("the cursor was made under another group map, or is not one of ours")
+            if not is_delta_link(link):
+                raise ResyncRequired("the cursor is not a delta link of this library")
+        result = sync(self.client, link, self.sleep)
+        return Batch(changes=result.changes, cursor=f"{fingerprint} {result.delta_link}", more=False)
 
     def content(self, source_id: str) -> bytes:
         response = self.client.get(f"{GRAPH}/drives/{DRIVE}/items/{source_id}/content")

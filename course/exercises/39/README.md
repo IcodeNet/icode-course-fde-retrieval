@@ -15,14 +15,14 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 3.2 · SharePoint through Microsoft Graph
 
 - **The problem.** Graph pages its changes, throttles busy callers, expires old delta links, and describes permissions as groups, people and links.
-- **Our approach.** Every page read before the delta link is kept; the last occurrence of an item counts; Retry-After obeyed, with a doubling back-off and a cap; 410 Gone as a resync; permissions mapped only through the council's signed-off group map, with links, people and unknown groups reported and granting nothing.
-- **In production?** Yes, with the app registration's permissions agreed with the council's administrators (`Sites.FullControl.All` for the sharing-change header), the delta link stored beside the index, and the unmapped report sent to the records manager after each sync.
+- **Our approach.** Every page read before the delta link is kept; the last occurrence of an item counts; Retry-After obeyed for 429 and for 503, never cut short; 410 Gone as a resync; permissions mapped only through the council's signed-off group map, with links, people, site groups and unknown groups reported and granting nothing; a cursor tied to the map, so a change to the map means a full sync.
+- **In production?** Yes, with the app registration's permissions agreed with the council's administrators (`Sites.FullControl.All` for the sharing-change header), the delta link stored beside the index, the unmapped and duplicate reports sent to the records manager after each sync, and a full sync each night, compared with the index, because a permission change on a folder is not promised to bring every file under it into the feed.
 
 ### 3.3 · The committee system's export
 
-- **The problem.** An export is a full copy with no change feed, and an exempt item's audience depends on the date.
+- **The problem.** An export is a full copy with no change feed, an exempt item's audience depends on the date, and one id must never be two documents.
 - **Our approach.** Documents built as of an explicit date, so an ending exemption is a change even when the export is not; the last day of an exemption inclusive; a public agenda that names exempt items only by their public title and the paragraph of Schedule 12A; a list of exemptions ending soon.
-- **In production?** Yes. The committee clerk owns the dates; the list of endings goes to them each week, and Module 4 makes sure the index runs on each date.
+- **In production?** Yes, with `today` taken in Europe/London. The committee clerk owns the dates; the list of endings goes to them each week, and Module 4 makes sure the index runs on each date.
 
 ### 3.4 · From PDF and Word to cited paragraphs
 
@@ -33,8 +33,8 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 3.5 · What arrives is untrusted
 
 - **The problem.** A file's size, type and words are chosen by someone outside the search.
-- **Our approach.** Refuse on size, type, bytes that do not match the type, and zips that expand too far; flag personal data in public documents for a person; clean text and mark paragraphs written for a model, without removing them.
-- **In production?** Yes, with the limits agreed with the customer, flagged documents in a review queue with an owner, and the patterns extended from what the reviews find.
+- **Our approach.** Check the file before any parser sees it; refuse on size, type, bytes that do not match the type, zips that expand too far and members that cannot be read; flag personal data in a public document's title or text for a person; remove invisible format characters and mark paragraphs written for a model, without removing their words.
+- **In production?** Yes, with the limits agreed with the customer, the parser in a separate process with time and memory limits, flagged documents in a review queue with an owner, and the patterns extended from what the reviews find.
 
 ## Check questions
 

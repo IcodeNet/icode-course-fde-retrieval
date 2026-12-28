@@ -17,6 +17,8 @@ from main import (
     access_from_permissions,
     get_json,
     graph_client,
+    is_delta_link,
+    map_hash,
     recorded,
     sync,
 )
@@ -96,12 +98,33 @@ def test_without_retry_after_the_wait_doubles():
     assert clock.waits == [1.0, 2.0, 4.0]
 
 
-def test_a_wait_is_never_longer_than_the_cap():
-    transport, _ = scripted(throttled("3600"), httpx.Response(200, json={}))
+def test_a_wait_longer_than_the_cap_gives_up_at_once_instead_of_calling_back_early():
+    transport, seen = scripted(throttled("3600"), httpx.Response(200, json={}))
+    clock = Clock()
+    with graph_client(transport) as client, pytest.raises(Throttled, match="asks to wait 3600 seconds"):
+        get_json(client, DELTA_URL, clock)
+    assert clock.waits == [] and len(seen) == 1
+
+
+def test_a_wait_at_the_cap_is_waited():
+    transport, _ = scripted(throttled(str(int(MAX_WAIT))), httpx.Response(200, json={}))
     clock = Clock()
     with graph_client(transport) as client:
         get_json(client, DELTA_URL, clock)
     assert clock.waits == [MAX_WAIT]
+
+
+def test_a_503_with_retry_after_is_throttling():
+    busy = httpx.Response(503, headers={"Retry-After": "4"}, json={"error": {"code": "serviceNotAvailable"}})
+    transport, seen = scripted(busy, httpx.Response(200, json={"ok": True}))
+    clock = Clock()
+    with graph_client(transport) as client:
+        try:
+            body = get_json(client, DELTA_URL, clock)
+        except httpx.HTTPStatusError:
+            pytest.fail("a 503 with Retry-After was treated as an error, not as throttling")
+    assert body == {"ok": True}
+    assert clock.waits == [4.0] and len(seen) == 2
 
 
 def test_throttled_every_time_gives_up_after_the_last_attempt():
@@ -154,6 +177,8 @@ def test_links_people_and_unknown_groups_grant_nothing_and_are_reported():
         {"id": "p3", "roles": ["owner"], "grantedToV2": {"user": {"id": "u1", "displayName": "Officer 101"}}},
         group("6f1c2a10-7c1e-4b55-9d6a-5d0a000000ff", "p4"),
         {"id": "p5", "roles": ["read"], "grantedToV2": {"application": {"id": "a1"}}},
+        {"id": "p6", "roles": ["read"], "grantedToV2": {"siteGroup": {"id": "7", "displayName": "Policies Members"}}},
+        {"id": "p7", "roles": ["read"], "grantedToV2": {"siteUser": {"id": "14", "displayName": "Officer 101"}}},
     ]
     mapped = access_from_permissions(permissions, GROUP_MAP)
     assert mapped.access == Access(audience="restricted", allowed=())
@@ -163,6 +188,8 @@ def test_links_people_and_unknown_groups_grant_nothing_and_are_reported():
         "p3: user",
         "p4: group 6f1c2a10-7c1e-4b55-9d6a-5d0a000000ff",
         "p5: other",
+        "p6: site group 7",
+        "p7: site user",
     )
 
 
@@ -291,12 +318,87 @@ def test_an_expired_link_during_a_sync_asks_for_a_resync():
 # The connector keeps step 3.1's contract where it can be checked offline.
 
 
-def test_the_connector_gives_one_batch_with_the_delta_link_as_cursor():
+@pytest.mark.parametrize(
+    ("link", "ours"),
+    [
+        (f"{DELTA_URL}?token=acme-delta-1", True),
+        ("https://graph.microsoft.com:443/v1.0/drives/b!acme-policies/root/delta?token=x", True),
+        ("https://graph.microsoft.com:8443/v1.0/drives/b!acme-policies/root/delta?token=x", False),
+        ("http://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=x", False),
+        ("https://graph.example/v1.0/drives/b!acme-policies/root/delta?token=x", False),
+        (DELTA_URL + "-foreign?token=x", False),
+        ("https://[::1", False),
+    ],
+)
+def test_only_a_delta_link_of_this_library_is_ours(link, ours):
+    assert is_delta_link(link) is ours
+
+
+def cursor_for(link):
+    return f"{map_hash(GROUP_MAP)} {link}"
+
+
+def test_the_default_port_written_out_is_still_this_library():
+    transport, _ = recorded("later")
+    link = "https://graph.microsoft.com:443/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1"
+    with graph_client(transport) as client:
+        assert GraphConnector(client, Clock()).changes(cursor_for(link)).cursor == cursor_for(
+            f"{DELTA_URL}?token=acme-delta-2"
+        )
+
+
+def test_the_connector_gives_one_batch_with_the_map_and_the_delta_link_as_cursor():
     transport, _ = recorded("first")
     with graph_client(transport) as client:
         batch = GraphConnector(client, Clock()).changes(None)
-    assert batch.more is False and batch.cursor == f"{DELTA_URL}?token=acme-delta-1"
+    assert batch.more is False and batch.cursor == cursor_for(f"{DELTA_URL}?token=acme-delta-1")
     assert len(batch.changes) == 5
+
+
+def test_a_cursor_made_under_another_group_map_asks_for_a_resync(monkeypatch):
+    import main
+
+    transport, _ = recorded("first")
+    with graph_client(transport) as client:
+        cursor = GraphConnector(client, Clock()).changes(None).cursor
+    monkeypatch.setattr(main, "GROUP_MAP", {k: v for k, v in GROUP_MAP.items() if v != "public"})
+    transport, seen = recorded("later")
+    with graph_client(transport) as client, pytest.raises(ResyncRequired, match="another group map"):
+        GraphConnector(client, Clock()).changes(cursor)
+    assert seen == []
+
+
+def test_permissions_are_read_past_the_first_page():
+    pages = {
+        f"{GRAPH}/drives/b!acme-policies/items/{HSG}/permissions": {
+            "value": [group(POLICY, "perm-1")],
+            "@odata.nextLink": f"{GRAPH}/drives/b!acme-policies/items/{HSG}/permissions?page=2",
+        },
+        f"{GRAPH}/drives/b!acme-policies/items/{HSG}/permissions?page=2": {"value": [group(STAFF, "perm-2")]},
+        DELTA_URL: {
+            "value": [{"id": HSG, "name": "POL-HSG-014 Housing.pdf", "eTag": "e", "file": {"mimeType": "x"}}],
+            "@odata.deltaLink": f"{DELTA_URL}?token=x",
+        },
+    }
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=pages[str(request.url)]))
+    with graph_client(transport) as client:
+        result = sync(client, DELTA_URL, Clock())
+    assert result.changes[0].document.access == Access(audience="restricted", allowed=("officers", "team:policy"))
+
+
+def test_two_files_with_the_same_council_id_are_reported():
+    item = {"name": "POL-HSG-014 Housing.pdf", "eTag": "e", "file": {"mimeType": "x"}}
+    copy = {**item, "id": "COPY", "name": "POL-HSG-014 Housing (copy).pdf"}
+    pages = {
+        DELTA_URL: {"value": [{**item, "id": HSG}, copy], "@odata.deltaLink": f"{DELTA_URL}?token=x"},
+    }
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, json=pages.get(str(request.url), {"value": [group(POLICY)]}))
+    )
+    with graph_client(transport) as client:
+        result = sync(client, DELTA_URL, Clock())
+    assert result.duplicates == (f"POL-HSG-014: {HSG}, COPY",)
+    assert len(result.changes) == 2
 
 
 @pytest.mark.parametrize(
@@ -306,12 +408,15 @@ def test_the_connector_gives_one_batch_with_the_delta_link_as_cursor():
         DELTA_URL + "-foreign?token=acme-delta-1",
         "https://graph.example/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1",
         "http://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1",
+        "https://graph.microsoft.com:8443/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1",
+        "https://[::1",
     ],
 )
 def test_the_connector_refuses_a_cursor_from_elsewhere(cursor):
     transport, seen = recorded("first")
-    with graph_client(transport) as client, pytest.raises(ResyncRequired):
-        GraphConnector(client, Clock()).changes(cursor)
+    for attempt in (cursor, cursor_for(cursor)):
+        with graph_client(transport) as client, pytest.raises(ResyncRequired):
+            GraphConnector(client, Clock()).changes(attempt)
     assert seen == []
 
 

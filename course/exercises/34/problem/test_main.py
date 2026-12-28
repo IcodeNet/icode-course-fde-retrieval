@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 from connector import Access, ResyncRequired
+from pydantic import ValidationError
 
 from main import (
     SCHEDULE,
@@ -166,6 +167,24 @@ def test_exemptions_are_sorted_by_day_then_id(export):
         ("PLN-2026-12-03-05", date(2026, 12, 21)),
         ("CAB-2026-11-07-07", date(2027, 2, 1)),
     ]
+
+
+# One id is one document.
+
+
+def test_an_export_that_reuses_a_paper_id_is_refused(export):
+    meetings = export.model_dump(by_alias=True)["meetings"]
+    reused = {"id": "CAB-2026-11-07-06", "title": "Redacted", "paragraphs": ["Nothing here."]}
+    meetings[1]["items"][0]["papers"].append(reused)
+    with pytest.raises(ValidationError, match="ids used more than once: CAB-2026-11-07-06"):
+        type(export).model_validate({"_about": export.about, "system": export.system, "meetings": meetings})
+
+
+def test_a_paper_with_an_agenda_id_is_refused(export):
+    meetings = export.model_dump(by_alias=True)["meetings"]
+    meetings[0]["items"][0]["papers"][0]["id"] = "PLN-2026-12-03-AGENDA"
+    with pytest.raises(ValidationError, match="PLN-2026-12-03-AGENDA"):
+        type(export).model_validate({"_about": export.about, "system": export.system, "meetings": meetings})
 
 
 # The connector: a whole export each night, turned into changes.

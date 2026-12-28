@@ -9,6 +9,7 @@ import re
 import unicodedata
 import zipfile
 import zlib
+from collections.abc import Callable
 from typing import Literal
 
 from connector import Access, Audience, Frozen, SourceDocument
@@ -26,9 +27,10 @@ CHUNK = 65_536
 UNREADABLE = (zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error)
 # The council's own addresses, such as housing@acme-council.example, are published on purpose and not flagged.
 COUNCIL_DOMAIN = "acme-council.example"
-# Characters that show as nothing, used to hide words from a pattern: zero-width space, non-joiner and joiner, word
-# joiner, and the byte-order mark.
-INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
+# Unicode's "format" characters (category Cf) show as nothing: the zero-width space and joiners, the soft hyphen,
+# invisible separators, the byte-order mark, and the tag characters U+E0000 to U+E007F, which can spell out a whole
+# instruction that a reader never sees and a language model reads ("ASCII smuggling"). clean removes them all.
+FORMAT = "Cf"
 
 PERSONAL_DATA = {
     # The look-behind lets a match start only where a run of address characters starts, so a long run with no "@" in
@@ -36,8 +38,9 @@ PERSONAL_DATA = {
     "email address": re.compile(
         r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?![A-Za-z0-9-])"
     ),
-    # A UK number: 0 or +44, then 9 or 10 more digits, spaces allowed between them.
-    "phone number": re.compile(r"(?<![\d+])(?:\+44\s?|0)(?:\d\s?){8,9}\d(?!\d)"),
+    # A UK number: 0, or +44 with an optional "(0)", then 9 or 10 more digits, with a space, a hyphen or a dot allowed
+    # between them: 01632 960123, 01632-960-123, +44 (0)1632 960123.
+    "phone number": re.compile(r"(?<![\d+])(?:\+44[\s.-]?(?:\(0\)[\s.-]?)?|0)(?:\d[\s.-]?){8,9}\d(?!\d)"),
     # HMRC's shape: two letters, six digits (often in pairs), and a final letter from A to D.
     "National Insurance number": re.compile(r"\b[A-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b"),
 }
@@ -115,10 +118,16 @@ def file_problem(doc: SourceDocument, data: bytes) -> str | None:
 
 def clean(text: str) -> str:
     """The text as the checks and the index see it: NFKC-normalised (so full-width letters become ordinary ones),
-    without INVISIBLE characters or control characters, with white space made single spaces. Given."""
-    text = unicodedata.normalize("NFKC", text).translate(INVISIBLE)
-    text = "".join(" " if unicodedata.category(c) == "Cc" else c for c in text)
+    without format characters (FORMAT), with control characters made spaces, and with white space made single spaces.
+    Given. Emoji joined by the zero-width joiner come apart; council papers do not need them."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(" " if unicodedata.category(c) == "Cc" else c for c in text if unicodedata.category(c) != FORMAT)
     return " ".join(text.split())
+
+
+def invisible_count(text: str) -> int:
+    """How many format characters clean removes from the text. Given."""
+    return sum(unicodedata.category(c) == FORMAT for c in unicodedata.normalize("NFKC", text))
 
 
 def personal_data(text: str) -> list[str]:
@@ -134,13 +143,17 @@ def mark_instructions(paragraphs: list[str]) -> list[Marked]:
     raise NotImplementedError("Not implemented: mark_instructions")
 
 
-def verdict(doc: SourceDocument, data: bytes, paragraphs: list[str]) -> Verdict:
-    """What ingestion does with one delivery: its file, and the paragraphs that step 3.4 made from it.
+def verdict(doc: SourceDocument, data: bytes, extract: Callable[[bytes], list[str]]) -> Verdict:
+    """What ingestion does with one delivery: its file first, and then the paragraphs that `extract` (step 3.4's
+    reader for the file's type) makes from it.
 
-    - When file_problem gives a reason: "refuse", with that reason only, and no paragraphs.
-    - Otherwise the paragraphs are mark_instructions(paragraphs). The reasons are, in this order, one
-      "personal data: <kind>" for each kind personal_data finds in the cleaned paragraphs joined by spaces, then, if
-      any paragraph is marked, "instructions in paragraphs <1-based positions, joined by ', '>".
+    - When file_problem gives a reason: "refuse", with that reason only, and no paragraphs. `extract` is never called:
+      no parser ever sees bytes that have not passed the file checks.
+    - Otherwise the paragraphs are mark_instructions(extract(data)). The reasons are, in this order, one
+      "personal data: <kind>" for each kind personal_data finds in the cleaned title and paragraphs joined by spaces
+      (a title is content, as step 2.5 showed), then, if any paragraph is marked, "instructions in paragraphs <1-based
+      positions, joined by ', '>", then, if clean removed any format characters from the title or the paragraphs,
+      "invisible characters removed: <how many>".
     - The action is "flag" when the document is public and personal data was found: a person reviews it before
       residents can find it. Otherwise "accept", reasons and all: personal data in a restricted paper, such as a
       licensing review, is expected, and marked paragraphs are handled by marking them.
@@ -148,14 +161,21 @@ def verdict(doc: SourceDocument, data: bytes, paragraphs: list[str]) -> Verdict:
     raise NotImplementedError("Not implemented: verdict")
 
 
-def delivered(document_id: str, content_type: str = TEXT, audience: Audience = "public") -> SourceDocument:
+def text_paragraphs(data: bytes) -> list[str]:
+    """Step 3.4's reader for plain text, given: the paragraphs between blank lines."""
+    return [p for p in data.decode("utf-8").split("\n\n") if p.strip()]
+
+
+def delivered(
+    document_id: str, content_type: str = TEXT, audience: Audience = "public", title: str = "An invented paper"
+) -> SourceDocument:
     """An invented delivery from the folder connector. Given."""
     allowed = ("committee:licensing",) if audience == "restricted" else ()
     return SourceDocument(
         source="folder",
         source_id=document_id,
         document_id=document_id,
-        title="An invented paper",
+        title=title,
         revision="1",
         content_type=content_type,
         access=Access(audience=audience, allowed=allowed),
@@ -179,5 +199,5 @@ if __name__ == "__main__":
     ]
     for name, doc, paragraphs in cases:
         data = "\n\n".join(paragraphs).encode("utf-8")
-        print(f"{name}: {verdict(doc, data, paragraphs).model_dump(include={'action', 'reasons'})}")
-    print("A PDF that says it is text:", verdict(delivered("NOT-004"), b"%PDF-1.4 ...", []).reasons)
+        print(f"{name}: {verdict(doc, data, text_paragraphs).model_dump(include={'action', 'reasons'})}")
+    print("A PDF that says it is text:", verdict(delivered("NOT-004"), b"%PDF-1.4 ...", text_paragraphs).reasons)
