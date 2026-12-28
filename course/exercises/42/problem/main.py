@@ -129,10 +129,11 @@ def store_content(
     take turns and never pair one version's words with another's vectors. Check that the owed row is still there
     with the same revision and token, and that the current version's hashes are those the embedding was planned
     against: if a withdrawal, a newer change or another version came meanwhile, store nothing and return False.
-    When the document id is already another store's item, raise DocumentIdTaken and store nothing. The check is part
-    of the insert itself (`ON CONFLICT (id) DO UPDATE ... WHERE` the owner is the same `RETURNING id`), so two stores
-    that publish the same new id at the same moment cannot both succeed: the second waits for the first, and then
-    gets no row back.
+    When the document id is already another store's item, raise DocumentIdTaken and store nothing: checked under the
+    row lock before the version check, so that an id another store published while the words were with the model is
+    reported as taken, not as a replaced change. The check is also part of the insert itself (`ON CONFLICT (id) DO
+    UPDATE ... WHERE` the owner is the same `RETURNING id`), so two stores that publish the same new id at the same
+    moment cannot both succeed: the second waits for the first, and then gets no row back.
     Otherwise insert or update the document row (title, access, revision, no longer withdrawn), store the new
     version, with the vectors of unchanged paragraphs copied and the others from the embedding, make it current,
     take the document off pending_content, and return True. The access goes in with the words, so a widened audience
@@ -151,6 +152,9 @@ def store_content(
         ).fetchone()
         if owed is None or tuple(owed) != (doc.revision, token):
             return False
+        owner = conn.execute("SELECT source, source_id FROM documents WHERE id = %s", (doc.document_id,)).fetchone()
+        if owner is not None and tuple(owner) != (doc.source, doc.source_id):
+            raise DocumentIdTaken(f"{doc.document_id} belongs to {owner[0]} item {owner[1]}")
         if current_hashes(conn, doc.document_id) != planned:
             return False
         published = conn.execute(

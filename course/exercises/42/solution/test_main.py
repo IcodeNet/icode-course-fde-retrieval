@@ -631,3 +631,25 @@ def test_two_stores_publishing_one_new_id_at_once_do_not_both_succeed(server_url
             "folder",
             "NOT-BUS-001",
         )
+
+
+def test_an_id_taken_while_the_words_were_embedded_is_reported_as_taken(db):
+    # The committee export delivers POL-NEW-001; while its words are with the model, the folder publishes its own
+    # POL-NEW-001. The committee's publish is refused as DocumentIdTaken, not mistaken for a replaced change.
+    mine = document("POL-NEW-001", "1")
+    theirs = mine.model_copy(update={"source": "committee", "source_id": "BUS-7"})
+    apply_changes(db, "folder", [upsert(mine)], failing("POL-NEW-001"), Embedder(), DAY_2)
+    real = Embedder()
+    published = []
+
+    def embed_while_the_folder_publishes(texts):
+        if not published:
+            published.append(True)
+            folder = apply_changes(db, "folder", [], lambda d: words_loader(d, WORDS_OF_NEW), Embedder(), DAY_2)
+            assert folder.done == ("content POL-NEW-001",)
+        return real(texts)
+
+    load = lambda d: words_loader(d, WORDS_OF_NEW)  # noqa: E731
+    report = apply_changes(db, "committee", [upsert(theirs)], load, embed_while_the_folder_publishes, DAY_2)
+    assert report.failed == ("POL-NEW-001: DocumentIdTaken",)
+    assert db.execute("SELECT source FROM documents WHERE id = 'POL-NEW-001'").fetchone() == ("folder",)

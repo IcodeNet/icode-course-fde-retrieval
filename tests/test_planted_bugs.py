@@ -1181,12 +1181,6 @@ PLANTED = [
         "    with conn.transaction():\n        if model == active_model(conn):\n",
     ),
     (
-        "42",
-        "another store's document id is overwritten",
-        '"WHERE documents.source = excluded.source AND documents.source_id = excluded.source_id RETURNING id",',
-        '"RETURNING id",',
-    ),
-    (
         "46",
         "a model with an unfinished backfill is retired",
         '        if conn.execute("SELECT 1 FROM backfills WHERE model = %s", (model,)).fetchone() is not None:\n',
@@ -1209,6 +1203,12 @@ PLANTED = [
         "a retirement takes a lock that does not conflict with itself",
         '        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")\n        if model == active_model(conn):\n',
         '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n        if model == active_model(conn):\n',
+    ),
+    (
+        "42",
+        "an id taken while the words were embedded is reported as replaced",
+        "        if owner is not None and tuple(owner) != (doc.source, doc.source_id):\n",
+        "        if False:\n",
     ),
 ]
 
