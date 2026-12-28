@@ -817,8 +817,8 @@ PLANTED = [
     (
         "34",
         "repeated ids are counted with a quadratic scan",
-        "        repeated = sorted(i for i, n in Counter(ids).items() if n > 1)\n",
-        "        repeated = sorted({i for i in ids if ids.count(i) > 1})\n",
+        "    return sorted(i for i, n in Counter(ids).items() if n > 1)\n",
+        "    ids = list(ids)\n    return sorted({i for i in ids if ids.count(i) > 1})\n",
     ),
     (
         "38",
@@ -961,8 +961,8 @@ PLANTED = [
     (
         "44",
         "a running job is released before its lease runs out",
-        "\"WHERE j.state = 'running' AND j.locked_at < %(cutoff)s RETURNING j.id\",",
-        "\"WHERE j.state = 'running' AND %(cutoff)s IS NOT NULL RETURNING j.id\",",
+        "\"FROM (SELECT id, claim_token FROM jobs WHERE state = 'running' AND locked_at < %(cutoff)s \"",
+        "\"FROM (SELECT id, claim_token FROM jobs WHERE state = 'running' AND %(cutoff)s IS NOT NULL \"",
     ),
     (
         "44",
@@ -1092,6 +1092,111 @@ PLANTED = [
         "a retired model keeps getting vectors",
         "\"DELETE FROM index_settings WHERE key = 'previous_model' AND value = %s\"",
         '"SELECT %s"',
+    ),
+    (
+        "40",
+        "the row is locked after the plan is made",
+        '        conn.execute("SELECT 1 FROM documents WHERE id = %s FOR UPDATE", (document_id,))\n'
+        "        plan = plan_version(conn, document_id, passages)\n",
+        "        plan = plan_version(conn, document_id, passages)\n"
+        '        conn.execute("SELECT 1 FROM documents WHERE id = %s FOR UPDATE", (document_id,))\n',
+    ),
+    (
+        "42",
+        "a page is recorded without the source's lock",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        plans = []\n",
+        "    with conn.transaction():\n        plans = []\n",
+    ),
+    (
+        "42",
+        "what is owed is read without the source's lock",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        owed = conn.execute(",
+        "    with conn.transaction():\n        owed = conn.execute(",
+    ),
+    (
+        "42",
+        "a load publishes after a withdrawal accepted meanwhile",
+        "        if owed is None or tuple(owed) != (doc.revision, token):\n            return False\n",
+        "",
+    ),
+    (
+        "42",
+        "an older load answers for a newer delivery",
+        "        if owed is None or tuple(owed) != (doc.revision, token):\n",
+        "        if owed is None or owed[0] != doc.revision:\n",
+    ),
+    (
+        "42",
+        "words read with other access are stored",
+        "            if fetched.access != document.access:\n",
+        "            if False:\n",
+    ),
+    (
+        "44",
+        "a claimed job does not say which store it is from",
+        "source=row[1], kind=row[2]",
+        'source="folder", kind=row[2]',
+    ),
+    (
+        "46",
+        "a switch does not lock out loaders",
+        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n        covered, total = coverage_counts(conn, model)\n',
+        "        covered, total = coverage_counts(conn, model)\n",
+    ),
+    (
+        "46",
+        "a loader reads the kept models before its lock",
+        '        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")\n        models = kept_models(conn)\n',
+        '        models = kept_models(conn)\n        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")\n',
+    ),
+    (
+        "42",
+        "the page is planned before the source's lock",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        plans = []\n"
+        "        for change in coalesce(changes):\n            stored = stored_state(conn, source, change.source_id)\n"
+        "            plans.append((change, stored, steps_for(change, stored)))\n",
+        "    plans = []\n    for change in coalesce(changes):\n        stored = stored_state(conn, source, change.source_id)\n"
+        "        plans.append((change, stored, steps_for(change, stored)))\n"
+        "    with conn.transaction():\n        lock_source(conn, source)\n",
+    ),
+    (
+        "42",
+        "the model is called while the source's lock is held",
+        "    vectors = dict(zip(fresh, embed([texts[a] for a in fresh]), strict=True)) if fresh else {}\n"
+        "    with conn.transaction():\n        lock_source(conn, doc.source)\n",
+        "    with conn.transaction():\n        lock_source(conn, doc.source)\n"
+        "        vectors = dict(zip(fresh, embed([texts[a] for a in fresh]), strict=True)) if fresh else {}\n",
+    ),
+    (
+        "44",
+        "a failure backs off from when the worker started",
+        'fail(conn, job, worker, f"{type(error).__name__}: {error}", time_now())',
+        'fail(conn, job, worker, f"{type(error).__name__}: {error}", now)',
+    ),
+    (
+        "46",
+        "a retirement does not lock out loaders",
+        '    with conn.transaction():\n        conn.execute("LOCK TABLE passages IN SHARE MODE")\n'
+        "        if model == active_model(conn):\n",
+        "    with conn.transaction():\n        if model == active_model(conn):\n",
+    ),
+    (
+        "42",
+        "another store's document id is overwritten",
+        "        if owner is not None and tuple(owner) != (doc.source, doc.source_id):\n",
+        "        if False:\n",
+    ),
+    (
+        "46",
+        "a model with an unfinished backfill is retired",
+        '        if conn.execute("SELECT 1 FROM backfills WHERE model = %s", (model,)).fetchone() is not None:\n',
+        "        if False:\n",
+    ),
+    (
+        "46",
+        "a finished backfill still counts as unfinished",
+        '                conn.execute("DELETE FROM backfills WHERE model = %s", (model,))\n                break\n',
+        "                break\n",
     ),
 ]
 

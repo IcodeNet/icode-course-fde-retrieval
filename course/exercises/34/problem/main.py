@@ -8,7 +8,7 @@ the public agenda says, and which exemptions end soon.
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Self
@@ -31,6 +31,12 @@ class Exemption(Frozen):
     paragraph: int = Field(ge=1, le=7)
     until: date | None
     public_title: str
+
+
+def repeated_ids(ids: Iterable[str]) -> list[str]:
+    """The ids that appear more than once, sorted. Given. One pass with a Counter, so an export of tens of thousands of
+    papers is checked in a time that grows with its size, not with its square."""
+    return sorted(i for i, n in Counter(ids).items() if n > 1)
 
 
 class Paper(Frozen):
@@ -74,7 +80,7 @@ class Export(Frozen):
     def _one_id_one_document(self) -> Self:
         ids = [f"{meeting.id}-AGENDA" for meeting in self.meetings]
         ids += [paper.id for meeting in self.meetings for item in meeting.items for paper in item.papers]
-        repeated = sorted(i for i, n in Counter(ids).items() if n > 1)
+        repeated = repeated_ids(ids)
         if repeated:
             raise ValueError(f"ids used more than once: {', '.join(repeated)}")
         return self

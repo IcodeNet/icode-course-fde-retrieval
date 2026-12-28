@@ -9,6 +9,7 @@ from main import (
     SALTS,
     active_model,
     backfill,
+    cancel_backfill,
     coverage,
     coverage_counts,
     create_council,
@@ -253,3 +254,59 @@ def test_a_retired_model_gets_no_vectors_of_new_paragraphs(db, new):
     assert kept_models(db) == [NEW_MODEL]
     load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
     assert count(db, MODEL) == 0
+
+
+# The locks that keep loaders and a switch apart on a server with many sessions: checked here by the order of the
+# statements, because PGlite serves one session at a time.
+
+
+def statements(conn, monkeypatch):
+    seen = []
+    real = conn.execute
+
+    def execute(query, *args, **kwargs):
+        seen.append(" ".join(str(query).split()))
+        return real(query, *args, **kwargs)
+
+    monkeypatch.setattr(conn, "execute", execute)
+    return seen
+
+
+def test_a_switch_locks_out_loaders_before_it_counts(db, new, monkeypatch):
+    backfill(db, NEW_MODEL, new)
+    seen = statements(db, monkeypatch)
+    switch_model(db, NEW_MODEL)
+    assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
+
+
+def test_a_loader_takes_its_lock_before_it_reads_the_kept_models(db, monkeypatch):
+    seen = statements(db, monkeypatch)
+    load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
+    assert seen[0] == "LOCK TABLE passages IN ROW EXCLUSIVE MODE"
+    assert any("passage_embeddings" in statement for statement in seen[1:])
+
+
+def test_a_retirement_locks_out_loaders_first(db, new, monkeypatch):
+    backfill(db, NEW_MODEL, new)
+    switch_model(db, NEW_MODEL)
+    seen = statements(db, monkeypatch)
+    retire_model(db, MODEL)
+    assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
+    assert count(db, MODEL) == 0
+
+
+def test_a_model_with_an_unfinished_backfill_is_not_retired(db, new):
+    backfill(db, NEW_MODEL, new, batch_size=2, max_batches=1)
+    with pytest.raises(ValueError, match="acme-hash-384-v2 has a backfill that has not finished: cancel it first"):
+        retire_model(db, NEW_MODEL)
+    assert count(db, NEW_MODEL) == 2
+    cancel_backfill(db, NEW_MODEL)
+    assert retire_model(db, NEW_MODEL) == 2
+    assert count(db, NEW_MODEL) == 0
+
+
+def test_a_finished_backfill_lets_the_model_be_retired_later(db, new):
+    backfill(db, NEW_MODEL, new)
+    assert db.execute("SELECT count(*) FROM backfills").fetchone() == (0,)
+    switch_model(db, NEW_MODEL)
+    assert retire_model(db, MODEL) == 5

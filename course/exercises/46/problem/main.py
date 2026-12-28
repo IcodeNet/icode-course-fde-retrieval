@@ -23,12 +23,21 @@ CREATE TABLE index_settings (
     key text PRIMARY KEY,
     value text NOT NULL
 );
+-- The models with a backfill that has started and not finished: running now, or stopped part way.
+CREATE TABLE backfills (
+    model text PRIMARY KEY
+);
 """
 
 
 def create_settings(conn: Connection) -> None:
     """Create the settings table. Given."""
     conn.execute(SETTINGS_SQL)
+
+
+def cancel_backfill(conn: Connection, model: str) -> None:
+    """Record that the operator has cancelled the model's backfill and stopped its workers. Given."""
+    conn.execute("DELETE FROM backfills WHERE model = %s", (model,))
 
 
 def kept_models(conn: Connection) -> list[str]:
@@ -47,8 +56,12 @@ def kept_models(conn: Connection) -> list[str]:
 
 def load_paragraphs(conn: Connection, document_id: str, title: str, paragraphs: Sequence[str]) -> None:
     """Store a document's first version, in one transaction, with a vector of every kept model (kept_models), before
-    it is made current, so that it is found whichever model is active, and after a switch back. Given."""
+    it is made current, so that it is found whichever model is active, and after a switch back. Given. Its first
+    statement locks passages in ROW EXCLUSIVE mode, before it reads kept_models: loaders do not block each other, but
+    a switch (SHARE mode) waits for them, and they wait for the switch, so no loader writes for a set of models that
+    a switch has changed meanwhile."""
     with conn.transaction():
+        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")
         models = kept_models(conn)
         add_document(conn, document_id, title)
         conn.execute("INSERT INTO document_versions VALUES (%s, 1, '2026-12-01')", (document_id,))
@@ -89,6 +102,8 @@ def backfill(conn: Connection, model: str, embed: Embed, batch_size: int = 50, m
     with their texts, and their vectors stored, in one transaction per batch. It stops when nothing is left, or after
     `max_batches` batches. Each batch commits on its own, so a backfill that stops part way keeps what it did, and the
     next run carries on from there without embedding anything twice. Search goes on using the active model all along.
+    It records `model` in the backfills table when it starts (`ON CONFLICT DO NOTHING`), and deletes that row in the
+    transaction that finds nothing left, so a backfill stopped part way still counts as unfinished.
     """
     raise NotImplementedError("Not implemented: backfill")
 
@@ -99,10 +114,11 @@ def switch_model(conn: Connection, model: str) -> None:
     <covered * 100 // total>% of current paragraphs"), a whole percentage rounded down from the counts, and change
     nothing.
 
-    In the same transaction, when `model` is not already active, the model it replaces becomes the setting
-    "previous_model", so that kept_models keeps giving new paragraphs a vector of it, even on an index that held no
-    vectors at the switch. Switching back is the same call with the old model, and is instant, because its vectors
-    are still there.
+    The transaction's first statement locks passages in SHARE mode (`LOCK TABLE passages IN SHARE MODE`), so that no
+    loader can add a paragraph between the coverage check and the switch. In the same transaction, when `model` is
+    not already active, the model it replaces becomes the setting "previous_model", so that kept_models keeps giving
+    new paragraphs a vector of it, even on an index that held no vectors at the switch. Switching back is the same
+    call with the old model, and is instant, because its vectors are still there.
     """
     raise NotImplementedError("Not implemented: switch_model")
 
@@ -111,7 +127,11 @@ def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
     ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
     is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
-    getting vectors of it."""
+    getting vectors of it. A model with an unfinished backfill (a row in backfills) is refused too, so that no
+    backfill writes its vectors back: ValueError("<model> has a backfill that has not finished: cancel it first").
+    Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE MODE`: a
+    loader that read the kept models before the retirement commits first, and its vectors of the old model are
+    deleted with the rest; a loader that starts during it waits, and reads the kept models without the old one."""
     raise NotImplementedError("Not implemented: retire_model")
 
 
