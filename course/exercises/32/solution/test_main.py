@@ -372,11 +372,13 @@ def test_a_cursor_made_under_another_group_map_asks_for_a_resync(monkeypatch):
     transport, _ = recorded("first")
     with graph_client(transport) as client:
         cursor = GraphConnector(client, Clock()).changes(None).cursor
-    monkeypatch.setattr(main, "GROUP_MAP", {k: v for k, v in GROUP_MAP.items() if v != "public"})
-    transport, seen = recorded("later")
-    with graph_client(transport) as client, pytest.raises(ResyncRequired, match="another group map"):
-        GraphConnector(client, Clock()).changes(cursor)
-    assert seen == []
+    remapped = {k: ("officers" if v == "public" else v) for k, v in GROUP_MAP.items()}
+    for changed_map in ({k: v for k, v in GROUP_MAP.items() if v != "public"}, remapped):
+        monkeypatch.setattr(main, "GROUP_MAP", changed_map)
+        transport, seen = recorded("later")
+        with graph_client(transport) as client, pytest.raises(ResyncRequired, match="another group map"):
+            GraphConnector(client, Clock()).changes(cursor)
+        assert seen == []
 
 
 def test_permissions_are_read_past_the_first_page():
