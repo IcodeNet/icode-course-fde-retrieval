@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 2 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 3 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -104,7 +104,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 2.5 | `28` | Leaks around the passage | Results, counts, titles and cache keys that reveal nothing outside the person's audience | |
 | 2.6 | `29` | Recap | | |
 
-### Module 3 · Connectors to the customer's document stores (coming soon)
+### Module 3 · Connectors to the customer's document stores (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
@@ -181,6 +181,20 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 - The RAG course's written lessons are 0.1, 1.1 (BM25), 1.2 (embeddings) and 1.3 (chunking); hybrid search, grounded answers, access rights, metrics, changing documents and an Azure step are still to build there. Read from its README and `course/course.json` on 27 December 2026.
 - The Labs lessons named above exist with those titles (read from its `course/course.json` and lesson files, 27 December 2026).
 
+## Facts checked for Module 3, and how
+
+Read on 27 December 2026 from the official pages, through the Microsoft Learn documentation server for Microsoft's pages:
+
+- Microsoft Learn, [driveItem: delta](https://learn.microsoft.com/en-us/graph/api/driveitem-delta?view=graph-rest-1.0): `GET /drives/{drive-id}/root/delta`; pages carry `@odata.nextLink` until the last, which carries `@odata.deltaLink`; apply changes after all pages; deleted items carry the `deleted` facet and, in OneDrive for Business and SharePoint, no `name`; the same item may appear more than once, and the last occurrence counts; track items by id; an expired token gives `410 Gone` with a `Location` header that starts a fresh enumeration; `Prefer: deltashowremovedasdeleted, deltatraversepermissiongaps, deltashowsharingchanges` marks items that appear because of permission changes, and needs `Sites.FullControl.All`.
+- Microsoft Learn, [list permissions](https://learn.microsoft.com/en-us/graph/api/driveitem-list-permissions?view=graph-rest-1.0) (effective permissions, `grantedToV2`, `inheritedFrom`, `link`), [sharePointIdentitySet](https://learn.microsoft.com/en-us/graph/api/resources/sharepointidentityset?view=graph-rest-1.0) (`group`, `user`, `siteGroup`, `siteUser`) and [sharingLink](https://learn.microsoft.com/en-us/graph/api/resources/sharinglink?view=graph-rest-1.0) (scopes `anonymous`, `organization`, `existingAccess`, `users`).
+- Microsoft Learn, [throttling](https://learn.microsoft.com/en-us/graph/throttling): `429 Too Many Requests` with `Retry-After` in seconds; wait that long and retry; exponential back-off when the header is missing. Download content answers `302 Found` with a short-lived URL.
+- [Schedule 12A to the Local Government Act 1972](https://www.legislation.gov.uk/ukpga/1972/70/schedule/12A), on legislation.gov.uk: Part 1's seven paragraphs (1, information relating to any individual; 3, financial or business affairs; 6, a proposed notice or order), and Part 2's "if and so long as" public interest test.
+- [pypdf's text extraction guide](https://pypdf.readthedocs.io/en/stable/user/extract-text.html): layout mode, no single correct output for headers and footers, no OCR. Run with pypdf 7.4.2 on the course's own PDFs: layout mode keeps blank lines between paragraphs, the default mode does not.
+- [python-docx's document objects](https://python-docx.readthedocs.io/en/latest/api/document.html): `Document` takes a path or a file-like object, `paragraphs` leaves out tables. Run with python-docx 1.2.0: `iter_inner_content()` gives paragraphs and tables in body order, and a section header's text is not in the body.
+- HMRC's [NIM39110](https://www.gov.uk/hmrc-internal-manuals/national-insurance-manual/nim39110): two letters, six digits and a final A to D; `QQ 12 34 56 A` is the manual's example and not a real number. Ofcom's page "Numbers for drama" (on ofcom.org.uk, which answers automated link checks with HTTP 403, so it is not linked): 01632 960000 to 960999 and 07700 900000 to 900999.
+- Microsoft Learn, [best practices for discovering files and detecting changes at scale](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/scan-guidance): SharePoint throttles with 429 or 503, and apps must wait the Retry-After time before calling back; the delta response includes only items with direct changes to their content or metadata, and their parent hierarchy.
+- Not verified: the exact JSON body of Graph's `410 Gone` (the code reads only the status and the `Location` header); whether a permission change on a folder brings every file under it into the feed (so step 3.2 recommends a nightly full sync compared with the index); and whether the list-permissions endpoint pages its results (the connector follows `@odata.nextLink` if it does).
+
 ## Decisions
 
 - **PGlite is the default database, with its limits taught.** PGlite's socket server serves one session, one connection at a time: the review measured the same backend process for two psycopg connections, a `SET` visible across them, three one-second queries taking 3.03 seconds, and `SKIP LOCKED` under an open transaction dropping the connection. So steps 2.4 (pooled connections), 4.3 (the queue), 5.4 (LlamaIndex, which opens its own connections) and 8.2 (the service) run their concurrency tests on the full server, and skip them with the reason on PGlite. Step 1.1 says plainly what PGlite is not: one session; no pooling, no locks across sessions, no real performance numbers, no operations work.
@@ -197,7 +211,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 Each item gates its module: the module's pull request records the check and its result.
 
 - **Module 1:** a live Windows check that `useCourseVenv` puts `course/.venv` first for a child process when the environment spells the search path `Path`. Unit tests cover `Path`, `PATH` and empty environments; the check is recorded on the first Windows learner run.
-- **Module 3:** Microsoft Graph's delta query for drive items and its permissions endpoint, checked on Microsoft Learn: field names, paging, the delta link, deleted items, throttling headers. Recorded responses are built to those pages.
+- **Module 3 (checked 27 December 2026):** Microsoft Graph's delta query for drive items and its permissions endpoint, checked on Microsoft Learn: field names, paging, the delta link, deleted items, throttling headers. Recorded responses are built to those pages. The result is under "Facts checked for Module 3".
 - **Module 5:** the size of the CPU-only install of sentence-transformers and PyTorch on Linux, macOS and Windows, for the optional extra's instructions.
 - **Module 5:** how LlamaIndex's PostgreSQL vector store applies metadata filters (in the query or after it).
 

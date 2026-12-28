@@ -142,6 +142,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-03-connectors",
+      "title": "Module 3 · Connectors to the customer's document stores",
+      "exercises": [
+        {
+          "id": "connector-contract",
+          "title": "A connector contract",
+          "steps": [
+            "30"
+          ]
+        },
+        {
+          "id": "sharepoint-graph",
+          "title": "SharePoint through Microsoft Graph",
+          "steps": [
+            "32"
+          ]
+        },
+        {
+          "id": "committee-export",
+          "title": "The committee system's export",
+          "steps": [
+            "34"
+          ]
+        },
+        {
+          "id": "pdf-word-paragraphs",
+          "title": "From PDF and Word to cited paragraphs",
+          "steps": [
+            "36"
+          ]
+        },
+        {
+          "id": "untrusted-input",
+          "title": "What arrives is untrusted",
+          "steps": [
+            "38"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "39"
+          ]
+        }
+      ]
     }
   ]
 }

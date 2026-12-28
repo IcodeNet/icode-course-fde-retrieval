@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A connector contract",
+  "description": "Write down once what every connector to a customer's document store delivers: changes since an opaque cursor, who may see each document, deletes and content. Hold a connector over a folder of files to it, and write the contract tests every connector must pass.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement snapshot, changes_since and contract_problems in main.py, then run the tests."
+}

@@ -1,0 +1,514 @@
+{
+ "_about": "Invented for the course: recorded Microsoft Graph responses for acme-council's SharePoint policy library, shaped like the driveItem delta, list permissions and download content pages on Microsoft Learn. No tenant, no real ids, no real people; the user is 'Officer 101'.",
+ "scenarios": {
+  "first": {
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)",
+      "value": [
+       {
+        "id": "01ACMEROOT",
+        "name": "root",
+        "root": {},
+        "folder": {
+         "childCount": 1
+        }
+       },
+       {
+        "id": "01ACMEPOLICIESFOLDER",
+        "name": "Policies",
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "id": "01ACMEROOT"
+        },
+        "folder": {
+         "childCount": 6
+        }
+       },
+       {
+        "id": "01ACMEWST002AAAAAAAAAAAAAAAAAAAAA1",
+        "name": "POL-WST-002 Garden waste collection policy.docx",
+        "eTag": "\"{A1},2\"",
+        "lastModifiedDateTime": "2026-11-02T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       },
+       {
+        "id": "01ACMEHRPOL021AAAAAAAAAAAAAAAAAAA2",
+        "name": "HR-POL-021 Lone working procedure.docx",
+        "eTag": "\"{B1},2\"",
+        "lastModifiedDateTime": "2026-11-03T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       }
+      ],
+      "@odata.nextLink": "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-page-2"
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-page-2": [
+    {
+     "status": 429,
+     "headers": {
+      "Content-Type": "application/json",
+      "Retry-After": "3"
+     },
+     "body": {
+      "error": {
+       "code": "TooManyRequests",
+       "message": "Please retry again later.",
+       "innerError": {
+        "code": "429",
+        "date": "2026-12-01T09:00:03",
+        "request-id": "req_acme_graph_0001",
+        "status": "429"
+       }
+      }
+     }
+    },
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "01ACMEDRAFTPKG001AAAAAAAAAAAAAAAA3",
+        "name": "DRAFT-PKG-001 Draft parking enforcement policy.docx",
+        "eTag": "\"{C1},2\"",
+        "lastModifiedDateTime": "2026-11-20T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       },
+       {
+        "id": "01ACMECABPROP001AAAAAAAAAAAAAAAAA4",
+        "name": "CAB-2026-PROP-001 Property paper 1.pdf",
+        "eTag": "\"{D1},2\"",
+        "lastModifiedDateTime": "2026-11-21T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/pdf"
+        }
+       },
+       {
+        "id": "01ACMEMEETINGNOTESAAAAAAAAAAAAAAA5",
+        "name": "Meeting notes.docx",
+        "eTag": "\"{E1},2\"",
+        "lastModifiedDateTime": "2026-11-22T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       },
+       {
+        "id": "01ACMEHRPOL021AAAAAAAAAAAAAAAAAAA2",
+        "name": "HR-POL-021 Lone working procedure.docx",
+        "eTag": "\"{B2},2\"",
+        "lastModifiedDateTime": "2026-11-23T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       }
+      ],
+      "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1"
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMEWST002AAAAAAAAAAAAAAAAAAAAA1/permissions": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "perm-wst-1",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000001",
+          "displayName": "Acme published documents"
+         }
+        }
+       },
+       {
+        "id": "d0e1f2a3-link-anon",
+        "roles": [
+         "read"
+        ],
+        "link": {
+         "type": "view",
+         "scope": "anonymous",
+         "webUrl": "https://acme-council.sharepoint.example/:b:/s/policies/EXAMPLE-ANON-LINK"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMEHRPOL021AAAAAAAAAAAAAAAAAAA2/permissions": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "perm-hr-1",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000002",
+          "displayName": "Acme all staff"
+         }
+        }
+       },
+       {
+        "id": "aTowIy5mfG1lbWJlcnNoaXB8b2ZmaWNlci4wMDFAYWNtZS1jb3VuY2lsLmV4YW1wbGU",
+        "roles": [
+         "owner"
+        ],
+        "grantedToV2": {
+         "user": {
+          "id": "a1b2c3d4-0000-4000-8000-000000000101",
+          "displayName": "Officer 101"
+         },
+         "siteUser": {
+          "id": "14",
+          "displayName": "Officer 101",
+          "loginName": "i:0#.f|membership|officer.101@acme-council.example"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMEDRAFTPKG001AAAAAAAAAAAAAAAA3/permissions": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "perm-draft-1",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000003",
+          "displayName": "Acme policy team"
+         }
+        }
+       },
+       {
+        "id": "d0e1f2a3-link-org",
+        "roles": [
+         "read"
+        ],
+        "link": {
+         "type": "view",
+         "scope": "organization",
+         "webUrl": "https://acme-council.sharepoint.example/:w:/s/policies/EXAMPLE-ORG-LINK"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMECABPROP001AAAAAAAAAAAAAAAAA4/permissions": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "perm-prop-1",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000005",
+          "displayName": "Acme Cabinet members"
+         }
+        }
+       },
+       {
+        "id": "perm-prop-2",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000004",
+          "displayName": "Acme property service"
+         }
+        }
+       },
+       {
+        "id": "perm-prop-3",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a000000ff",
+          "displayName": "Acme depot project (old)"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMEWST002AAAAAAAAAAAAAAAAAAAAA1/content": [
+    {
+     "status": 302,
+     "headers": {
+      "Location": "https://acme-council.download.example/POL-WST-002"
+     },
+     "body": null
+    }
+   ],
+   "https://acme-council.download.example/POL-WST-002": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/octet-stream"
+     },
+     "body": "Garden waste is collected every two weeks from March to November."
+    }
+   ]
+  },
+  "later": {
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "01ACMEWST002AAAAAAAAAAAAAAAAAAAAA1",
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "deleted": {}
+       },
+       {
+        "id": "01ACMEDRAFTPKG001AAAAAAAAAAAAAAAA3",
+        "name": "DRAFT-PKG-001 Draft parking enforcement policy.docx",
+        "eTag": "\"{C2},2\"",
+        "lastModifiedDateTime": "2026-12-01T09:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       },
+       {
+        "id": "01ACMEPOLHSG014AAAAAAAAAAAAAAAAAA6",
+        "name": "POL-HSG-014 Housing allocations policy.pdf",
+        "eTag": "\"{F1},2\"",
+        "lastModifiedDateTime": "2026-12-01T09:30:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/pdf"
+        }
+       }
+      ],
+      "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-2"
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMEDRAFTPKG001AAAAAAAAAAAAAAAA3/permissions": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "perm-draft-1",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000003",
+          "displayName": "Acme policy team"
+         }
+        }
+       },
+       {
+        "id": "perm-draft-2",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000002",
+          "displayName": "Acme all staff"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/items/01ACMEPOLHSG014AAAAAAAAAAAAAAAAAA6/permissions": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "perm-hsg-1",
+        "roles": [
+         "read"
+        ],
+        "grantedToV2": {
+         "group": {
+          "id": "6f1c2a10-7c1e-4b55-9d6a-5d0a00000001",
+          "displayName": "Acme published documents"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "expired": {
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-0": [
+    {
+     "status": 410,
+     "headers": {
+      "Content-Type": "application/json",
+      "Location": "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-resync-1"
+     },
+     "body": {
+      "error": {
+       "code": "resyncRequired",
+       "message": "Resync required. Replace any local items with the server's version (including deletes)."
+      }
+     }
+    }
+   ]
+  },
+  "broken": {
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta": [
+    {
+     "status": 200,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "value": [
+       {
+        "id": "01ACMEWST002AAAAAAAAAAAAAAAAAAAAA1",
+        "name": "POL-WST-002 Garden waste collection policy.docx",
+        "eTag": "\"{A1},2\"",
+        "lastModifiedDateTime": "2026-11-02T10:00:00Z",
+        "size": 20480,
+        "parentReference": {
+         "driveId": "b!acme-policies",
+         "driveType": "documentLibrary",
+         "id": "01ACMEPOLICIESFOLDER"
+        },
+        "file": {
+         "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+       }
+      ],
+      "@odata.nextLink": "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-page-2"
+     }
+    }
+   ],
+   "https://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-page-2": [
+    {
+     "status": 503,
+     "headers": {
+      "Content-Type": "application/json"
+     },
+     "body": {
+      "error": {
+       "code": "serviceNotAvailable",
+       "message": "The service is temporarily unavailable."
+      }
+     }
+    }
+   ]
+  }
+ }
+}

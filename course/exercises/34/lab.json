@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The committee system's export",
+  "description": "Turn the committee system's nightly export into documents and changes: meetings, agendas and papers, exempt items restricted to the committee and the service until the day after their exemption ends, a public agenda that never names what is exempt, and a list of exemptions ending soon.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement paper_access, agenda_text, documents_from_export and exemptions_ending in main.py, then run the tests."
+}

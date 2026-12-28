@@ -83,6 +83,11 @@ LEARNER_FUNCTIONS = {
     "24": ["rls_migration", "as_person", "rls_problems"],
     "26": ["groups_from_token", "reset_connection", "search_request"],
     "28": ["cache_key", "suggest_titles", "results_for", "log_record"],
+    "30": ["snapshot", "changes_since", "contract_problems"],
+    "32": ["get_json", "access_from_permissions", "sync"],
+    "34": ["paper_access", "agenda_text", "documents_from_export", "exemptions_ending"],
+    "36": ["pdf_blocks", "docx_blocks", "anchor_passages"],
+    "38": ["sniff_type", "file_problem", "personal_data", "mark_instructions", "verdict"],
 }
 
 
@@ -151,7 +156,8 @@ def test_every_customer_in_the_data_is_an_acme():
 
 
 def test_every_database_step_has_the_same_given_database_files():
-    # One fact, one place: database.py and conftest.py are the same in every step that uses the database.
-    for name in ("database.py", "conftest.py", "council.py"):
+    # One fact, one place: database.py and conftest.py are the same in every step that uses the database, and
+    # connector.py, the contract of Module 3, is the same in every step that has it.
+    for name in ("database.py", "conftest.py", "council.py", "connector.py"):
         copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
         assert len(copies) <= 1, name
