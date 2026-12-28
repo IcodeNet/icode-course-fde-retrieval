@@ -94,12 +94,16 @@ def test_finish_marks_the_job_done(db):
     assert states(db) == [("content", "A-1", "done", 1)]
 
 
-def test_another_worker_cannot_finish_or_fail_the_job(db):
+def test_an_old_claim_cannot_finish_or_fail_the_job_even_under_the_same_name(db):
     enqueue(db, "content", "A-1", NOW)
-    job = claim(db, "w1", NOW)
-    assert finish(db, job, "w2") is False
-    assert fail(db, job, "w2", "TimeoutError", NOW) is None
-    assert states(db) == [("content", "A-1", "running", 1)]
+    old = claim(db, "w1", NOW)
+    release_stale(db, NOW + LEASE * 2)
+    new = claim(db, "w1", NOW + LEASE * 2)
+    assert new.id == old.id and new.token != old.token
+    assert finish(db, old, "w1") is False
+    assert fail(db, old, "w1", "TimeoutError", NOW + LEASE * 2) is None
+    assert states(db) == [("content", "A-1", "running", 2)]
+    assert finish(db, new, "w1") is True
 
 
 def test_a_failure_waits_longer_each_time_then_the_job_is_dead(db):
@@ -150,6 +154,37 @@ def test_a_stale_job_with_a_waiting_twin_is_superseded(db):
     enqueue(db, "content", "A-1", NOW)
     assert release_stale(db, NOW + LEASE * 2) == 1
     assert [s for *_, s, _ in states(db)] == ["superseded", "queued"]
+
+
+def test_a_job_that_keeps_losing_its_worker_ends_up_dead(db):
+    enqueue(db, "content", "A-1", NOW)
+    now = NOW
+    for _ in range(MAX_ATTEMPTS):
+        assert claim(db, "w1", now) is not None
+        now += LEASE * 2
+        release_stale(db, now)
+    assert states(db) == [("content", "A-1", "dead", MAX_ATTEMPTS)]
+    assert db.execute("SELECT last_error FROM jobs").fetchone() == (f"the worker was lost {MAX_ATTEMPTS} times",)
+    assert claim(db, "w1", now + timedelta(days=1)) is None
+
+
+def test_a_failed_delete_is_not_superseded_by_a_waiting_job_of_another_kind(db):
+    enqueue(db, "delete", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    enqueue(db, "content", "A-1", NOW)
+    assert fail(db, job, "w1", "TimeoutError", NOW) == "queued"
+    enqueue(db, "delete", "B-1", NOW)
+    stale = claim(db, "w1", NOW)
+    enqueue(db, "content", "B-1", NOW)
+    release_stale(db, NOW + LEASE * 2)
+    assert db.execute("SELECT state FROM jobs WHERE id = %s", (stale.id,)).fetchone() == ("queued",)
+
+
+def test_a_job_keeps_the_time_it_was_first_queued(db):
+    enqueue(db, "delete", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    fail(db, job, "w1", "TimeoutError", NOW + timedelta(minutes=3))
+    assert db.execute("SELECT queued_at FROM jobs").fetchone() == (NOW,)
 
 
 def test_two_stale_twins_leave_one_job_waiting(db):

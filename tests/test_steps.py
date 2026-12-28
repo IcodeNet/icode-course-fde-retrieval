@@ -89,10 +89,10 @@ LEARNER_FUNCTIONS = {
     "36": ["pdf_blocks", "docx_blocks", "anchor_passages"],
     "38": ["sniff_type", "file_problem", "personal_data", "mark_instructions", "verdict"],
     "40": ["body_hash", "plan_version", "store_version"],
-    "42": ["steps_for", "apply_delete", "apply_permissions", "apply_changes"],
+    "42": ["coalesce", "narrows", "steps_for", "apply_changes"],
     "44": ["enqueue", "claim", "finish", "fail", "release_stale"],
-    "46": ["active_model", "coverage", "backfill", "switch_model", "retire_model"],
-    "48": ["lag_per_source", "change_lag", "alerts"],
+    "46": ["active_model", "coverage_counts", "backfill", "switch_model", "retire_model"],
+    "48": ["lag_per_source", "change_lag", "waiting_urgent", "alerts"],
 }
 
 

@@ -10,6 +10,7 @@ from main import (
     active_model,
     backfill,
     coverage,
+    coverage_counts,
     create_council,
     load_paragraphs,
     retire_model,
@@ -138,6 +139,46 @@ def test_the_percentage_is_rounded_down(db, new):
         switch_model(db, NEW_MODEL)
 
 
+def test_the_percentage_comes_from_whole_counts(conn):
+    from store import create_store
+
+    from main import create_settings
+
+    create_store(conn)
+    create_settings(conn)
+    load_paragraphs(
+        conn, "POL-BIG-001", "Many paragraphs", [f"Paragraph about bins number {chr(97 + n % 26)}" for n in range(50)]
+    )
+    conn.execute("DELETE FROM passage_embeddings WHERE anchor = ANY(%s)", ([f"p{n}" for n in range(1, 22)],))
+    assert coverage_counts(conn, MODEL) == (29, 50)
+    conn.execute("INSERT INTO index_settings VALUES ('active_model', 'acme-hash-384-v2')")
+    with pytest.raises(ValueError, match="acme-hash-384 covers 58% of current paragraphs"):
+        switch_model(conn, MODEL)
+
+
+def test_a_switch_at_99_percent_is_refused(conn):
+    from store import create_store
+
+    from main import create_settings
+
+    create_store(conn)
+    create_settings(conn)
+    load_paragraphs(conn, "POL-BIG-001", "Many paragraphs", [f"Paragraph {n} about bins" for n in range(101)])
+    backfill(conn, NEW_MODEL, Embedder(SALTS[NEW_MODEL]))
+    conn.execute("DELETE FROM passage_embeddings WHERE model = %s AND anchor = 'p7'", (NEW_MODEL,))
+    with pytest.raises(ValueError, match="covers 99%"):
+        switch_model(conn, NEW_MODEL)
+
+
+def test_a_document_loaded_after_the_switch_is_found_by_both_models(db, new):
+    backfill(db, NEW_MODEL, new)
+    switch_model(db, NEW_MODEL)
+    load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
+    assert search_active(db, [], "bus lane enforcement", 1) == ["NOT-BUS-001#p1"]
+    switch_model(db, MODEL)
+    assert search_active(db, [], "bus lane enforcement", 1) == ["NOT-BUS-001#p1"]
+
+
 def test_after_the_backfill_search_uses_the_new_model(db, new):
     backfill(db, NEW_MODEL, new)
     switch_model(db, NEW_MODEL)
@@ -154,9 +195,11 @@ def test_switching_back_is_instant(db, new):
     assert search_active(db, [], MISSED, 1) == ["POL-WST-002#p2"]
 
 
-def test_a_document_loaded_with_only_the_old_model_shows_in_coverage(db, new):
+def test_a_paragraph_a_loader_missed_shows_in_coverage(db, new):
     backfill(db, NEW_MODEL, new)
     load_paragraphs(db, "POL-LIB-003", "Library opening hours", ["Libraries open at nine on weekdays."])
+    assert coverage(db, NEW_MODEL) == 1.0
+    db.execute("DELETE FROM passage_embeddings WHERE document_id = 'POL-LIB-003' AND model = %s", (NEW_MODEL,))
     assert coverage(db, NEW_MODEL) == pytest.approx(5 / 6)
     with pytest.raises(ValueError):
         switch_model(db, NEW_MODEL)

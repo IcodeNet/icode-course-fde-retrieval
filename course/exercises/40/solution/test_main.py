@@ -69,6 +69,18 @@ def test_a_paragraph_with_no_vector_is_embedded(db):
     assert plan_version(db, "POL-HSG-014", VERSION_1).embed == ("p2",)
 
 
+def test_a_vector_of_another_model_is_not_reused(db):
+    store_version(db, "POL-HSG-014", V1, VERSION_1, Embedder())
+    db.execute("UPDATE passage_embeddings SET model = 'another-model'")
+    assert plan_version(db, "POL-HSG-014", VERSION_1) == Plan(reuse=(), embed=("p1", "p2", "p3", "p4"))
+    stored = store_version(db, "POL-HSG-014", V2, VERSION_1, Embedder())
+    assert stored.embedded == 4
+    assert (
+        db.execute("SELECT count(*) FROM passage_embeddings WHERE version = 2 AND model = %s", (MODEL,)).fetchone()[0]
+        == 4
+    )
+
+
 def test_a_withdrawn_document_has_nothing_to_reuse(db):
     store_version(db, "POL-HSG-014", V1, VERSION_1, Embedder())
     db.execute("UPDATE documents SET current_version = NULL")

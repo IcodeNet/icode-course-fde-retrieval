@@ -68,6 +68,8 @@ def store_version(
 ) -> Stored:
     """Store a new version of a document, re-embedding only what changed, in one transaction.
 
+    All of it inside one transaction (`with conn.transaction():`), the plan included, so that the version the plan
+    compares with is the one the copy reads:
     1. The new version number is the highest stored version plus one (1 for the first).
     2. The plan comes from plan_version, before anything is written.
     3. Insert the version, then every passage with its position (1, 2, ... in the order given), normalised text and
@@ -80,9 +82,9 @@ def store_version(
 
     Any error, from the database or from the model, undoes all of it: the current version stays as it was.
     """
-    plan = plan_version(conn, document_id, passages)
     texts = {p.anchor: normalise(p.text) for p in passages}
     with conn.transaction():
+        plan = plan_version(conn, document_id, passages)
         row = conn.execute(
             "SELECT coalesce(max(version), 0), (SELECT current_version FROM documents WHERE id = %s) "
             "FROM document_versions WHERE document_id = %s",

@@ -10,30 +10,30 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** Re-embedding every paragraph of every new version costs time and money that grow with the library, not with what changed.
 - **Our approach.** A SHA-256 of each paragraph's normalised words; vectors reused, in SQL, where the anchor and the hash match; one call to the model for the rest; the whole version in one transaction, so a failed model call leaves the index as it was.
-- **In production?** Yes, with the model call made by a queue worker (step 4.3), so that no transaction waits on the network.
+- **In production?** Yes, with the model called by a queue worker (step 4.3) *before* it opens the transaction: it embeds the changed paragraphs, then writes them in a short transaction that checks the hashes again and gives up if the document changed meanwhile, so that no transaction waits on the network.
 
 ### 4.2 · Deletes and permission changes first
 
-- **The problem.** A withdrawn paper or a narrowed audience that waits behind slow content work is a leak for as long as it waits.
-- **Our approach.** Each change split into steps against what the index holds; deletes, then permission changes, then content; deletes and permissions one statement each, committed on their own; tombstones that keep the record; a failed content load reported without holding anything back.
-- **In production?** Yes. The time within which a withdrawn paper leaves search is agreed with the council and measured (step 4.5); tombstones are kept for as long as the council's retention schedule says.
+- **The problem.** A withdrawn paper or a narrowed audience that waits behind slow content work is a leak for as long as it waits; a widened audience applied before its words publishes the old words; and a change lost in a crash, a failed load or an expired cursor stays wrong for ever.
+- **Our approach.** The last change of each item; deletes, then narrowings, then content, with a widening only alongside its words; each page recorded with its cursor in one transaction; content owed until it succeeds; a full sync that withdraws what it does not list; tombstones that keep the record.
+- **In production?** Yes. The time within which a withdrawn paper leaves search is agreed with the council and measured (step 4.5); tombstones are kept for as long as the council's retention schedule says; a full sync runs each night as a safety net.
 
 ### 4.3 · A queue in PostgreSQL
 
 - **The problem.** One process doing all the work is slow, loses track when it crashes, and retries a broken document for ever.
-- **Our approach.** A jobs table with priorities from step 4.2's order; claims with `FOR UPDATE SKIP LOCKED`; only the holder finishes a job; leases for lost workers; doubling back-off; dead jobs set aside; superseded twins.
-- **In production?** Yes, with several workers, the two-worker test run on a full server in CI or a codespace, and dead jobs in front of a named person.
+- **Our approach.** A jobs table with priorities from step 4.2's order; claims with `FOR UPDATE SKIP LOCKED` (priority decides who starts, not who finishes); a claim token so only the holder finishes; leases for lost workers, and dead after the last attempt either way; doubling back-off; superseded twins of the same kind only.
+- **In production?** Yes, with several workers, the two-worker test run on a full server in CI or a codespace, dead jobs in front of a named person, handlers that lock the document row and never write over a newer revision, and a retry of `fail` when a twin is queued at the same instant.
 
 ### 4.4 · A new embedding model without downtime
 
 - **The problem.** Every vector belongs to one model; replacing them all at once takes search down and leaves no way back.
-- **Our approach.** The new model's vectors beside the old; a backfill a batch at a time that can stop and carry on; a switch by a setting only at full coverage; an instant switch back; the old model retired last.
-- **In production?** Yes, with the golden set of Module 7 run on both models before the switch, and a partial HNSW index per model.
+- **Our approach.** The new model's vectors beside the old; a backfill a batch at a time that can stop and carry on; a loader that writes every kept model; a switch by a setting only at full coverage, counted in whole numbers; an instant switch back; the old model retired last, after in-flight searches end.
+- **In production?** Yes, with the golden set of Module 7 run on both models before the switch, a partial HNSW index per model, and a lock that keeps loaders out between the coverage check and the switch.
 
 ### 4.5 · Freshness you can show
 
 - **The problem.** Nobody can see whether the index keeps up.
-- **Our approach.** Lag per source from the start of the last successful sync; the 95th percentile of how long urgent changes took; alerts as sentences with the number and the limit; dead jobs counted.
+- **Our approach.** Lag per source from the start of the last successful sync; the 95th percentile of how long urgent changes took; urgent jobs still waiting past the limit; dead urgent jobs reported as a leak; alerts as sentences with the number and the limit.
 - **In production?** Yes, with the limits written into the council's success criteria and the alerts sent to its service desk; [course 5](https://github.com/IcodeNet/icode-course-fde-evals) monitors the lag in production.
 
 ## Check questions
@@ -63,14 +63,14 @@ explanation: >-
 
 ```question
 id: recap-evidence
-prompt: The council asks for proof that withdrawn papers leave search within 15 minutes. What do you show?
+prompt: The council asks for proof that 95% of withdrawn SharePoint papers leave search within 15 minutes. What do you show?
 options:
   - The code of apply_delete
-  - The 95th percentile of how long deletes took to reach search over a period, against the 15-minute limit, with the alert that fires when it is passed
-answer: The 95th percentile of how long deletes took to reach search over a period, against the 15-minute limit, with the alert that fires when it is passed
+  - The 95th percentile of how long deletes took to reach search over a period, against the 15-minute limit, and that no delete is still waiting, or set aside, past it
+answer: The 95th percentile of how long deletes took to reach search over a period, against the 15-minute limit, and that no delete is still waiting, or set aside, past it
 explanation: >-
-  Code says what should happen; a measurement over real changes says what did. Step 4.5 records each change and
-  measures it.
+  Code says what should happen; a measurement over real changes says what did. A percentile counts only the changes
+  that arrived, so the proof also needs the queue: no urgent job waiting longer than the limit, none set aside.
 ```
 
 ## Further reading

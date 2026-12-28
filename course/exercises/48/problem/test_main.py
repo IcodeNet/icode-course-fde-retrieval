@@ -5,7 +5,18 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from main import LIMITS, Limit, alerts, change_lag, create_freshness, lag_per_source, record_change, record_run
+from main import (
+    LIMITS,
+    Limit,
+    alerts,
+    change_lag,
+    create_freshness,
+    lag_per_source,
+    record_change,
+    record_job,
+    record_run,
+    waiting_urgent,
+)
 
 DAY = datetime(2026, 12, 2, tzinfo=UTC)
 MINUTE = timedelta(minutes=1)
@@ -92,10 +103,9 @@ def test_every_kind_of_alert_in_order(db):
     now = DAY + timedelta(hours=17, minutes=30)
     sync(db, "sharepoint", DAY + timedelta(hours=14))
     urgent(db, [3, 5, 4, 41, 6])
-    db.execute(
-        "INSERT INTO jobs (kind, document_id, state) VALUES ('content', 'A-1', 'dead'), ('content', 'B-1', 'dead')"
-    )
-    db.execute("INSERT INTO jobs (kind, document_id, state) VALUES ('content', 'C-1', 'queued')")
+    for doc in ("A-1", "B-1"):
+        record_job(db, "sharepoint", "content", doc, "dead", DAY)
+    record_job(db, "sharepoint", "content", "C-1", "queued", DAY)
     assert alerts(db, now, LIMITS) == [
         "committee: no successful sync yet",
         "sharepoint: 210 minutes behind, the limit is 30 minutes",
@@ -103,6 +113,36 @@ def test_every_kind_of_alert_in_order(db):
         "the limit is 15 minutes",
         "jobs set aside for a person: 2",
     ]
+
+
+def test_an_urgent_change_still_waiting_alerts_even_when_syncs_are_fresh(db):
+    now = DAY + timedelta(hours=10)
+    sync(db, "sharepoint", now - 10 * MINUTE)
+    sync(db, "committee", now - 10 * MINUTE)
+    record_job(db, "sharepoint", "delete", "CAB-2026-11-07-06", "queued", now - 40 * MINUTE)
+    record_job(db, "sharepoint", "permissions", "NOT-DEPOT-001", "running", now - 20 * MINUTE)
+    record_job(db, "sharepoint", "delete", "POL-X-001", "queued", now - 5 * MINUTE)
+    assert alerts(db, now, LIMITS) == [
+        "sharepoint: 2 deletes and permission changes waiting longer than 15 minutes, the oldest 40 minutes"
+    ]
+
+
+def test_waiting_urgent_counts_only_that_source_and_urgent_kinds(db):
+    now = DAY + timedelta(hours=10)
+    record_job(db, "committee", "delete", "CAB-1", "queued", now - timedelta(hours=2))
+    record_job(db, "sharepoint", "content", "POL-1", "queued", now - timedelta(hours=2))
+    record_job(db, "sharepoint", "delete", "POL-2", "done", now - timedelta(hours=2))
+    assert waiting_urgent(db, "sharepoint", now, 15 * MINUTE) == (0, None)
+    assert waiting_urgent(db, "committee", now, 15 * MINUTE) == (1, timedelta(hours=2))
+
+
+def test_a_dead_urgent_job_is_reported_as_a_leak_of_its_own(db):
+    now = DAY + timedelta(hours=10)
+    sync(db, "sharepoint", now - MINUTE)
+    sync(db, "committee", now - MINUTE)
+    record_job(db, "sharepoint", "delete", "CAB-1", "dead", now - timedelta(hours=3))
+    record_job(db, "sharepoint", "content", "POL-1", "dead", now - timedelta(hours=3))
+    assert alerts(db, now, LIMITS) == ["withdrawn or narrowed papers set aside: 1", "jobs set aside for a person: 1"]
 
 
 def test_a_lag_exactly_at_its_limit_is_not_an_alert(db):

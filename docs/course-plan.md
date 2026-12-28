@@ -47,7 +47,7 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 3.4 | From PDF and Word to cited paragraphs | RAG 1.3 (chunking compared) | Text extraction, headers and page numbers removed, headings kept, anchors that survive an edit elsewhere |
 | 3.5 | What arrives is untrusted | Labs 6.4 (prompt injection in retrieved text) | Limits and checks at ingestion: size, type, encoding, personal data flagged, instructions in text marked |
 | 4.1 | What changed | RAG (to build: documents that change) | Content hashes per paragraph; re-embedding only what changed |
-| 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; permissions applied before content |
+| 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; narrowings applied before content and widenings only with it; each page saved with its cursor; a full sync that withdraws what it does not list |
 | 4.3 | A queue in PostgreSQL | New | `FOR UPDATE SKIP LOCKED`, retries with back-off, items that keep failing set aside. Its concurrency tests run on the full server |
 | 4.4 | A new embedding model without downtime | New | A second model's vectors beside the first (rows under its own name; a column of its own size when the size differs), backfill, switch by a setting, switch back |
 | 4.5 | Freshness you can show | New | The lag per source, and a check that alerts when it grows |
@@ -120,7 +120,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
 | 4.1 | `40` | What changed | Hashes per paragraph; only changed paragraphs re-embedded |
-| 4.2 | `42` | Deletes and permission changes first | Tombstones, and permission changes applied before content changes |
+| 4.2 | `42` | Deletes and permission changes first | Tombstones; narrowings before content, widenings with it; the page and its cursor in one transaction; content owed until it succeeds; a full sync that withdraws what it does not list |
 | 4.3 | `44` | A queue in PostgreSQL | Workers that claim jobs with `SKIP LOCKED`, retry, and set aside what keeps failing |
 | 4.4 | `46` | A new embedding model without downtime | A second model's vectors beside the first, a backfill, a switch and a switch back |
 | 4.5 | `48` | Freshness you can show | The lag per source, and an alert when it passes the agreed limit |

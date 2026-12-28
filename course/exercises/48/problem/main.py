@@ -29,9 +29,11 @@ CREATE TABLE applied_changes (
 -- Step 4.3's queue, as far as this step reads it.
 CREATE TABLE jobs (
     id bigserial PRIMARY KEY,
+    source text NOT NULL,
     kind text NOT NULL,
     document_id text NOT NULL,
-    state text NOT NULL
+    state text NOT NULL,
+    queued_at timestamptz NOT NULL
 );
 """
 
@@ -92,6 +94,24 @@ def change_lag(
     raise NotImplementedError("Not implemented: change_lag")
 
 
+def record_job(conn: Connection, source: str, kind: str, document_id: str, state: str, queued_at: datetime) -> None:
+    """Record one job of step 4.3's queue, as far as this step reads it. Given."""
+    conn.execute(
+        "INSERT INTO jobs (source, kind, document_id, state, queued_at) VALUES (%s, %s, %s, %s, %s)",
+        (source, kind, document_id, state, queued_at),
+    )
+
+
+def waiting_urgent(conn: Connection, source: str, now: datetime, limit: timedelta) -> tuple[int, timedelta | None]:
+    """The urgent changes of a source that have not reached search yet and have waited too long: how many "delete"
+    and "permissions" jobs are "queued" or "running" with queued_at more than `limit` before `now`, and how long the
+    oldest of them has waited (None when there are none).
+
+    A percentile of the changes that were applied leaves out the ones that never were; this counts them.
+    """
+    raise NotImplementedError("Not implemented: waiting_urgent")
+
+
 def alerts(conn: Connection, now: datetime, limits: dict[str, Limit]) -> list[str]:
     """Everything the council must hear about, as sentences, one source at a time in order of name, then the queue:
 
@@ -100,7 +120,12 @@ def alerts(conn: Connection, now: datetime, limits: dict[str, Limit]) -> list[st
     - "<source>: deletes and permission changes took <minutes> minutes at the 95th percentile in the last day, the
       limit is <minutes> minutes" when change_lag of "delete" and "permissions" since now minus one day is over the
       urgent-change limit;
-    - "jobs set aside for a person: <n>" when the jobs table holds dead jobs (step 4.3).
+    - "<source>: <n> deletes and permission changes waiting longer than <limit minutes> minutes, the oldest <minutes>
+      minutes", from waiting_urgent with the urgent-change limit, when any are waiting;
+    then, for the queue, all sources together:
+    - "withdrawn or narrowed papers set aside: <n>" for dead "delete" and "permissions" jobs: each is a paper that
+      people can still see and should not;
+    - "jobs set aside for a person: <n>" for the other dead jobs (step 4.3).
     Minutes are whole minutes, rounded down (`minutes`). A lag exactly at its limit is not an alert.
     """
     raise NotImplementedError("Not implemented: alerts")
@@ -125,7 +150,8 @@ if __name__ == "__main__":
             record_change(
                 conn, "sharepoint", f"POL-X-{n:03d}", "permissions", changed, changed + timedelta(minutes=delay)
             )
-        conn.execute("INSERT INTO jobs (kind, document_id, state) VALUES ('content', 'POL-HSG-014', 'dead')")
+        record_job(conn, "sharepoint", "content", "POL-HSG-014", "dead", day + timedelta(hours=9))
+        record_job(conn, "sharepoint", "delete", "CAB-2026-11-07-06", "queued", day + timedelta(hours=16))
         now = day + timedelta(hours=17, minutes=30)
         print("Lag:", {s: lag and minutes(lag) for s, lag in lag_per_source(conn, sorted(LIMITS), now).items()})
         for line in alerts(conn, now, LIMITS):

@@ -2,23 +2,25 @@
 
 ## Concept
 
-Step 4.2 applies a batch of changes in the right order, in one process, from start to end. At the council that is not enough. A full sync of the policy library brings hundreds of documents, each with a file to read and paragraphs to embed. One process takes hours, a crash in the middle loses track of what was done, and a document whose PDF fails every night is tried again every night, for ever, with nobody told.
+Step 4.2 applies each page of changes in the right order and keeps a list of the content it still owes, worked through by one process. At the council that is not enough. A full sync of the policy library brings hundreds of documents, each with a file to read and paragraphs to embed. One process takes hours, a crash in the middle loses track of what was done, and a document whose PDF fails every night is tried again every night, for ever, with nobody told.
 
-This step turns the work into a queue: a table of jobs that several workers share, in step 4.2's order, with retries that wait longer each time and a place for the jobs that keep failing.
+This step turns the owed work into a queue: a table of jobs that several workers share, in step 4.2's order, with retries that wait longer each time and a place for the jobs that keep failing. The jobs of a page are queued in the same transaction as its cursor, as step 4.2 records its owed content.
 
 ## Theory
 
-**A queue is a table.** Each job is a row: its kind (`delete`, `permissions` or `content`), the document, a priority from its kind, its state, the number of attempts, and the time it is due (`run_after`). A team that already runs PostgreSQL does not need a separate message broker for this: the jobs live beside the index, in the same backups, and a job can be queued in the same transaction as the change that makes it. A partial unique index keeps at most one waiting job of each kind per document. A second change while the job waits adds nothing, because the job reads the document as it is when it runs.
+**A queue is a table.** Each job is a row: its kind (`delete`, `permissions` or `content`), the document, a priority from its kind, its state, the number of attempts, the time it is due (`run_after`), and the time it was first queued (`queued_at`), which retries never move, so step 4.5 can see how long an urgent job has waited. A team that already runs PostgreSQL does not need a separate message broker for this: the jobs live beside the index, in the same backups, and a job can be queued in the same transaction as the change that makes it. A partial unique index keeps at most one waiting job of each kind per document. A second change while the job waits adds nothing, because the job reads the document as it is when it runs.
 
 **Claiming a job: `FOR UPDATE SKIP LOCKED`.** A worker claims the most urgent job that is due: lowest priority first, so deletes and permission changes jump the queue, then the earliest due, then the oldest. It does so in one statement: an `UPDATE` of the row that a subquery picks with `FOR UPDATE SKIP LOCKED LIMIT 1`. `FOR UPDATE` locks the row it picks, and `SKIP LOCKED` makes a second worker pass over a row another worker has locked, instead of waiting for it or claiming it too (PostgreSQL's [SELECT](https://www.postgresql.org/docs/current/sql-select.html), the locking clause). Skipping gives each worker a view of the table that leaves out other workers' rows, which is wrong for most queries and exactly right for handing out jobs. The claim counts an attempt, and records which worker holds the job and since when.
 
-**Only the holder finishes.** A worker marks its job done, or failed, only if the job is still running and locked by that worker. This matters for the next rule.
+**Priority decides who starts first, not who finishes first.** A delete claimed second can still finish after a content job claimed first, if that content job is quick and the delete's worker is slow. The order of claims is all a queue can promise; step 4.5 measures how long urgent jobs really take.
 
-**A lease, for workers that die.** A worker that crashes leaves its job "running" for ever. Each claim is a lease: a job running for longer than `LEASE`, here 10 minutes, has lost its worker, and `release_stale` puts it back on the queue. The attempt stays counted, so a document that crashes its worker every time still ends up set aside. A worker that was only slow, and comes back after its job was released and claimed by another worker, cannot mark it done: the job is no longer locked by it. The lease must be longer than any job takes.
+**Only the holder finishes.** Each claim gets a new random *claim token*, and a worker marks its job done, or failed, only if the job still carries that token. A worker's name is not enough: a worker restarted under the same name could finish a claim that was given out again in the meantime. This protects the queue's bookkeeping, not the index: a worker whose lease ran out may already have written to the index before it learns it lost the claim, and two jobs for one document can run at once (a change can queue a job while the last one runs). So a handler re-reads the document when it starts, writes inside one transaction that locks the document row (`SELECT ... FOR UPDATE` on `documents`), and refuses to write over a revision newer than its own.
+
+**A lease, for workers that die.** A worker that crashes leaves its job "running" for ever. Each claim is a lease: a job running for longer than `LEASE`, here 10 minutes, has lost its worker, and `release_stale` puts it back on the queue. The attempt stays counted, and a job that has used all its attempts this way is set aside as dead by `release_stale` itself, because a worker that crashes never gets to record the failure. A worker that was only slow, and comes back after its job was released and claimed by another worker, cannot mark it done: the job is no longer locked by it. The lease must be longer than any job takes.
 
 **Retry with back-off, then set aside.** A failed job goes back on the queue, due after a wait that doubles: 30 seconds, then 1, 2 and 4 minutes. A failure caused by a busy service usually clears; waiting longer each time stops the queue from hammering it. After five attempts the job is **dead**: set aside, with its last error, for a person to look at. Retrying it for ever would hide the problem and use the model's budget. Course 1 teaches back-off in general in [retries with tenacity](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/46/README.md).
 
-**Superseded.** When a job fails, or its lease runs out, while a twin, the same kind for the same document, is already waiting, it becomes **superseded** instead of going back on the queue: the twin does the same work, and the queue never holds two. Two stale twins leave exactly one job waiting.
+**Superseded.** When a job fails, or its lease runs out, while a twin, the same kind for the same document, is already waiting, it becomes **superseded** instead of going back on the queue: the twin does the same work, and the queue never holds two. Two stale twins leave exactly one job waiting. A waiting job of another kind is no twin: a failed delete is never superseded by a waiting content job. On a busy server, a twin can be queued in the instant between `fail` checking for one and putting its own job back; the unique index then refuses the update with a unique-violation error. A production worker catches that error and calls `fail` again, which now sees the twin and marks its job superseded. The given `run_worker` does not, because PGlite serves one connection at a time and cannot produce the race.
 
 **What PGlite cannot show.** PGlite serves every connection from one session, one at a time (step 1.1), so it cannot show two workers holding locks at once. The test of two workers runs on a full PostgreSQL server, with `npm run database`, and skips on PGlite with the reason. Every other test runs on PGlite, with time given as an argument so that a retry due in four minutes is tested now.
 
@@ -61,13 +63,13 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds the table (`QUEUE_SQL`), the settings `PRIORITY`, `MAX_ATTEMPTS`, `BACKOFF` and `LEASE`, `Job`, and `run_worker`, a worker loop that uses your functions. Write five functions, and read `test_main.py` first:
+`main.py` holds the table (`QUEUE_SQL`), the settings `PRIORITY`, `MAX_ATTEMPTS`, `BACKOFF` and `LEASE`, `Job`, `new_token`, and `run_worker`, a worker loop that uses your functions. Write five functions, and read `test_main.py` first:
 
 - `enqueue(conn, kind, document_id, now)` queues a job unless its twin is waiting.
 - `claim(conn, worker, now)` claims the most urgent job that is due, with `SKIP LOCKED`.
-- `finish(conn, job, worker)` marks a job done, if this worker holds it.
-- `fail(conn, job, worker, error, now)` records a failure: queued again after a wait, dead, or superseded.
-- `release_stale(conn, now)` puts the jobs of lost workers back on the queue.
+- `finish(conn, job, worker)` marks a job done, if this claim still holds it.
+- `fail(conn, job, worker, error, now)` records a failure, if this claim still holds it: queued again after a wait, dead, or superseded.
+- `release_stale(conn, now)` gives lost workers' jobs back, or sets them aside after their last attempt.
 
 Press **Run tests**. Red at the start is normal. One test, two workers at once, skips on PGlite; with `npm run database` running and `COURSE_DATABASE_URL` set, it runs.
 
