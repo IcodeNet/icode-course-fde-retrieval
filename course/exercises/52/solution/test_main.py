@@ -118,3 +118,5 @@ def test_explain_names_both_ranks_and_the_score():
 def test_explain_says_none_for_a_branch_that_missed():
     hit = Fused(document="POL-WST-003", anchor="p1", score=1 / 61, vector_rank=1, text_rank=None)
     assert explain(hit) == "POL-WST-003#p1: vector rank 1, text rank none, score 0.016393"
+    number = Fused(document="POL-WST-002", anchor="p1", score=1 / 61, vector_rank=None, text_rank=1)
+    assert explain(number) == "POL-WST-002#p1: vector rank none, text rank 1, score 0.016393"

@@ -81,4 +81,4 @@ explanation: >-
 - [pgvector](https://github.com/pgvector/pgvector): filtering, and partial indexes
 - Course 1's [retries with tenacity](https://github.com/IcodeNet/icode-course-fde-python/blob/main/course/exercises/46/README.md), for back-off in general
 
-**Next:** Module 5, hybrid search and reranking, tunes search on an index that is now complete and current: full-text search in PostgreSQL, fusion in one query and a reranker. It is coming soon, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
+**Next:** Module 5, hybrid search and reranking, tunes search on an index that is now complete and current: full-text search in PostgreSQL, fusion in one query and a reranker. It starts with step 5.1, full-text search in PostgreSQL.

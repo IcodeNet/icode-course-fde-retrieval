@@ -89,6 +89,11 @@ def test_a_scorer_that_returns_too_few_scores_is_refused():
         rerank("q", candidates("A", "B", "C"), lambda q, ps: [1.0, 2.0])
 
 
+def test_a_scorer_that_returns_too_many_scores_is_refused():
+    with pytest.raises(ValueError, match="the reranker returned 4 scores for 3 paragraphs"):
+        rerank("q", candidates("A", "B", "C"), lambda q, ps: [1.0, 2.0, 3.0, 4.0])
+
+
 def test_the_default_depth_is_ten():
     assert DEPTH == 10
     spy = Spy({})

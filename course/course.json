@@ -238,6 +238,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-05-hybrid-search",
+      "title": "Module 5 · Hybrid search and reranking",
+      "exercises": [
+        {
+          "id": "full-text-search",
+          "title": "Full-text search in PostgreSQL",
+          "steps": [
+            "50"
+          ]
+        },
+        {
+          "id": "hybrid-search",
+          "title": "Hybrid search in one query",
+          "steps": [
+            "52"
+          ]
+        },
+        {
+          "id": "reranking",
+          "title": "Reranking with a cross-encoder",
+          "steps": [
+            "54"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "59"
+          ]
+        }
+      ]
     }
   ]
 }

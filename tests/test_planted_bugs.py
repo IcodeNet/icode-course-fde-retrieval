@@ -1198,6 +1198,90 @@ PLANTED = [
         '                conn.execute("DELETE FROM backfills WHERE model = %s", (model,))\n                break\n',
         "                break\n",
     ),
+    (
+        "50",
+        "the column uses the simple configuration",
+        "\"GENERATED ALWAYS AS (to_tsvector('english', body)) STORED; \"",
+        "\"GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED; \"",
+    ),
+    (
+        "50",
+        "the text search has no permission filter",
+        '"WHERE p.body_tsv @@ q AND may_see(d.audience, d.allowed, %s) "',
+        '"WHERE p.body_tsv @@ q AND %s::text[] IS NOT NULL "',
+    ),
+    (
+        "50",
+        "the query is read as plain words",
+        '"SELECT websearch_to_tsquery(%s, %s)::text"',
+        '"SELECT plainto_tsquery(%s, %s)::text"',
+    ),
+    (
+        "52",
+        "the vector branch has no permission filter",
+        "            WHERE %(q)s::vector IS NOT NULL AND may_see(d.audience, d.allowed, %(groups)s)\n",
+        "            WHERE %(q)s::vector IS NOT NULL AND %(groups)s::text[] IS NOT NULL\n",
+    ),
+    (
+        "52",
+        "the text branch has no permission filter",
+        "            WHERE p.body_tsv @@ t AND may_see(d.audience, d.allowed, %(groups)s)\n",
+        "            WHERE p.body_tsv @@ t AND %(groups)s::text[] IS NOT NULL\n",
+    ),
+    (
+        "52",
+        "only paragraphs both branches find are kept",
+        "FROM vector v FULL OUTER JOIN text t",
+        "FROM vector v JOIN text t",
+    ),
+    (
+        "52",
+        "the reference fusion counts ranks from 0",
+        "        for rank, item in enumerate(ids, start=1):\n",
+        "        for rank, item in enumerate(ids, start=0):\n",
+    ),
+    (
+        "52",
+        "a missing branch rank is shown as 0",
+        'vector = "none" if hit.vector_rank is None else str(hit.vector_rank)',
+        'vector = "0" if hit.vector_rank is None else str(hit.vector_rank)',
+    ),
+    (
+        "54",
+        "equal scores reverse the fused order",
+        "key=lambda i: (-scores[i], i)",
+        "key=lambda i: (-scores[i], -i)",
+    ),
+    (
+        "54",
+        "the candidates after depth are dropped",
+        "for n, c in enumerate(candidates[depth:], start=depth + 1)",
+        "for n, c in enumerate(candidates[depth:depth], start=depth + 1)",
+    ),
+    (
+        "54",
+        "a pair that was not recorded scores zero",
+        '                raise KeyError(f"no recorded score for {question!r} and {paragraph[:40]!r}")\n',
+        "                found.append(0.0)\n                continue\n",
+    ),
+    (
+        "54",
+        "a scorer's wrong number of scores is accepted",
+        "    if len(scores) != len(head):\n",
+        "    if False:\n",
+    ),
+    (
+        "54",
+        "the reranker reads every candidate",
+        "    head = list(candidates[:depth])\n",
+        "    head = list(candidates)\n",
+    ),
+    (
+        "54",
+        "the search ignores the rerank depth",
+        "fused_candidates(conn, groups, question), scorer, depth)[:k]",
+        "fused_candidates(conn, groups, question), scorer)[:k]",
+    ),
 ]
 
 

@@ -16,7 +16,7 @@ Module 1   PostgreSQL and pgvector as the store: a schema for passages you can c
 Module 2   who may see what: the access model as data, the filter inside the query, row-level security, identity per request
 Module 3   connectors: a contract, SharePoint through Microsoft Graph, the committee system's export, PDF and Word to paragraphs
 Module 4   keeping the index fresh: what changed, deletes and permission changes first, a queue, a new embedding model
-Module 5   hybrid search and reranking: full-text search in PostgreSQL, fusion in one query, a cross-encoder, LlamaIndex
+Module 5   hybrid search and reranking: full-text search in PostgreSQL, fusion in one query, a cross-encoder
 Module 6   answers with citations: quotes checked against the paragraph, "not found", links a resident can follow
 Module 7   measuring retrieval for the customer: a golden set per audience, the leak rate, tuning by the numbers
 Module 8   capstone (advanced): acme-council's policy and committee paper search
