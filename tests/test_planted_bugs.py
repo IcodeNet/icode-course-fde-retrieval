@@ -789,7 +789,12 @@ PLANTED = [
         "    problem = file_problem(doc, data)\n",
         "    extract(data)\n    problem = file_problem(doc, data)\n",
     ),
-    ("38", "format characters are kept", "for c in text if unicodedata.category(c) != FORMAT)", "for c in text)"),
+    (
+        "38",
+        "invisible characters are kept",
+        "    return unicodedata.category(character) == FORMAT or any(low <= code <= high for low, high in IGNORABLE)\n",
+        "    return False\n",
+    ),
     (
         "38",
         "the title is not checked for personal data",
@@ -821,6 +826,29 @@ PLANTED = [
         '    return [p.strip() for p in re.split(r"\\n[ \\t]*\\n", text) if p.strip()]\n',
         '    return [p for p in text.split("\\n\\n") if p.strip()]\n',
     ),
+    ("30", "a cursor from another folder is accepted", '        or payload.get("folder") != folder_id(folder)\n', ""),
+    (
+        "32",
+        "permissions are read from the first page only",
+        '        url = page.get("@odata.nextLink")\n',
+        "        url = None\n",
+    ),
+    (
+        "32",
+        "the map fingerprint hashes the groups but not their meaning",
+        "json.dumps(group_map, sort_keys=True)",
+        "json.dumps(sorted(group_map))",
+    ),
+    ("36", "page-number lines are kept", " and not PAGE_NUMBER.match(line)", ""),
+    (
+        "38",
+        "default-ignorable characters that are not format characters are kept",
+        "any(low <= code <= high for low, high in IGNORABLE)",
+        "False",
+    ),
+    ("38", "a Hangul filler is dropped instead of made a space", " or ord(c) in FILLERS", ""),
+    ("38", "invisible characters in the title are not counted", "invisible_count(doc.title) + ", "0 + "),
+    ("38", "an area code in brackets is missed", "|\\(?0)", "|0)"),
     (
         "40",
         "spacing counts as a change",
