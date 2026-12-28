@@ -15,7 +15,9 @@ HELD_BACK = "I could not check an answer to this against the council's documents
 
 
 class Checked(BaseModel):
-    """What the person sees: the answer's words and the paragraphs it cites, or HELD_BACK and the reasons."""
+    """The result of the checks. The person sees `text` and `sources`: the answer's words and the paragraphs it cites,
+    or HELD_BACK and nothing. `problems` are the reasons, for the team's log: they are never shown to the person,
+    because a reason can name a paper the person may not see."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -28,6 +30,18 @@ class Checked(BaseModel):
 def normalise(text: str) -> str:
     """The words of a text with every run of spaces, tabs and line breaks made one space. Given."""
     return " ".join(text.split())
+
+
+def quoted(quote: str, text: str) -> bool:
+    """True when `quote` is a run of whole words of `text`: it appears in it, and neither starts nor ends inside a word
+    or a number. Given."""
+    start = text.find(quote)
+    while start != -1:
+        end = start + len(quote)
+        if (start == 0 or not text[start - 1].isalnum()) and (end == len(text) or not text[end].isalnum()):
+            return True
+        start = text.find(quote, start + 1)
+    return False
 
 
 def parse_reply(raw: str) -> Answer | None:
@@ -44,8 +58,9 @@ def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
     - "sentence <n> cites nothing" for a sentence with no citation;
     - "sentence <n> cites <passage>, which it was not given" for a citation of a paragraph not among `passages`,
       the ones the person may see that the model was given;
-    - "sentence <n> quotes words that are not in <passage>" when the quote, normalised, is empty or is not part of
-      the passage's text, normalised. Letter case counts: a quote is the passage's own words.
+    - "sentence <n> quotes words that are not in <passage>" when the quote, normalised, is fewer than two words, or
+      is not a run of whole words of that passage's own text, normalised (`quoted`): not of another paragraph, and
+      not across two. Letter case counts: a quote is the passage's own words.
     """
     given = {p.cited: p for p in passages}
     problems: list[str] = []
@@ -58,7 +73,7 @@ def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
                 problems.append(f"sentence {n} cites {citation.passage}, which it was not given")
                 continue
             quote = normalise(citation.quote)
-            if not quote or quote not in normalise(passage.text):
+            if len(quote.split()) < 2 or not quoted(quote, normalise(passage.text)):
                 problems.append(f"sentence {n} quotes words that are not in {citation.passage}")
     return problems
 
@@ -68,6 +83,7 @@ def answer_question(question: str, passages: Sequence[Passage], model: ReplyMode
 
     - A reply that parse_reply cannot read: held back, with the problem "the reply is not an answer in the agreed
       shape".
+    - A reply with no sentences: held back, "the reply gives no answer": there would be nothing to show or check.
     - A reply with quote_problems: held back, with those problems.
     - Otherwise shown: the sentences' texts joined by one space, and the cited passages in the order first cited,
       each once.
@@ -78,6 +94,8 @@ def answer_question(question: str, passages: Sequence[Passage], model: ReplyMode
         return Checked(
             shown=False, text=HELD_BACK, sources=(), problems=("the reply is not an answer in the agreed shape",)
         )
+    if not answer.sentences:
+        return Checked(shown=False, text=HELD_BACK, sources=(), problems=("the reply gives no answer",))
     problems = quote_problems(answer, passages)
     if problems:
         return Checked(shown=False, text=HELD_BACK, sources=(), problems=tuple(problems))
@@ -96,4 +114,5 @@ if __name__ == "__main__":
         checked = answer_question(question, passages_for(resident, *documents), model)
         print(f"\n{question!r}")
         print(" ", checked.text)
-        print("  sources:", ", ".join(checked.sources) or "none", "| problems:", "; ".join(checked.problems) or "none")
+        print("  sources:", ", ".join(checked.sources) or "none")
+        print("  for the team's log only:", "; ".join(checked.problems) or "no problems")

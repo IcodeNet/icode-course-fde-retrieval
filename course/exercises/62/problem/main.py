@@ -14,7 +14,8 @@ NOT_FOUND = "I could not find this in the council's published documents."
 
 
 class Response(BaseModel):
-    """What the person sees: the words, and a line for each source quoted; or HELD_BACK and the reasons."""
+    """The result of the checks. The person sees `text` and `sources`: the words and a line for each source quoted, or
+    HELD_BACK and nothing. `problems` are the reasons, for the team's log: they are never shown to the person."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -27,6 +28,18 @@ class Response(BaseModel):
 def normalise(text: str) -> str:
     """The words of a text with every run of spaces, tabs and line breaks made one space. Given."""
     return " ".join(text.split())
+
+
+def quoted(quote: str, text: str) -> bool:
+    """True when `quote` is a run of whole words of `text`: it appears in it, and neither starts nor ends inside a word
+    or a number. Given."""
+    start = text.find(quote)
+    while start != -1:
+        end = start + len(quote)
+        if (start == 0 or not text[start - 1].isalnum()) and (end == len(text) or not text[end].isalnum()):
+            return True
+        start = text.find(quote, start + 1)
+    return False
 
 
 def parse_reply(raw: str) -> Answer | None:
@@ -43,8 +56,9 @@ def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
     - "sentence <n> cites nothing" for a sentence with no citation;
     - "sentence <n> cites <passage>, which it was not given" for a citation of a paragraph not among `passages`,
       the ones the person may see that the model was given;
-    - "sentence <n> quotes words that are not in <passage>" when the quote, normalised, is empty or is not part of
-      the passage's text, normalised. Letter case counts: a quote is the passage's own words.
+    - "sentence <n> quotes words that are not in <passage>" when the quote, normalised, is fewer than two words, or
+      is not a run of whole words of that passage's own text, normalised (`quoted`): not of another paragraph, and
+      not across two. Letter case counts: a quote is the passage's own words.
     """
     given = {p.cited: p for p in passages}
     problems: list[str] = []
@@ -57,7 +71,7 @@ def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
                 problems.append(f"sentence {n} cites {citation.passage}, which it was not given")
                 continue
             quote = normalise(citation.quote)
-            if not quote or quote not in normalise(passage.text):
+            if len(quote.split()) < 2 or not quoted(quote, normalise(passage.text)):
                 problems.append(f"sentence {n} quotes words that are not in {citation.passage}")
     return problems
 
@@ -87,11 +101,12 @@ def respond(question: str, passages: Sequence[Passage], model: ReplyModel) -> Re
     1. No passages at all: NOT_FOUND, shown, with no sources, and the model is not asked.
     2. A reply that parse_reply cannot read: held back, "the reply is not an answer in the agreed shape".
     3. `found` is "none": NOT_FOUND, shown, when the reply has no sentences; held back, "the reply says nothing was
-       found, yet it answers", when it has some.
+       found, yet it answers", when it has some. `found` "all" or "partly" with no sentences: held back, "the reply
+       gives no answer".
     4. quote_problems: held back, with those problems.
     5. superseded_citations: held back, with "<passage> is from a version that has been replaced" for each.
-    6. `found` is "partly" with nothing in `missing`: held back, "the reply answers in part, but says nothing of what
-       is missing".
+    6. `found` is "partly" with nothing in `missing` (items that are blank count as nothing): held back, "the reply
+       answers in part, but says nothing of what is missing".
     Otherwise shown: the sentences' texts joined by one space; with `found` "partly", then " I could not find: " and
     the missing items joined by "; ", and a full stop. The sources are source_line of each passage cited, in the
     order first cited, each once.

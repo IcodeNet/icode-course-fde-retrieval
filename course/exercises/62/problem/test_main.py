@@ -163,3 +163,48 @@ def test_a_committee_decision_is_named_with_its_date(model):
 def test_a_reply_that_is_not_an_answer_is_held_back(model):
     response = respond("tell me about the depot", GARDEN, model)
     assert response.problems == ("the reply is not an answer in the agreed shape",)
+
+
+# The review's cases: empty answers, later sentences, a lagging source.
+
+
+@pytest.mark.parametrize("found", ["all", "partly"])
+def test_an_answer_with_no_sentences_is_held_back(found):
+    response = respond("q", GARDEN, Says(said(found, missing=["x"])))
+    assert response == Response(shown=False, text=HELD_BACK, sources=(), problems=("the reply gives no answer",))
+
+
+def test_a_replaced_version_quoted_in_a_later_sentence_is_held_back():
+    answer = said(
+        "all",
+        ("It costs 52 pounds.", [CURRENT_CHARGE]),
+        ("It used to cost 48.", [("POL-WST-002/v1#p2", "48 pounds a year")]),
+    )
+    response = respond("q", EVERY_VERSION, Says(answer))
+    assert response.problems == ("POL-WST-002/v1#p2 is from a version that has been replaced",)
+
+
+def test_a_replaced_version_is_held_back_even_when_it_arrives_alone():
+    # A cache or a lagging connector sends only version 1: nothing newer is there to compare with.
+    only_old = [p for p in EVERY_VERSION if p.cited == "POL-WST-002/v1#p2"]
+    answer = said("all", ("48 pounds.", [("POL-WST-002/v1#p2", "48 pounds a year")]))
+    assert respond("q", only_old, Says(answer)).problems == (
+        "POL-WST-002/v1#p2 is from a version that has been replaced",
+    )
+
+
+def test_blank_missing_items_count_as_nothing_missing():
+    says = Says(said("partly", ("52 pounds.", [CURRENT_CHARGE]), missing=["", "  "]))
+    assert respond("q", GARDEN, says).problems == ("the reply answers in part, but says nothing of what is missing",)
+    says = Says(said("partly", ("52 pounds.", [CURRENT_CHARGE]), missing=["", "bin sizes"]))
+    assert respond("q", GARDEN, says).text == "52 pounds. I could not find: bin sizes."
+
+
+def test_a_reply_that_finds_nothing_is_judged_before_its_quotes():
+    answer = said("none", ("50 pounds.", [("POL-WST-002/v2#p2", "50 pounds a year")]))
+    assert respond("q", GARDEN, Says(answer)).problems == ("the reply says nothing was found, yet it answers",)
+
+
+def test_a_source_cited_twice_is_named_once():
+    answer = said("all", ("52 pounds.", [CURRENT_CHARGE]), ("A year.", [("POL-WST-002/v2#p2", "a year")]))
+    assert len(respond("q", GARDEN, Says(answer)).sources) == 1

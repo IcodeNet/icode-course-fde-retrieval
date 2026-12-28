@@ -44,6 +44,7 @@ def test_a_reply_in_the_agreed_shape_is_read(model):
         json.dumps({"sentences": []}),
         json.dumps({"found": "all", "sentences": [{"text": "x", "citations": [{"passage": "A"}]}]}),
         json.dumps({"found": "maybe", "sentences": []}),
+        'Sure! {"found": "all", "sentences": []}',
         "",
     ],
 )
@@ -56,6 +57,37 @@ def test_a_reply_in_another_shape_is_not_read(raw):
 
 def test_an_exact_quote_passes():
     answer = said(("Every two weeks.", [cite("POL-WST-002/v2#p1", "collected every two weeks")]))
+    assert quote_problems(answer, GARDEN) == []
+
+
+def test_a_quote_must_be_from_the_paragraph_it_cites():
+    # Paragraph p1's own words, cited as p2: true words, wrong paragraph.
+    answer = said(("Every two weeks.", [cite("POL-WST-002/v2#p2", "collected every two weeks")]))
+    assert quote_problems(answer, GARDEN) == ["sentence 1 quotes words that are not in POL-WST-002/v2#p2"]
+
+
+def test_a_quote_may_not_run_across_two_paragraphs():
+    answer = said(("Until November; it costs.", [cite("POL-WST-002/v2#p1", "to November. The garden waste charge")]))
+    assert quote_problems(answer, GARDEN) == ["sentence 1 quotes words that are not in POL-WST-002/v2#p1"]
+
+
+def test_a_quote_may_not_cut_a_number_or_a_word_in_half():
+    cut_number = said(("The charge is 5 pounds.", [cite("POL-WST-002/v2#p2", "charge is 5")]))
+    cut_word = said(("Waste is collected.", [cite("POL-WST-002/v2#p1", "waste is collect")]))
+    assert quote_problems(cut_number, GARDEN) == ["sentence 1 quotes words that are not in POL-WST-002/v2#p2"]
+    assert quote_problems(cut_word, GARDEN) == ["sentence 1 quotes words that are not in POL-WST-002/v2#p1"]
+
+
+def test_a_quote_of_one_word_proves_nothing():
+    answer = said(("A year.", [cite("POL-WST-002/v2#p2", "a")]))
+    assert quote_problems(answer, GARDEN) == ["sentence 1 quotes words that are not in POL-WST-002/v2#p2"]
+
+
+def test_the_check_proves_the_quote_is_real_not_that_the_sentence_agrees():
+    # The limit the lesson names: a true quote under a false sentence passes. Module 7 and course 5 measure that.
+    answer = said(
+        ("The charge is 50 pounds a year.", [cite("POL-WST-002/v2#p2", "The garden waste charge is 52 pounds a year.")])
+    )
     assert quote_problems(answer, GARDEN) == []
 
 
@@ -162,6 +194,16 @@ def test_a_sentence_without_a_citation_holds_the_answer_back(model):
     checked = answer_question("when is my bin emptied", GARDEN, model)
     assert checked.problems == ("sentence 1 cites nothing",)
     assert checked.text == HELD_BACK
+
+
+@pytest.mark.parametrize("found", ["all", "partly", "none"])
+def test_a_reply_with_no_sentences_is_held_back(found):
+    class Empty:
+        def reply(self, question, passages):
+            return Answer(found=found, sentences=()).model_dump_json()
+
+    checked = answer_question("q", GARDEN, Empty())
+    assert checked == Checked(shown=False, text=HELD_BACK, sources=(), problems=("the reply gives no answer",))
 
 
 def test_a_source_cited_twice_is_listed_once():

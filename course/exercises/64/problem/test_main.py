@@ -111,3 +111,9 @@ def test_no_one_gets_a_link_to_what_they_may_not_see(groups):
     for p in PASSAGES:
         if not may_see(p, groups):
             assert link_for(p, groups) is None
+
+
+def test_a_group_that_is_not_staff_gets_the_public_link():
+    # Staff are the officers, and the groups a passage allows. Any other group is a member of the public here.
+    assert link_for(CHARGE, ["team:other"]).url == "https://www.acme-vale.example/policies/POL-WST-002#p2"
+    assert link_for(DEPOT_SALE, ["committee:planning"]) is None

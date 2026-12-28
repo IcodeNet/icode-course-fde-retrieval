@@ -12,7 +12,8 @@ The Azure AI Search labs teach [empty results and "I don't know"](https://github
 
 - with no paragraphs at all, the answer is "not found" without asking the model: there is nothing it could cite;
 - `none` with no sentences is shown as `NOT_FOUND`, a plain sentence; `none` with sentences contradicts itself, and is held back;
-- `partly` is shown with what is missing said in plain words after it, "I could not find: ...", and is held back when it names nothing missing, because a partial answer that hides its gap reads like a full one.
+- `all` or `partly` with no sentences is held back: it claims an answer and gives none;
+- `partly` is shown with what is missing said in plain words after it, "I could not find: ...", and is held back when it names nothing missing (a blank item counts as nothing), because a partial answer that hides its gap reads like a full one.
 
 The wording of `NOT_FOUND` is careful: "I could not find this in the council's published documents." It does not say the answer does not exist, only that the published documents do not give it.
 
