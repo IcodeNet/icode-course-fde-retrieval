@@ -1,0 +1,152 @@
+"""Step 7.2: the numbers that decide. For each audience: how much of what the golden set expects the search finds,
+how high the first right answer comes, whether anything leaked or was stale, and how long the searches took; and the
+gates the council signs off.
+
+Run it with `python main.py`: it measures the search on the golden set and prints the report and its gates.
+"""
+
+import math
+import time
+from collections.abc import Callable, Sequence
+
+from database import Connection, fresh_schema, pglite
+from golden import Case, load_golden
+from pydantic import BaseModel, ConfigDict
+from search import AUDIENCES, SOURCE, create_index, indexed_text, search, visible
+
+K = 5
+# What the council agreed with the team before the build: recall@5 per audience, at least. Leaks and stale results
+# have no target but 0.
+TARGETS = {"resident": 0.85, "officer": 0.85, "policy": 0.85}
+Search = Callable[[Connection, Sequence[str], str, int], list[str]]
+
+
+class Scores(BaseModel):
+    """One audience's numbers. Rates and means are rounded to 3 decimal places, the time to 1."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    audience: str
+    cases: int
+    recall_at_k: float
+    mrr: float
+    leak_rate: float
+    leaked: tuple[str, ...]
+    stale_rate: float
+    stale: tuple[str, ...]
+    p95_ms: float
+
+
+def p95(values: Sequence[float]) -> float:
+    """The 95th percentile by the nearest-rank method: the value at place ceil(0.95 * n) of the sorted values, counting
+    from 1; 0 for no values. Given."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[math.ceil(0.95 * len(ordered)) - 1]
+
+
+def recall_at_k(found: Sequence[str], relevant: Sequence[str], k: int) -> float:
+    """The share of the relevant paragraphs that are among the first k found; 0 when nothing is relevant."""
+    if not relevant:
+        return 0.0
+    top = set(found[:k])
+    return sum(1 for p in relevant if p in top) / len(relevant)
+
+
+def reciprocal_rank(found: Sequence[str], relevant: Sequence[str]) -> float:
+    """1 / the place of the first relevant paragraph found, counting from 1; 0 when none is found."""
+    for place, paragraph in enumerate(found, start=1):
+        if paragraph in relevant:
+            return 1 / place
+    return 0.0
+
+
+def scores_for(
+    conn: Connection,
+    cases: Sequence[Case],
+    audience: str,
+    run: Search = search,
+    k: int = K,
+    clock: Callable[[], float] = time.perf_counter,
+) -> Scores:
+    """The numbers for one audience, from its cases only, each searched once with the audience's groups:
+
+    - recall_at_k and mrr: the means over the cases of recall_at_k(found, relevant, k) and reciprocal_rank;
+    - leak_rate: the share of cases whose results hold a paragraph the audience may not see (search.visible), and
+      leaked: those paragraphs, sorted, each once;
+    - stale_rate and stale: the same for paragraphs whose indexed words differ from search.SOURCE, what the store
+      says they are now;
+    - p95_ms: p95 of the time each search took, by `clock` before and after it, in milliseconds.
+    With no cases for the audience, every number is 0 and the lists are empty.
+    """
+    mine = [c for c in cases if c.audience == audience]
+    allowed = visible(conn, AUDIENCES[audience])
+    words = indexed_text(conn)
+    recalls, ranks, times = [], [], []
+    leaked: set[str] = set()
+    stale: set[str] = set()
+    leaking = staling = 0
+    for case in mine:
+        start = clock()
+        found = run(conn, AUDIENCES[audience], case.question, k)
+        times.append((clock() - start) * 1000)
+        recalls.append(recall_at_k(found, case.relevant, k))
+        ranks.append(reciprocal_rank(found, case.relevant))
+        bad = {p for p in found if p not in allowed}
+        old = {p for p in found if words.get(p) != SOURCE.get(p)}
+        leaking += bool(bad)
+        staling += bool(old)
+        leaked |= bad
+        stale |= old
+    n = len(mine)
+    return Scores(
+        audience=audience,
+        cases=n,
+        recall_at_k=round(sum(recalls) / n, 3) if n else 0.0,
+        mrr=round(sum(ranks) / n, 3) if n else 0.0,
+        leak_rate=round(leaking / n, 3) if n else 0.0,
+        leaked=tuple(sorted(leaked)),
+        stale_rate=round(staling / n, 3) if n else 0.0,
+        stale=tuple(sorted(stale)),
+        p95_ms=round(p95(times), 1),
+    )
+
+
+def gate_failures(report: Sequence[Scores]) -> list[str]:
+    """What stops the council signing off, audience by audience in the order given:
+
+    - "<audience>: leak rate <rate>, it must be 0, leaked <paragraphs joined by ", ">";
+    - "<audience>: stale rate <rate>, it must be 0, stale <paragraphs joined by ", ">";
+    - "<audience>: recall@5 <recall> is below the agreed <target>" (TARGETS), with both written as given;
+    - "<audience>: no cases" for an audience with none, because a number from no questions proves nothing.
+    Latency has no gate here: PGlite's timings are not production numbers.
+    """
+    failures: list[str] = []
+    for scores in report:
+        if scores.cases == 0:
+            failures.append(f"{scores.audience}: no cases")
+            continue
+        if scores.leak_rate > 0:
+            failures.append(
+                f"{scores.audience}: leak rate {scores.leak_rate}, it must be 0, leaked {', '.join(scores.leaked)}"
+            )
+        if scores.stale_rate > 0:
+            failures.append(
+                f"{scores.audience}: stale rate {scores.stale_rate}, it must be 0, stale {', '.join(scores.stale)}"
+            )
+        target = TARGETS[scores.audience]
+        if scores.recall_at_k < target:
+            failures.append(f"{scores.audience}: recall@5 {scores.recall_at_k} is below the agreed {target}")
+    return failures
+
+
+if __name__ == "__main__":
+    cases = load_golden()
+    with pglite() as url, fresh_schema(url) as conn:
+        create_index(conn)
+        report = [scores_for(conn, cases, audience) for audience in AUDIENCES]
+    for scores in report:
+        print(scores.model_dump())
+    print("Gates:", gate_failures(report) or "all passed")
+    print("Times are PGlite's: they show the shape, not production numbers (step 1.1).")
