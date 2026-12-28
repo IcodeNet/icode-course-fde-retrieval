@@ -1325,6 +1325,12 @@ PLANTED = [
         "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t) DESC, p.document_id, p.anchor) AS rank",
         "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t), p.document_id, p.anchor) AS rank",
     ),
+    (
+        "50",
+        "the text search ranks the weakest match first",
+        '"ORDER BY rank DESC, p.document_id, p.anchor LIMIT %s",',
+        '"ORDER BY rank, p.document_id, p.anchor LIMIT %s",',
+    ),
 ]
 
 

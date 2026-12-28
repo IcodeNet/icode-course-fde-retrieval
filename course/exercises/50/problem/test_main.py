@@ -83,7 +83,8 @@ def test_officers_see_officer_papers(db):
 
 
 def test_results_are_ranked_then_ordered_by_document_and_anchor(db):
-    hits = text_search(db, RESIDENT, "garden or bin or crews")
+    # Matches at two different ranks, and ties within each: both the order and the tie-break count.
+    hits = text_search(db, RESIDENT, "bin or garden waste")
     assert [h.rank for h in hits] == sorted((h.rank for h in hits), reverse=True)
     assert all(isinstance(h, Hit) and h.rank > 0 for h in hits)
     ties = [(h.document, h.anchor) for h in hits if h.rank == hits[-1].rank]

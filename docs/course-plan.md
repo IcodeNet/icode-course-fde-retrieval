@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 5 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 5 are written; each of the others is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -136,7 +136,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 
 A step that builds the same retriever through LlamaIndex is an option for the course, not part of Module 5: its packages would come in a pull request of their own, with a step that proves the permission filter in place.
 
-### Module 6 · Answers with citations (coming soon)
+### Module 6 · Answers with citations
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -145,7 +145,7 @@ A step that builds the same retriever through LlamaIndex is an option for the co
 | 6.3 | `64` | Links a resident can follow | Links to the exact paragraph, per audience |
 | 6.4 | `69` | Recap | |
 
-### Module 7 · Measuring retrieval for the customer (coming soon)
+### Module 7 · Measuring retrieval for the customer
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -154,7 +154,7 @@ A step that builds the same retriever through LlamaIndex is an option for the co
 | 7.3 | `74` | Tuning by the numbers | A rule written first, applied on a tuning split, confirmed on a held-out split |
 | 7.4 | `79` | Recap | |
 
-### Module 8 · Capstone (advanced): policy and committee paper search (coming soon)
+### Module 8 · Capstone (advanced): policy and committee paper search
 
 | Step | ID | Title |
 |---|---|---|
