@@ -65,6 +65,7 @@ explanation: >-
 ## Further reading
 
 - PostgreSQL: [controlling text search](https://www.postgresql.org/docs/16/textsearch-controls.html), for `websearch_to_tsquery` and the ranking functions
+- Reciprocal rank fusion: [the paper that introduced it](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf) (Cormack, Clarke and Büttcher, SIGIR 2009), and [Azure AI Search's page on RRF](https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking)
 - [pgvector](https://github.com/pgvector/pgvector): its section on hybrid search, with full-text search and reciprocal rank fusion or a cross-encoder
 - Sentence Transformers: [cross-encoders](https://sbert.net/docs/cross_encoder/usage/usage.html), how they differ from embedding models and why they rerank a few candidates
 - The Azure AI Search labs: [hybrid search and reciprocal rank fusion](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/31/README.md) and [the semantic ranker](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/32/README.md), the same ideas on a cloud service

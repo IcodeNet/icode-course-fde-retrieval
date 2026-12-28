@@ -120,3 +120,27 @@ def test_explain_says_none_for_a_branch_that_missed():
     assert explain(hit) == "POL-WST-003#p1: vector rank 1, text rank none, score 0.016393"
     number = Fused(document="POL-WST-002", anchor="p1", score=1 / 61, vector_rank=None, text_rank=1)
     assert explain(number) == "POL-WST-002#p1: vector rank none, text rank 1, score 0.016393"
+
+
+class CountingConnection:
+    """The connection, passed through, counting the SQL statements sent with execute."""
+
+    def __init__(self, conn):
+        self.conn = conn
+        self.statements = 0
+
+    def execute(self, *args, **kwargs):
+        self.statements += 1
+        return self.conn.execute(*args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self.conn, name)
+
+
+@pytest.mark.parametrize("query", QUESTIONS)
+def test_hybrid_search_is_one_sql_query(db, query):
+    # One round trip and one snapshot: both searches and their fusion in a single statement, not two searches fused
+    # in Python.
+    counting = CountingConnection(db)
+    hybrid_search(counting, POLICY, query, 5)
+    assert counting.statements == 1

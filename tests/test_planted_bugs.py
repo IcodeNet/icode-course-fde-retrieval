@@ -1282,6 +1282,24 @@ PLANTED = [
         "fused_candidates(conn, groups, question), scorer, depth)[:k]",
         "fused_candidates(conn, groups, question), scorer)[:k]",
     ),
+    (
+        "52",
+        "the two searches are run apart and fused in Python",
+        '    rows = conn.execute(\n        """\n        WITH vector AS (',
+        "    vector = vector_ids(conn, groups, query, pool)\n"
+        "    text = text_ids(conn, groups, query, pool)\n"
+        "    return [\n"
+        "        Fused(\n"
+        '            document=item.split("#")[0],\n'
+        '            anchor=item.split("#")[1],\n'
+        "            score=score,\n"
+        "            vector_rank=vector.index(item) + 1 if item in vector else None,\n"
+        "            text_rank=text.index(item) + 1 if item in text else None,\n"
+        "        )\n"
+        "        for item, score in fuse([vector, text], rrf_k)[:k]\n"
+        "    ]\n"
+        '    rows = conn.execute(\n        """\n        WITH vector AS (',
+    ),
 ]
 
 

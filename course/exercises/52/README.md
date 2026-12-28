@@ -8,7 +8,7 @@ The RAG course's hybrid search lesson is still to build ([the RAG course](https:
 
 ## Theory
 
-**Reciprocal rank fusion.** The two searches score in different units: a cosine distance, and a `ts_rank` that has no fixed scale (step 5.1). Adding them would let one dominate by accident. Reciprocal rank fusion (RRF) uses only each paragraph's *rank* in each list: its score is the sum, over the lists it appears in, of `1 / (k + rank)`, counting ranks from 1. The constant `k`, 60 here, comes from the paper that introduced RRF (Cormack, Clarke and Büttcher, SIGIR 2009) and is Azure AI Search's default too; it is not the k of "the k best results". A paragraph that both searches find adds two shares and usually comes first.
+**Reciprocal rank fusion.** The two searches score in different units: a cosine distance, and a `ts_rank` that has no fixed scale (step 5.1). Adding them would let one dominate by accident. Reciprocal rank fusion (RRF) uses only each paragraph's *rank* in each list: its score is the sum, over the lists it appears in, of `1 / (k + rank)`, counting ranks from 1. The constant `k`, 60 here, comes from [the paper that introduced RRF](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf) (Cormack, Clarke and Büttcher, SIGIR 2009), which set it at 60 in a pilot and kept it; [Azure AI Search's page on RRF](https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking) gives the same formula and value. It is not the k of "the k best results". A paragraph that both searches find adds two shares and usually comes first.
 
 **One query.** A common query, written with `WITH`, has two branches:
 
@@ -19,7 +19,7 @@ A `FULL OUTER JOIN` puts a paragraph found by either side in one row, and the sc
 
 **The filter in both branches.** `may_see` sits in the `WHERE` clause of each branch. A branch without it would bring a forbidden paragraph into the fusion, and from there into the results. The test runs a resident through many questions and checks that neither branch ever brings a draft or an officers' paper.
 
-**Candidate pools.** Each branch brings at most `pool` candidates, here 20, before fusion. A pool too small loses a paragraph that one branch ranks low and the other ranks high; a pool too large costs time. With HNSW on the council's server, the vector branch also needs step 2.2's iterative scans, or the filter can leave it short. [Module 7](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md) chooses the pool and the constant from the golden set.
+**Candidate pools.** Each branch brings at most `pool` candidates, here 20, before fusion. A pool too small loses a paragraph that one branch ranks low and the other ranks high; a pool too large costs time. With HNSW on the council's server, the vector branch also needs step 2.2's iterative scans, which keep scanning the index until enough rows pass the filter, or the filter can leave it short. [Module 7](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md) chooses the pool and the constant from the golden set.
 
 **No words, no vector.** A bare reference number gives the stand-in model nothing to read, and a vector of zeros has no direction, so every distance from it means nothing. `query_vector` gives None then, and the vector branch brings nothing: the text branch alone answers.
 

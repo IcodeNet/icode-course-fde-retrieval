@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict
 from search_store import create_council
 
 # The text search configuration: "english" stems words (collected and collection become collect) and drops common
-# words such as "not" and "the". "simple" only lowers the case.
+# words such as "not" and "the". "simple" only lowers the case. The generated column (text_search_migration) is fixed
+# at "english" too: the column and the query must use the same configuration, so change both or neither.
 CONFIG = "english"
 
 
