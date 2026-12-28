@@ -1,11 +1,17 @@
 """Tests for step 4.2. The index in PGlite (store.py, conftest.py), invented deliveries and the stand-in model; no
 network, no key."""
 
+import threading
+import time
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 
+import psycopg
 import pytest
-from connector import Access, Change
-from store import Embedder, create_store, search
+from connector import Access, Change, SourceDocument
+from database import fresh_schema
+from pgvector.psycopg import register_vector
+from store import Embedder, Passage, create_store, search
 
 from main import (
     FIRST,
@@ -18,9 +24,11 @@ from main import (
     create_sync_tables,
     document,
     load_words,
+    lock_source,
     narrows,
     saved_cursor,
     steps_for,
+    store_content,
     stored_state,
     upsert,
 )
@@ -435,6 +443,135 @@ def test_every_transaction_that_touches_what_is_owed_takes_the_source_lock_first
     monkeypatch.setattr(db, "transaction", transaction)
     apply_changes(db, "folder", NEXT, load_words, Embedder(), DAY_2, cursor="c2")
     starts = [i for i, statement in enumerate(seen) if statement == "BEGIN"]
+    # Nothing is read before the first lock: the plan is made under it.
+    assert seen[0] == "BEGIN"
     assert len(starts) >= 3
     for i in starts:
         assert seen[i + 1] == "SELECT pg_advisory_xact_lock(hashtext(%s))"
+
+
+def test_a_withdrawal_planned_after_a_publication_withdraws_it(db, monkeypatch):
+    # POL-NEW-001 is owed and not yet indexed. Another call publishes it just as the withdrawal takes the source's
+    # lock: the withdrawal's plan, made under the lock, sees the published row and withdraws it.
+    import main
+
+    new = upsert(document("POL-NEW-001", "1"))
+    apply_changes(db, "folder", [new], failing("POL-NEW-001"), Embedder(), DAY_2)
+    real_lock = main.lock_source
+    published = []
+
+    def lock_after_a_publication(conn, source):
+        if not published:
+            published.append(True)
+            monkeypatch.setattr(main, "lock_source", real_lock)
+            apply_changes(db, "folder", [], lambda d: words_loader(d, WORDS_OF_NEW), Embedder(), DAY_2)
+            assert stored_state(db, "folder", "POL-NEW-001") is not None
+        real_lock(conn, source)
+
+    monkeypatch.setattr(main, "lock_source", lock_after_a_publication)
+    gone = Change(kind="delete", source_id="POL-NEW-001")
+    report = apply_changes(db, "folder", [gone], load_words, Embedder(), DAY_2)
+    assert report.done == ("delete POL-NEW-001",)
+    assert stored_state(db, "folder", "POL-NEW-001").withdrawn
+    assert "POL-NEW-001#p1" not in search(db, [], "bus lane enforcement", 5)
+
+
+WORDS_OF_NEW = {("POL-NEW-001", "1"): "Bus lane enforcement starts on Monday."}
+
+
+def words_loader(doc, words):
+    return Fetched(
+        published_on=date(2026, 12, 2),
+        passages=[Passage(anchor="p1", text=words[(doc.document_id, doc.revision)])],
+        revision=doc.revision,
+        access=doc.access,
+    )
+
+
+def test_the_model_is_called_with_no_transaction_open(db):
+    # So no lock is held while the model works: a slow model never holds up a delete of the same source.
+    open_while_embedding = []
+    real = Embedder()
+
+    def embed(texts):
+        open_while_embedding.append(db.info.transaction_status != psycopg.pq.TransactionStatus.IDLE)
+        return real(texts)
+
+    apply_changes(db, "folder", NEXT, load_words, embed, DAY_2, cursor="c2")
+    assert open_while_embedding == [False]
+
+
+# Two sessions at once, on a full PostgreSQL server; they skip on PGlite, which serves one session at a time.
+
+
+@contextmanager
+def two_sessions(server_url):
+    with fresh_schema(server_url) as a, psycopg.connect(server_url, autocommit=True) as b:
+        b.execute(f"SET search_path TO {a.execute('SELECT current_schema()').fetchone()[0]}, public")
+        register_vector(b)
+        create_store(a)
+        create_sync_tables(a)
+        apply_changes(a, "folder", FIRST, load_words, Embedder(), DAY_1, cursor="c1")
+        yield a, b
+
+
+def wait_until_waiting(a, b):
+    for _ in range(100):
+        row = a.execute("SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", (b.info.backend_pid,)).fetchone()
+        if row and row[0] == "Lock":
+            return
+        time.sleep(0.05)
+    pytest.fail("the second session never waited for the lock")
+
+
+def test_a_withdrawal_waiting_for_a_publication_withdraws_what_was_published(server_url):
+    with two_sessions(server_url) as (a, b):
+        new = upsert(document("POL-NEW-001", "1"))
+        apply_changes(a, "folder", [new], failing("POL-NEW-001"), Embedder(), DAY_2)
+        text, token = a.execute("SELECT document::text, token FROM pending_content").fetchone()
+        owed = SourceDocument.model_validate_json(text)
+        gone = Change(kind="delete", source_id="POL-NEW-001")
+        result = []
+        with a.transaction():
+            lock_source(a, "folder")
+            words = [Passage(anchor="p1", text=WORDS_OF_NEW[("POL-NEW-001", "1")])]
+            assert store_content(a, owed, date(2026, 12, 2), words, Embedder(), token)
+            worker = threading.Thread(
+                target=lambda: result.append(apply_changes(b, "folder", [gone], load_words, Embedder(), DAY_2))
+            )
+            worker.start()
+            wait_until_waiting(a, b)
+        worker.join(timeout=10)
+        assert result[0].done == ("delete POL-NEW-001",)
+        assert stored_state(a, "folder", "POL-NEW-001").withdrawn
+
+
+def test_a_delete_is_not_held_up_by_a_slow_model(server_url):
+    with two_sessions(server_url) as (a, b):
+        embedding, release = threading.Event(), threading.Event()
+        real = Embedder()
+
+        def slow(texts):
+            embedding.set()
+            release.wait(timeout=10)
+            return real(texts)
+
+        newer = upsert(document("POL-WST-002", "2"))
+        loaded = []
+        worker = threading.Thread(
+            target=lambda: loaded.append(apply_changes(a, "folder", [newer], load_words, slow, DAY_2))
+        )
+        worker.start()
+        try:
+            assert embedding.wait(timeout=10)
+            b.execute("SET lock_timeout = '2s'")
+            gone = Change(kind="delete", source_id="CAB-2026-11-07-06")
+            # b's delete goes through at once; b then also does the content still owed, before a's model answers.
+            report = apply_changes(b, "folder", [gone], load_words, Embedder(), DAY_2)
+            assert report.done == ("delete CAB-2026-11-07-06", "content POL-WST-002")
+        finally:
+            release.set()
+            worker.join(timeout=10)
+        # a's load is no longer what is owed: it stores nothing, and revision 2 is stored once.
+        assert loaded[0].failed == ("POL-WST-002: withdrawn or replaced while its words loaded",)
+        assert a.execute("SELECT count(*) FROM document_versions WHERE document_id = 'POL-WST-002'").fetchone() == (2,)

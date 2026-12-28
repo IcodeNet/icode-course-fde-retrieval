@@ -380,3 +380,48 @@ def test_a_twin_queued_while_release_stale_runs_supersedes_the_stale_job(server_
             assert a.execute("SELECT state FROM jobs ORDER BY id").fetchall() == [("superseded",), ("queued",)]
         finally:
             a.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
+def test_a_failure_backs_off_from_the_time_it_failed(db):
+    # The handler takes ten minutes before it fails: the wait counts from then, not from when the worker started.
+    times = [NOW]
+
+    def slow_failure(job):
+        times[0] = NOW + timedelta(minutes=10)
+        raise TimeoutError("no answer")
+
+    enqueue(db, "content", "A-1", NOW)
+    run_worker(db, "w1", {"content": slow_failure}, NOW, clock=lambda: times[0])
+    assert db.execute("SELECT run_after FROM jobs").fetchone() == (NOW + timedelta(minutes=10) + BACKOFF,)
+
+
+def test_a_second_reaper_never_revokes_a_fresh_claim(server_url):
+    # Session a releases a stale job and a worker claims it again, in one open transaction; b's release_stale, at the
+    # same moment, waits for the row. When a commits, the row is a fresh claim: b must leave it alone.
+    with psycopg.connect(server_url, autocommit=True) as a, psycopg.connect(server_url, autocommit=True) as b:
+        schema = f"queue_{datetime.now().strftime('%H%M%S%f')}"
+        a.execute(f"CREATE SCHEMA {schema}")
+        try:
+            for conn in (a, b):
+                conn.execute(f"SET search_path TO {schema}")
+            create_queue(a)
+            enqueue(a, "content", "A-1", NOW)
+            assert claim(a, "w1", NOW) is not None
+            later = NOW + LEASE * 2
+            result: list[int] = []
+            with a.transaction():
+                assert release_stale(a, later) == 1
+                fresh = claim(a, "w2", later)
+                assert fresh is not None
+                reaper = threading.Thread(target=lambda: result.append(release_stale(b, later)))
+                reaper.start()
+                time.sleep(0.5)
+            reaper.join(timeout=10)
+            assert result == [0]
+            assert a.execute("SELECT state, locked_by, claim_token FROM jobs").fetchone() == (
+                "running",
+                "w2",
+                fresh.token,
+            )
+        finally:
+            a.execute(f"DROP SCHEMA {schema} CASCADE")

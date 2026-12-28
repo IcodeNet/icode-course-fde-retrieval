@@ -283,3 +283,12 @@ def test_a_loader_takes_its_lock_before_it_reads_the_kept_models(db, monkeypatch
     load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
     assert seen[0] == "LOCK TABLE passages IN ROW EXCLUSIVE MODE"
     assert any("passage_embeddings" in statement for statement in seen[1:])
+
+
+def test_a_retirement_locks_out_loaders_first(db, new, monkeypatch):
+    backfill(db, NEW_MODEL, new)
+    switch_model(db, NEW_MODEL)
+    seen = statements(db, monkeypatch)
+    retire_model(db, MODEL)
+    assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
+    assert count(db, MODEL) == 0

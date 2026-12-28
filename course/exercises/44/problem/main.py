@@ -138,23 +138,35 @@ def release_stale(conn: Connection, now: datetime) -> int:
     waiting, or was claimed after it (a higher id) and is running: that job does the same work. Otherwise, a job
     that has used all MAX_ATTEMPTS attempts is "dead", set aside for a person with last_error "the worker was lost
     <attempts> times", because a job that crashes its worker never reaches fail. The claim token is cleared. One
-    UPDATE, run by with_twin_retry, as in fail.
+    UPDATE, run by with_twin_retry, as in fail. It releases only the claims it read as stale, matched by their claim
+    token, and skips a row that another session holds (`FOR UPDATE SKIP LOCKED`), so a second reaper never revokes
+    a claim made a moment ago.
     """
     raise NotImplementedError("Not implemented: release_stale")
 
 
-def run_worker(conn: Connection, worker: str, handlers: dict[str, Handler], now: datetime, limit: int = 100) -> int:
+def run_worker(
+    conn: Connection,
+    worker: str,
+    handlers: dict[str, Handler],
+    now: datetime,
+    limit: int = 100,
+    clock: Callable[[], datetime] | None = None,
+) -> int:
     """Claim and run jobs until none is due or `limit` have run, and return how many ran. Given.
 
-    A handler that returns finishes its job; one that raises fails it, with the exception's class name and message.
+    A handler that returns finishes its job; one that raises fails it, with the exception's class name and message,
+    at the time of the failure, so its back-off counts from then and not from when the worker started. `clock` gives
+    the time, read at each claim and each failure; without it, the time is `now` throughout, as in the tests.
     """
+    time_now = clock if clock is not None else (lambda: now)
     ran = 0
-    while ran < limit and (job := claim(conn, worker, now)) is not None:
+    while ran < limit and (job := claim(conn, worker, time_now())) is not None:
         ran += 1
         try:
             handlers[job.kind](job)
         except Exception as error:  # every failure is recorded on the job, whatever its kind
-            fail(conn, job, worker, f"{type(error).__name__}: {error}", now)
+            fail(conn, job, worker, f"{type(error).__name__}: {error}", time_now())
         else:
             finish(conn, job, worker)
     return ran

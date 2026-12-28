@@ -158,10 +158,13 @@ def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
     ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
     is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
-    getting vectors of it."""
-    if model == active_model(conn):
-        raise ValueError(f"{model} is the active model")
+    getting vectors of it. Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE MODE`: a
+    loader that read the kept models before the retirement commits first, and its vectors of the old model are
+    deleted with the rest; a loader that starts during it waits, and reads the kept models without the old one."""
     with conn.transaction():
+        conn.execute("LOCK TABLE passages IN SHARE MODE")
+        if model == active_model(conn):
+            raise ValueError(f"{model} is the active model")
         conn.execute("DELETE FROM index_settings WHERE key = 'previous_model' AND value = %s", (model,))
         return conn.execute("DELETE FROM passage_embeddings WHERE model = %s", (model,)).rowcount
 

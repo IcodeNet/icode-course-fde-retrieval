@@ -103,17 +103,37 @@ def new_token() -> str:
     return secrets.token_hex(8)
 
 
+def current_hashes(conn: Connection, document_id: str) -> dict[str, str]:
+    """The current version's paragraphs that have a vector of MODEL: anchor to body_hash. Given."""
+    rows = conn.execute(
+        "SELECT p.anchor, p.body_hash FROM passages p JOIN documents d ON d.id = p.document_id "
+        "AND d.current_version = p.version JOIN passage_embeddings e ON (e.document_id, e.version, e.anchor) "
+        "= (p.document_id, p.version, p.anchor) AND e.model = %s WHERE d.id = %s",
+        (MODEL, document_id),
+    ).fetchall()
+    return {str(a): str(h) for a, h in rows}
+
+
 def store_content(
     conn: Connection, doc: SourceDocument, published_on: date, passages: Sequence[Passage], embed: Embed, token: str
 ) -> bool:
     """Step 4.1's store_version, given, for one owed document, loaded from its pending_content row with `token`.
-    In one transaction: take the source's lock, then lock the document's row, so that two writers of one document
-    take turns and never pair one version's words with another's vectors. Then check that the owed row is still
-    there with the same revision and token: if a withdrawal or a newer change replaced it while the words loaded,
-    store nothing and return False. Otherwise insert or update the document row (title, access, revision, no longer
-    withdrawn), store the new version with only changed paragraphs embedded, make it current, take the document off
-    pending_content, and return True. The access goes in with the words, so a widened audience never reaches old
-    words."""
+
+    First, with no transaction open and no lock held, the paragraphs whose hash the current version does not have
+    are sent to `embed`: a slow model never holds up a delete or a permission change of the same source.
+    Then one transaction: take the source's lock, then lock the document's row, so that two writers of one document
+    take turns and never pair one version's words with another's vectors. Check that the owed row is still there
+    with the same revision and token, and that the current version's hashes are those the embedding was planned
+    against: if a withdrawal, a newer change or another version came meanwhile, store nothing and return False.
+    Otherwise insert or update the document row (title, access, revision, no longer withdrawn), store the new
+    version, with the vectors of unchanged paragraphs copied and the others from the embedding, make it current,
+    take the document off pending_content, and return True. The access goes in with the words, so a widened audience
+    never reaches old words."""
+    texts = {p.anchor: " ".join(p.text.split()) for p in passages}
+    digest = {a: hashlib.sha256(t.encode("utf-8")).hexdigest() for a, t in texts.items()}
+    planned = current_hashes(conn, doc.document_id)
+    fresh = [a for a in texts if planned.get(a) != digest[a]]
+    vectors = dict(zip(fresh, embed([texts[a] for a in fresh]), strict=True)) if fresh else {}
     with conn.transaction():
         lock_source(conn, doc.source)
         conn.execute("SELECT 1 FROM documents WHERE id = %s FOR UPDATE", (doc.document_id,))
@@ -122,6 +142,8 @@ def store_content(
             (doc.source, doc.source_id),
         ).fetchone()
         if owed is None or tuple(owed) != (doc.revision, token):
+            return False
+        if current_hashes(conn, doc.document_id) != planned:
             return False
         conn.execute(
             "INSERT INTO documents (id, title, audience, allowed, source, source_id, revision) "
@@ -138,13 +160,6 @@ def store_content(
                 doc.revision,
             ),
         )
-        current = conn.execute(
-            "SELECT p.anchor, p.body_hash FROM passages p JOIN documents d ON d.id = p.document_id "
-            "AND d.current_version = p.version JOIN passage_embeddings e ON (e.document_id, e.version, e.anchor) "
-            "= (p.document_id, p.version, p.anchor) AND e.model = %s WHERE d.id = %s",
-            (MODEL, doc.document_id),
-        ).fetchall()
-        hashes = {str(a): str(h) for a, h in current}
         row = conn.execute(
             "SELECT coalesce(max(version), 0) + 1, (SELECT current_version FROM documents WHERE id = %s) "
             "FROM document_versions WHERE document_id = %s",
@@ -152,8 +167,6 @@ def store_content(
         ).fetchone()
         assert row is not None
         version, old = int(row[0]), row[1]
-        texts = {p.anchor: " ".join(p.text.split()) for p in passages}
-        digest = {a: hashlib.sha256(t.encode("utf-8")).hexdigest() for a, t in texts.items()}
         conn.execute("INSERT INTO document_versions VALUES (%s, %s, %s)", (doc.document_id, version, published_on))
         with conn.cursor() as cursor:
             cursor.executemany(
@@ -163,20 +176,18 @@ def store_content(
                     for i, p in enumerate(passages, start=1)
                 ],
             )
-        reuse = [a for a in texts if hashes.get(a) == digest[a]]
-        fresh = [a for a in texts if hashes.get(a) != digest[a]]
+        reuse = [a for a in texts if a not in vectors]
         if reuse and old is not None:
             conn.execute(
                 "INSERT INTO passage_embeddings SELECT document_id, %s, anchor, model, embedding FROM "
                 "passage_embeddings WHERE document_id = %s AND version = %s AND model = %s AND anchor = ANY(%s)",
                 (version, doc.document_id, old, MODEL, reuse),
             )
-        if fresh:
-            vectors = embed([texts[a] for a in fresh])
+        if vectors:
             with conn.cursor() as cursor:
                 cursor.executemany(
                     "INSERT INTO passage_embeddings VALUES (%s, %s, %s, %s, %s)",
-                    [(doc.document_id, version, a, MODEL, v) for a, v in zip(fresh, vectors, strict=True)],
+                    [(doc.document_id, version, a, MODEL, v) for a, v in vectors.items()],
                 )
         conn.execute("UPDATE documents SET current_version = %s WHERE id = %s", (version, doc.document_id))
         conn.execute("DELETE FROM pending_content WHERE source = %s AND source_id = %s", (doc.source, doc.source_id))
@@ -318,9 +329,11 @@ def apply_changes(
 ) -> Report:
     """Apply one page of changes from one store, the urgent ones first, without ever losing one.
 
-    1. coalesce(changes), then each change's steps (steps_for) against the index as it is.
-    2. In ONE transaction (`with conn.transaction():`), in this order:
-       - lock_source, first, so that a call for the same source that is loading words waits, or makes this one wait;
+    1. In ONE transaction (`with conn.transaction():`), in this order:
+       - lock_source, first, so that a call for the same source that is publishing words waits, or makes this one
+         wait;
+       - then, under that lock, coalesce(changes) and each change's steps (steps_for) against the index as it is
+         now: a plan made before the lock could miss a document that another call published meanwhile;
        - every delete: apply_delete when steps_for says so; forget_pending for every delete, indexed or not, so that
          nothing owed for a deleted item is ever loaded;
        - on the last page of a full sync, `full_present` is the source ids of every page of it: withdraw_missing
@@ -335,7 +348,7 @@ def apply_changes(
        caller asks again from the old cursor. During a full sync the caller passes no cursor (None) for every page
        but the last, and the last page's cursor together with `full_present`: a crash in the middle leaves the old,
        expired cursor saved, the connector answers it with ResyncRequired, and a fresh full sync starts over.
-    3. Then every content change owed for this source, oldest page or not, in order of source id, read with its
+    2. Then every content change owed for this source, oldest page or not, in order of source id, read with its
        token in a transaction that takes lock_source first: load_content, then store_content with that token, which
        takes it off pending_content. When store_content returns False, because a withdrawal or a newer change
        replaced the row while the words loaded, nothing is stored and the failure is "<document id>: withdrawn or
@@ -348,13 +361,13 @@ def apply_changes(
        connector delivers then.
     `done` records each step applied, in order, as "<step> <document id>": "delete", "permissions" or "content".
     """
-    plans = []
-    for change in coalesce(changes):
-        stored = stored_state(conn, source, change.source_id)
-        plans.append((change, stored, steps_for(change, stored)))
     done: list[str] = []
     with conn.transaction():
         lock_source(conn, source)
+        plans = []
+        for change in coalesce(changes):
+            stored = stored_state(conn, source, change.source_id)
+            plans.append((change, stored, steps_for(change, stored)))
         for change, stored, steps in plans:
             if "delete" in steps and stored is not None:
                 apply_delete(conn, source, change.source_id, now)

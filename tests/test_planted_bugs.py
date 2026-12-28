@@ -961,8 +961,8 @@ PLANTED = [
     (
         "44",
         "a running job is released before its lease runs out",
-        "\"WHERE j.state = 'running' AND j.locked_at < %(cutoff)s RETURNING j.id\",",
-        "\"WHERE j.state = 'running' AND %(cutoff)s IS NOT NULL RETURNING j.id\",",
+        "\"FROM (SELECT id, claim_token FROM jobs WHERE state = 'running' AND locked_at < %(cutoff)s \"",
+        "\"FROM (SELECT id, claim_token FROM jobs WHERE state = 'running' AND %(cutoff)s IS NOT NULL \"",
     ),
     (
         "44",
@@ -1104,8 +1104,8 @@ PLANTED = [
     (
         "42",
         "a page is recorded without the source's lock",
-        "    with conn.transaction():\n        lock_source(conn, source)\n        for change, stored, steps in plans:",
-        "    with conn.transaction():\n        for change, stored, steps in plans:",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        plans = []\n",
+        "    with conn.transaction():\n        plans = []\n",
     ),
     (
         "42",
@@ -1140,14 +1140,45 @@ PLANTED = [
     (
         "46",
         "a switch does not lock out loaders",
-        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n',
-        "",
+        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n        covered, total = coverage_counts(conn, model)\n',
+        "        covered, total = coverage_counts(conn, model)\n",
     ),
     (
         "46",
         "a loader reads the kept models before its lock",
         '        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")\n        models = kept_models(conn)\n',
         '        models = kept_models(conn)\n        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")\n',
+    ),
+    (
+        "42",
+        "the page is planned before the source's lock",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        plans = []\n"
+        "        for change in coalesce(changes):\n            stored = stored_state(conn, source, change.source_id)\n"
+        "            plans.append((change, stored, steps_for(change, stored)))\n",
+        "    plans = []\n    for change in coalesce(changes):\n        stored = stored_state(conn, source, change.source_id)\n"
+        "        plans.append((change, stored, steps_for(change, stored)))\n"
+        "    with conn.transaction():\n        lock_source(conn, source)\n",
+    ),
+    (
+        "42",
+        "the model is called while the source's lock is held",
+        "    vectors = dict(zip(fresh, embed([texts[a] for a in fresh]), strict=True)) if fresh else {}\n"
+        "    with conn.transaction():\n        lock_source(conn, doc.source)\n",
+        "    with conn.transaction():\n        lock_source(conn, doc.source)\n"
+        "        vectors = dict(zip(fresh, embed([texts[a] for a in fresh]), strict=True)) if fresh else {}\n",
+    ),
+    (
+        "44",
+        "a failure backs off from when the worker started",
+        'fail(conn, job, worker, f"{type(error).__name__}: {error}", time_now())',
+        'fail(conn, job, worker, f"{type(error).__name__}: {error}", now)',
+    ),
+    (
+        "46",
+        "a retirement does not lock out loaders",
+        '    with conn.transaction():\n        conn.execute("LOCK TABLE passages IN SHARE MODE")\n'
+        "        if model == active_model(conn):\n",
+        "    with conn.transaction():\n        if model == active_model(conn):\n",
     ),
 ]
 

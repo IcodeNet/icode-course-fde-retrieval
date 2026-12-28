@@ -116,7 +116,9 @@ def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
     ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
     is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
-    getting vectors of it."""
+    getting vectors of it. Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE MODE`: a
+    loader that read the kept models before the retirement commits first, and its vectors of the old model are
+    deleted with the rest; a loader that starts during it waits, and reads the kept models without the old one."""
     raise NotImplementedError("Not implemented: retire_model")
 
 
