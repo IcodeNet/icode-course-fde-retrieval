@@ -180,6 +180,19 @@ def test_an_export_that_reuses_a_paper_id_is_refused(export):
         type(export).model_validate({"_about": export.about, "system": export.system, "meetings": meetings})
 
 
+def test_a_large_export_is_checked_quickly(export):
+    import time
+
+    items = [
+        {"number": n, "title": f"Item {n}", "papers": [{"id": f"BIG-{n:05d}", "title": "Paper", "paragraphs": ["x"]}]}
+        for n in range(16_000)
+    ]
+    meetings = [{"id": "BIG-2027-01-01", "committee": "cabinet", "date": "2027-01-01", "items": items}]
+    start = time.perf_counter()
+    type(export).model_validate({"_about": export.about, "system": export.system, "meetings": meetings})
+    assert time.perf_counter() - start < 2.0
+
+
 def test_a_paper_with_an_agenda_id_is_refused(export):
     meetings = export.model_dump(by_alias=True)["meetings"]
     meetings[0]["items"][0]["papers"][0]["id"] = "PLN-2026-12-03-AGENDA"

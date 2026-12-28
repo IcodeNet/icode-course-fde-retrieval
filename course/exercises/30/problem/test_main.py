@@ -240,6 +240,42 @@ def test_an_item_upserted_then_deleted_in_the_sync_is_not_read():
     assert contract_problems(Fake(gone=True)) == []
 
 
+class Twice:
+    """A connector whose first and second full syncs give the changes it is given, each in one page."""
+
+    name = "twice"
+
+    def __init__(self, first, second):
+        self.syncs = [first, second]
+        self.full_syncs = 0
+
+    def changes(self, cursor):
+        if cursor is None:
+            self.full_syncs += 1
+            changes = self.syncs[min(self.full_syncs, 2) - 1]
+            return Batch(changes=tuple(changes), cursor=f"end-{self.full_syncs}", more=False)
+        if cursor.startswith("end-"):
+            return Batch(changes=(), cursor=cursor, more=False)
+        raise ResyncRequired(cursor)
+
+    def content(self, source_id):
+        return b"Some invented text."
+
+
+def up(source_id):
+    return Change(kind="upsert", source_id=source_id, document=document(source_id))
+
+
+def test_two_full_syncs_that_leave_the_same_documents_match():
+    first = [up("A"), up("G"), Change(kind="delete", source_id="G")]
+    assert contract_problems(Twice(first, [up("A")])) == []
+
+
+def test_a_document_deleted_in_the_second_full_sync_is_a_difference():
+    second = [Change(kind="delete", source_id="A")]
+    assert contract_problems(Twice([up("A")], second)) == ["a second full sync gives other documents"]
+
+
 def test_a_change_that_carries_another_document_is_caught():
     assert contract_problems(Fake(wrong_id=True)) == ["B: the change carries Z"]
 

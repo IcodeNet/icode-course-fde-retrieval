@@ -213,8 +213,10 @@ def verdict(doc: SourceDocument, data: bytes, extract: Callable[[bytes], list[st
 
 
 def text_paragraphs(data: bytes) -> list[str]:
-    """Step 3.4's reader for plain text, given: the paragraphs between blank lines."""
-    return [p for p in data.decode("utf-8").split("\n\n") if p.strip()]
+    """Step 3.4's reader for plain text, given: the paragraphs between blank lines. Windows (CRLF) and old Mac (CR)
+    line ends count as line ends, and a line of only spaces or tabs counts as blank."""
+    text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    return [p.strip() for p in re.split(r"\n[ \t]*\n", text) if p.strip()]
 
 
 def delivered(

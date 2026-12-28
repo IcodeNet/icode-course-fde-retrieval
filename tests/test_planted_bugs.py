@@ -803,6 +803,24 @@ PLANTED = [
         "        except KeyboardInterrupt as error:\n",
     ),
     ("38", "the +44 (0) form is missed", "(?:\\(0\\)[\\s.-]?)?", ""),
+    (
+        "30",
+        "deleted items count in the second full sync",
+        "            if present(second) != present(changes):\n",
+        "            if {c.source_id for c in second} != {c.source_id for c in changes}:\n",
+    ),
+    (
+        "34",
+        "repeated ids are counted with a quadratic scan",
+        "        repeated = sorted(i for i, n in Counter(ids).items() if n > 1)\n",
+        "        repeated = sorted({i for i in ids if ids.count(i) > 1})\n",
+    ),
+    (
+        "38",
+        "plain text is split only on two LF characters",
+        '    return [p.strip() for p in re.split(r"\\n[ \\t]*\\n", text) if p.strip()]\n',
+        '    return [p for p in text.split("\\n\\n") if p.strip()]\n',
+    ),
 ]
 
 
