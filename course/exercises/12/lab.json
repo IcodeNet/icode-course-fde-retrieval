@@ -4,5 +4,6 @@
   "description": "Write the passages table of the synthetic Acme Vale District Council, one row per paragraph of one version of a document with a stable anchor, and apply the schema with numbered migrations that run once, in order, and are never edited after they run.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement passages_migration and apply_migrations in main.py, then run the tests."
+  "task": "Implement passages_migration and apply_migrations in main.py, then run the tests.",
+  "testTimeoutSeconds": 40
 }

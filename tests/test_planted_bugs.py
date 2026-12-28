@@ -1341,14 +1341,8 @@ PLANTED = [
     (
         "60",
         "letter case is ignored in a quote",
-        "quote not in normalise(passage.text):",
-        "quote.lower() not in normalise(passage.text).lower():",
-    ),
-    (
-        "60",
-        "an empty quote passes",
-        "            if not quote or quote not in normalise(passage.text):",
-        "            if quote not in normalise(passage.text):",
+        "not quoted(quote, normalise(passage.text)):",
+        "not quoted(quote.lower(), normalise(passage.text).lower()):",
     ),
     (
         "60",
@@ -1389,7 +1383,7 @@ PLANTED = [
     (
         "62",
         "a partial answer that names nothing missing is shown",
-        '    if answer.found == "partly" and not answer.missing:\n',
+        '    if answer.found == "partly" and not missing:\n',
         "    if False:\n",
     ),
     (
@@ -1427,6 +1421,72 @@ PLANTED = [
         "the text search ranks the weakest match first",
         '"ORDER BY rank DESC, p.document_id, p.anchor LIMIT %s",',
         '"ORDER BY rank, p.document_id, p.anchor LIMIT %s",',
+    ),
+    (
+        "60",
+        "a quote is checked against any paragraph the model was given",
+        "            if len(quote.split()) < 2 or not quoted(quote, normalise(passage.text)):",
+        "            if len(quote.split()) < 2 or not any(quoted(quote, normalise(p.text)) for p in passages):",
+    ),
+    (
+        "60",
+        "a quote may run across the given paragraphs",
+        "            if len(quote.split()) < 2 or not quoted(quote, normalise(passage.text)):",
+        '            if len(quote.split()) < 2 or not quoted(quote, normalise(" ".join(p.text for p in passages))):',
+    ),
+    (
+        "60",
+        "a quote may cut a number or a word in half",
+        "            if len(quote.split()) < 2 or not quoted(quote, normalise(passage.text)):",
+        "            if len(quote.split()) < 2 or quote not in normalise(passage.text):",
+    ),
+    (
+        "60",
+        "a one-word quote passes",
+        "            if len(quote.split()) < 2 or not quoted(quote, normalise(passage.text)):",
+        "            if not quote or not quoted(quote, normalise(passage.text)):",
+    ),
+    (
+        "60",
+        "an answer with no sentences is shown",
+        '    if not answer.sentences:\n        return Checked(shown=False, text=HELD_BACK, sources=(), problems=("the reply gives no answer",))\n',
+        "",
+    ),
+    (
+        "60",
+        "text in front of the JSON is cut away",
+        "        return Answer.model_validate_json(raw)\n",
+        '        return Answer.model_validate_json(raw[raw.find("{") :] if "{" in raw else raw)\n',
+    ),
+    (
+        "62",
+        "an answer with no sentences is shown",
+        '    if not answer.sentences:\n        return held("the reply gives no answer")\n',
+        "",
+    ),
+    (
+        "62",
+        "only the first sentence is checked for a replaced version",
+        "    cited = dict.fromkeys(c.passage for s in answer.sentences for c in s.citations)\n    return [name for name in cited if name in given and not given[name].current]",
+        "    cited = dict.fromkeys(c.passage for s in answer.sentences[:1] for c in s.citations)\n    return [name for name in cited if name in given and not given[name].current]",
+    ),
+    (
+        "62",
+        "a version counts as replaced only when a newer one arrives with it",
+        "    return [name for name in cited if name in given and not given[name].current]",
+        "    return [\n        name\n        for name in cited\n        if name in given\n        and any(p.document == given[name].document and p.version > given[name].version for p in passages)\n    ]",
+    ),
+    (
+        "62",
+        "a blank missing item counts as something missing",
+        "    missing = [item for item in answer.missing if item.strip()]\n",
+        "    missing = list(answer.missing)\n",
+    ),
+    (
+        "64",
+        "anyone with a group is treated as staff",
+        '    staff = "officers" in groups or bool(set(passage.allowed) & set(groups))\n',
+        "    staff = bool(groups)\n",
     ),
 ]
 

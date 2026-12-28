@@ -4,5 +4,6 @@
   "description": "Build an HNSW index in pgvector, measure what it gives up against an exact scan as ef_search changes, and see a filtered search come back short until iterative index scans fill it, on 2,000 synthetic vectors.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement create_hnsw_index, apply_setting, search and recall in main.py, then run the tests."
+  "task": "Implement create_hnsw_index, apply_setting, search and recall in main.py, then run the tests.",
+  "testTimeoutSeconds": 120
 }

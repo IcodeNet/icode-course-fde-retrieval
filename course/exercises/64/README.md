@@ -2,7 +2,7 @@
 
 ## Concept
 
-A citation is only as useful as the link under it. A resident who reads "52 pounds a year" wants to click through to the paragraph that says so, on the council's public website. An officer wants the same paragraph in the system where the document lives, with its version. And a link must never become a way round the permission filter: no address, label or title of a paper a person may not see should ever reach them.
+Step 6.2 names every source with its version and date; a resident still cannot open one. A citation is only as useful as the link under it. A resident who reads "52 pounds a year" wants to click through to the paragraph that says so, on the council's public website. An officer wants the same paragraph in the system where the document lives, with its version. And a link must never become a way round the permission filter: no address, label or title of a paper a person may not see should ever reach them.
 
 ## Theory
 

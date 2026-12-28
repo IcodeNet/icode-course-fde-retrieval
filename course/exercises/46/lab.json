@@ -4,5 +4,6 @@
   "description": "Bring in a second embedding model beside the first: a backfill a batch at a time that can stop and carry on, a switch by a setting only when every paragraph has its vector, an instant switch back, and the old model retired last.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement active_model, coverage_counts, backfill, switch_model and retire_model in main.py, then run the tests."
+  "task": "Implement active_model, coverage_counts, backfill, switch_model and retire_model in main.py, then run the tests.",
+  "testTimeoutSeconds": 60
 }
