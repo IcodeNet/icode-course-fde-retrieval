@@ -10,9 +10,10 @@ import json
 from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Self
 
 from connector import Access, Batch, Change, Frozen, ResyncRequired, SourceDocument
-from pydantic import Field
+from pydantic import Field, model_validator
 
 HERE = Path(__file__).resolve().parent
 COMMITTEES = {"cabinet": "Cabinet", "planning": "Planning Committee", "licensing": "Licensing Committee"}
@@ -57,11 +58,25 @@ class Meeting(Frozen):
 
 
 class Export(Frozen):
-    """A whole export. `system` names the committee system that wrote it, the same in every export it writes."""
+    """A whole export. `system` names the committee system that wrote it, the same in every export it writes.
+
+    One id is one document: an export in which two papers share an id, or a paper has the id of a meeting's agenda,
+    is refused as a whole. Otherwise a report carried to a later agenda under the same id could take its access from
+    one item and its words from another.
+    """
 
     about: str = Field(alias="_about")
     system: str
     meetings: list[Meeting]
+
+    @model_validator(mode="after")
+    def _one_id_one_document(self) -> Self:
+        ids = [f"{meeting.id}-AGENDA" for meeting in self.meetings]
+        ids += [paper.id for meeting in self.meetings for item in meeting.items for paper in item.papers]
+        repeated = sorted({i for i in ids if ids.count(i) > 1})
+        if repeated:
+            raise ValueError(f"ids used more than once: {', '.join(repeated)}")
+        return self
 
 
 def load_export(path: Path = HERE / "committee.json") -> Export:
@@ -208,7 +223,9 @@ class CommitteeConnector:
 
     An export is a whole copy, not a feed of changes, so the connector works out the changes as the folder connector
     does: the documents now, compared with the state in the cursor. Each call reads the export again and asks `today`
-    for the date, so an exemption that ends shows as an upsert even when the export itself has not changed.
+    for the date, so an exemption that ends shows as an upsert even when the export itself has not changed. `today`
+    must give the council's own date, in Europe/London: a server clock in a zone ahead of the UK would publish an
+    exempt paper early, as `datetime.now(ZoneInfo("Europe/London")).date()` never does.
     """
 
     name = "committee"

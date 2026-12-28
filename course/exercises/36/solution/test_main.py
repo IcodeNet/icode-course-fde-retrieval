@@ -82,6 +82,20 @@ def test_a_long_numbered_line_is_a_paragraph_not_a_heading():
     assert pdf_blocks(pdf_from_lines([[long.strip()]]))[0].kind == "paragraph"
 
 
+def test_a_pdf_with_too_many_pages_is_refused_before_it_is_read():
+    with pytest.raises(ValueError, match="more than 500 pages"):
+        pdf_blocks(pdf_from_lines([["A short page."]] * 501))
+    assert texts(pdf_blocks(pdf_from_lines([["A short page."], ["Another page."]] * 250)))[:2] == [
+        "A short page.",
+        "Another page.",
+    ]
+
+
+def test_highest_must_be_given():
+    with pytest.raises(TypeError):
+        anchor_passages([Block(kind="paragraph", text="New.")], {})
+
+
 def test_a_scan_without_text_is_refused():
     with pytest.raises(ValueError, match="no text layer"):
         pdf_blocks(scanned_pdf())
@@ -115,20 +129,20 @@ def test_the_word_page_header_never_appears():
 
 
 def test_a_first_version_numbers_its_paragraphs_from_p1(v1):
-    passages = anchor_passages(v1, {})
+    passages = anchor_passages(v1, {}, highest=0)
     assert [p.anchor for p in passages] == ["p1", "p2", "p3", "p4"]
     assert passages[0].heading == "1. Who can apply" and passages[3].heading == "2. How we decide"
 
 
 def test_a_paragraph_before_any_heading_has_none():
-    assert anchor_passages([Block(kind="paragraph", text="Intro.")], {}) == [
+    assert anchor_passages([Block(kind="paragraph", text="Intro.")], {}, highest=0) == [
         Passage(anchor="p1", heading=None, text="Intro.")
     ]
 
 
 def test_an_edit_elsewhere_keeps_every_unchanged_anchor(v1):
-    first = anchor_passages(v1, {})
-    second = anchor_passages(pdf_blocks(housing_policy_pdf(2)), {p.anchor: p.text for p in first})
+    first = anchor_passages(v1, {}, highest=0)
+    second = anchor_passages(pdf_blocks(housing_policy_pdf(2)), {p.anchor: p.text for p in first}, highest=4)
     assert [(p.anchor, p.text[:3]) for p in second] == [
         ("p1", "1.1"),
         ("p2", "1.2"),
@@ -140,12 +154,16 @@ def test_an_edit_elsewhere_keeps_every_unchanged_anchor(v1):
 
 def test_a_new_anchor_never_reuses_one_that_was_removed():
     previous = {"p1": "Kept.", "p2": "Removed.", "p7": "Changed."}
-    passages = anchor_passages([Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="New.")], previous)
+    passages = anchor_passages(
+        [Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="New.")], previous, highest=7
+    )
     assert [p.anchor for p in passages] == ["p1", "p8"]
 
 
 def test_an_anchor_removed_in_an_earlier_version_is_never_given_again():
-    first = anchor_passages([Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="Removed.")], {})
+    first = anchor_passages(
+        [Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="Removed.")], {}, highest=0
+    )
     second = anchor_passages([Block(kind="paragraph", text="Kept.")], {p.anchor: p.text for p in first}, highest=2)
     third = anchor_passages(
         [Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="New.")],
@@ -159,16 +177,16 @@ def test_an_anchor_removed_in_an_earlier_version_is_never_given_again():
 def test_the_same_text_twice_keeps_each_of_its_anchors_once():
     previous = {"p10": "See the table.", "p2": "See the table.", "p3": "Other."}
     blocks = [Block(kind="paragraph", text="See the table.")] * 3
-    assert [p.anchor for p in anchor_passages(blocks, previous)] == ["p2", "p10", "p11"]
+    assert [p.anchor for p in anchor_passages(blocks, previous, highest=10)] == ["p2", "p10", "p11"]
 
 
 def test_white_space_does_not_count_as_an_edit():
     passages = anchor_passages(
-        [Block(kind="paragraph", text="Garden  waste\tis collected. ")], {"p4": "Garden waste is collected."}
+        [Block(kind="paragraph", text="Garden  waste\tis collected. ")], {"p4": "Garden waste is collected."}, highest=4
     )
     assert passages == [Passage(anchor="p4", heading=None, text="Garden waste is collected.")]
 
 
 def test_anchors_keep_the_schema_rule():
-    passages = anchor_passages(docx_blocks(garden_waste_docx()), {})
+    passages = anchor_passages(docx_blocks(garden_waste_docx()), {}, highest=0)
     assert all(p.anchor[0] == "p" and p.anchor[1] != "0" and p.anchor[1:].isdigit() for p in passages)
