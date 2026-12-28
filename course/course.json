@@ -190,6 +190,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-04-fresh-index",
+      "title": "Module 4 · Keeping the index fresh",
+      "exercises": [
+        {
+          "id": "what-changed",
+          "title": "What changed",
+          "steps": [
+            "40"
+          ]
+        },
+        {
+          "id": "deletes-permissions-first",
+          "title": "Deletes and permission changes first",
+          "steps": [
+            "42"
+          ]
+        },
+        {
+          "id": "queue-in-postgres",
+          "title": "A queue in PostgreSQL",
+          "steps": [
+            "44"
+          ]
+        },
+        {
+          "id": "new-embedding-model",
+          "title": "A new embedding model without downtime",
+          "steps": [
+            "46"
+          ]
+        },
+        {
+          "id": "freshness",
+          "title": "Freshness you can show",
+          "steps": [
+            "48"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "49"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Deletes and permission changes first",
+  "description": "Apply a batch of connector changes in the order that keeps people safe: withdrawn documents out of search and narrowed audiences in force first, each in one statement, then content, with tombstones kept and failures reported without holding anything back.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement steps_for, apply_delete, apply_permissions and apply_changes in main.py, then run the tests."
+}

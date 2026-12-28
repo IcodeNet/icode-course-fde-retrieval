@@ -1,0 +1,213 @@
+"""Tests for step 4.3. The queue in PGlite (conftest.py), with time given as an argument; no network, no clock. The
+test of two workers at once needs separate sessions, so it runs on a full PostgreSQL server and skips on PGlite."""
+
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+
+from main import (
+    BACKOFF,
+    LEASE,
+    MAX_ATTEMPTS,
+    claim,
+    create_queue,
+    enqueue,
+    fail,
+    finish,
+    release_stale,
+    run_worker,
+)
+
+NOW = datetime(2026, 12, 2, 9, tzinfo=UTC)
+
+
+@pytest.fixture
+def db(conn):
+    create_queue(conn)
+    return conn
+
+
+def states(conn):
+    return conn.execute("SELECT kind, document_id, state, attempts FROM jobs ORDER BY id").fetchall()
+
+
+# enqueue: one waiting job per kind and document.
+
+
+def test_a_job_is_queued_once(db):
+    assert enqueue(db, "content", "POL-WST-002", NOW) is True
+    assert enqueue(db, "content", "POL-WST-002", NOW) is False
+    assert enqueue(db, "permissions", "POL-WST-002", NOW) is True
+    assert db.execute("SELECT count(*) FROM jobs").fetchone() == (2,)
+
+
+def test_a_change_while_its_job_runs_queues_another(db):
+    enqueue(db, "content", "POL-WST-002", NOW)
+    claim(db, "w1", NOW)
+    assert enqueue(db, "content", "POL-WST-002", NOW) is True
+
+
+def test_an_unknown_kind_is_refused(db):
+    with pytest.raises(KeyError):
+        enqueue(db, "reindex", "POL-WST-002", NOW)
+
+
+# claim: the most urgent job that is due.
+
+
+def test_deletes_then_permissions_then_content(db):
+    for kind, doc in (("content", "A-1"), ("permissions", "B-1"), ("delete", "C-1"), ("content", "D-1")):
+        enqueue(db, kind, doc, NOW)
+    claimed = [claim(db, "w1", NOW) for _ in range(5)]
+    assert [(j.kind, j.document_id) for j in claimed[:4]] == [
+        ("delete", "C-1"),
+        ("permissions", "B-1"),
+        ("content", "A-1"),
+        ("content", "D-1"),
+    ]
+    assert claimed[4] is None
+
+
+def test_a_job_not_yet_due_is_not_claimed(db):
+    enqueue(db, "content", "A-1", NOW + timedelta(minutes=1))
+    assert claim(db, "w1", NOW) is None
+    assert claim(db, "w1", NOW + timedelta(minutes=1)).document_id == "A-1"
+
+
+def test_a_claim_counts_an_attempt_and_locks_the_job(db):
+    enqueue(db, "content", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    assert job.attempts == 1
+    row = db.execute("SELECT state, locked_by, locked_at FROM jobs").fetchone()
+    assert row[:2] == ("running", "w1") and row[2] == NOW
+    assert claim(db, "w2", NOW) is None
+
+
+# finish and fail: only the worker that holds the job.
+
+
+def test_finish_marks_the_job_done(db):
+    enqueue(db, "content", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    assert finish(db, job, "w1") is True
+    assert states(db) == [("content", "A-1", "done", 1)]
+
+
+def test_another_worker_cannot_finish_or_fail_the_job(db):
+    enqueue(db, "content", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    assert finish(db, job, "w2") is False
+    assert fail(db, job, "w2", "TimeoutError", NOW) is None
+    assert states(db) == [("content", "A-1", "running", 1)]
+
+
+def test_a_failure_waits_longer_each_time_then_the_job_is_dead(db):
+    enqueue(db, "content", "A-1", NOW)
+    now, waits = NOW, []
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        job = claim(db, "w1", now)
+        assert job.attempts == attempt
+        state = fail(db, job, "w1", "TimeoutError: no answer", now)
+        if state == "queued":
+            due = db.execute("SELECT run_after FROM jobs").fetchone()[0]
+            waits.append(due - now)
+            assert claim(db, "w1", due - timedelta(seconds=1)) is None
+            now = due
+    assert waits == [BACKOFF, BACKOFF * 2, BACKOFF * 4, BACKOFF * 8]
+    assert state == "dead"
+    assert db.execute("SELECT state, last_error, locked_by FROM jobs").fetchone() == (
+        "dead",
+        "TimeoutError: no answer",
+        None,
+    )
+    assert claim(db, "w1", now + timedelta(days=1)) is None
+
+
+def test_a_failed_job_with_a_waiting_twin_is_superseded(db):
+    enqueue(db, "content", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    enqueue(db, "content", "A-1", NOW)
+    assert fail(db, job, "w1", "TimeoutError", NOW) == "superseded"
+    assert [s for *_, s, _ in states(db)] == ["superseded", "queued"]
+
+
+# release_stale: a crashed worker's job goes back on the queue.
+
+
+def test_a_job_past_its_lease_goes_back_on_the_queue(db):
+    enqueue(db, "content", "A-1", NOW)
+    claim(db, "w1", NOW)
+    assert release_stale(db, NOW + LEASE) == 0
+    assert release_stale(db, NOW + LEASE + timedelta(seconds=1)) == 1
+    job = claim(db, "w2", NOW + LEASE + timedelta(seconds=1))
+    assert (job.document_id, job.attempts) == ("A-1", 2)
+
+
+def test_a_stale_job_with_a_waiting_twin_is_superseded(db):
+    enqueue(db, "content", "A-1", NOW)
+    claim(db, "w1", NOW)
+    enqueue(db, "content", "A-1", NOW)
+    assert release_stale(db, NOW + LEASE * 2) == 1
+    assert [s for *_, s, _ in states(db)] == ["superseded", "queued"]
+
+
+def test_two_stale_twins_leave_one_job_waiting(db):
+    enqueue(db, "content", "A-1", NOW)
+    claim(db, "w1", NOW)
+    enqueue(db, "content", "A-1", NOW)
+    claim(db, "w2", NOW)
+    assert release_stale(db, NOW + LEASE * 2) == 2
+    assert [s for *_, s, _ in states(db)] == ["superseded", "queued"]
+
+
+def test_a_released_worker_cannot_finish_the_job_it_lost(db):
+    enqueue(db, "content", "A-1", NOW)
+    job = claim(db, "w1", NOW)
+    release_stale(db, NOW + LEASE * 2)
+    claim(db, "w2", NOW + LEASE * 2)
+    assert finish(db, job, "w1") is False
+
+
+# The given worker loop.
+
+
+def test_the_worker_runs_urgent_jobs_and_records_failures(db):
+    enqueue(db, "content", "A-1", NOW)
+    enqueue(db, "delete", "C-1", NOW)
+    order = []
+
+    def broken(job):
+        raise TimeoutError("no answer")
+
+    ran = run_worker(db, "w1", {"delete": lambda job: order.append(job.document_id), "content": broken}, NOW)
+    assert (ran, order) == (2, ["C-1"])
+    assert db.execute("SELECT state, last_error FROM jobs WHERE kind = 'content'").fetchone() == (
+        "queued",
+        "TimeoutError: no answer",
+    )
+
+
+# Two workers at once: separate sessions, on a full server.
+
+
+def test_two_workers_never_claim_the_same_job(server_url):
+    with psycopg.connect(server_url, autocommit=True) as a, psycopg.connect(server_url, autocommit=True) as b:
+        schema = f"queue_{datetime.now().strftime('%H%M%S%f')}"
+        a.execute(f"CREATE SCHEMA {schema}")
+        try:
+            for conn in (a, b):
+                conn.execute(f"SET search_path TO {schema}")
+            create_queue(a)
+            enqueue(a, "content", "A-1", NOW)
+            enqueue(a, "content", "B-1", NOW)
+            with a.transaction():
+                first = claim(a, "w1", NOW)
+                # The first worker still holds its row lock: the second skips it instead of waiting.
+                b.execute("SET lock_timeout = '2s'")
+                second = claim(b, "w2", NOW)
+                assert first is not None and second is not None
+                assert first.id != second.id
+                assert claim(b, "w2", NOW) is None
+        finally:
+            a.execute(f"DROP SCHEMA {schema} CASCADE")
