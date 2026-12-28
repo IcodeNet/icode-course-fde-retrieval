@@ -1422,6 +1422,12 @@ PLANTED = [
         '    version = "" if passage.current else f", version {passage.version}"\n',
         '    version = ""\n',
     ),
+    (
+        "50",
+        "the text search ranks the weakest match first",
+        '"ORDER BY rank DESC, p.document_id, p.anchor LIMIT %s",',
+        '"ORDER BY rank, p.document_id, p.anchor LIMIT %s",',
+    ),
 ]
 
 
