@@ -36,9 +36,9 @@ explanation: >-
 id: resident-old-version
 prompt: A resident's answer would cite version 1 of the garden waste policy. What link do they get?
 options:
-  - No link: the public site holds only current versions, and step 6.2 holds such an answer back anyway
+  - No link, because the public site holds only current versions, and step 6.2 holds such an answer back anyway
   - A link to version 1 on the public site
-answer: No link: the public site holds only current versions, and step 6.2 holds such an answer back anyway
+answer: No link, because the public site holds only current versions, and step 6.2 holds such an answer back anyway
 explanation: >-
   Staff can open old versions in the source system, by the version in the address. Residents see only what is
   current.
