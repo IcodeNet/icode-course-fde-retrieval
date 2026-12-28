@@ -1,7 +1,10 @@
 """Tests for step 4.4. The index in PGlite (store.py, conftest.py) with two stand-in models, which record what they
 are asked to embed; no network, no key."""
 
+import psycopg
 import pytest
+from database import fresh_schema
+from pgvector.psycopg import register_vector
 from store import MODEL, Embedder
 
 from main import (
@@ -276,7 +279,7 @@ def test_a_switch_locks_out_loaders_before_it_counts(db, new, monkeypatch):
     backfill(db, NEW_MODEL, new)
     seen = statements(db, monkeypatch)
     switch_model(db, NEW_MODEL)
-    assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
+    assert seen[0] == "LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE"
 
 
 def test_a_loader_takes_its_lock_before_it_reads_the_kept_models(db, monkeypatch):
@@ -291,7 +294,7 @@ def test_a_retirement_locks_out_loaders_first(db, new, monkeypatch):
     switch_model(db, NEW_MODEL)
     seen = statements(db, monkeypatch)
     retire_model(db, MODEL)
-    assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
+    assert seen[0] == "LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE"
     assert count(db, MODEL) == 0
 
 
@@ -310,3 +313,23 @@ def test_a_finished_backfill_lets_the_model_be_retired_later(db, new):
     assert db.execute("SELECT count(*) FROM backfills").fetchone() == (0,)
     switch_model(db, NEW_MODEL)
     assert retire_model(db, MODEL) == 5
+
+
+def test_a_switch_waits_while_its_model_is_retired(server_url):
+    # Two sessions on a full server; it skips on PGlite. Session a retires the new model in an open transaction;
+    # b's switch to that model must wait for a, not count the vectors a is deleting and switch to a model with none.
+    with fresh_schema(server_url) as a, psycopg.connect(server_url, autocommit=True) as b:
+        b.execute(f"SET search_path TO {a.execute('SELECT current_schema()').fetchone()[0]}, public")
+        register_vector(b)
+        create_council(a)
+        backfill(a, NEW_MODEL, Embedder(SALTS[NEW_MODEL]))
+        with a.transaction():
+            assert retire_model(a, NEW_MODEL) == 5
+            b.execute("SET lock_timeout = '500ms'")
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                switch_model(b, NEW_MODEL)
+        b.execute("SET lock_timeout = 0")
+        with pytest.raises(ValueError, match="covers 0%"):
+            switch_model(b, NEW_MODEL)
+        assert active_model(b) == MODEL
+        assert search_active(b, [], MISSED, 1) == ["POL-WST-002#p2"]

@@ -1140,7 +1140,7 @@ PLANTED = [
     (
         "46",
         "a switch does not lock out loaders",
-        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n        covered, total = coverage_counts(conn, model)\n',
+        '        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")\n        covered, total = coverage_counts(conn, model)\n',
         "        covered, total = coverage_counts(conn, model)\n",
     ),
     (
@@ -1176,15 +1176,15 @@ PLANTED = [
     (
         "46",
         "a retirement does not lock out loaders",
-        '    with conn.transaction():\n        conn.execute("LOCK TABLE passages IN SHARE MODE")\n'
+        '    with conn.transaction():\n        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")\n'
         "        if model == active_model(conn):\n",
         "    with conn.transaction():\n        if model == active_model(conn):\n",
     ),
     (
         "42",
         "another store's document id is overwritten",
-        "        if owner is not None and tuple(owner) != (doc.source, doc.source_id):\n",
-        "        if False:\n",
+        '"WHERE documents.source = excluded.source AND documents.source_id = excluded.source_id RETURNING id",',
+        '"RETURNING id",',
     ),
     (
         "46",
@@ -1197,6 +1197,18 @@ PLANTED = [
         "a finished backfill still counts as unfinished",
         '                conn.execute("DELETE FROM backfills WHERE model = %s", (model,))\n                break\n',
         "                break\n",
+    ),
+    (
+        "46",
+        "a switch takes a lock that does not conflict with itself",
+        '        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")\n        covered, total = coverage_counts(conn, model)\n',
+        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n        covered, total = coverage_counts(conn, model)\n',
+    ),
+    (
+        "46",
+        "a retirement takes a lock that does not conflict with itself",
+        '        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")\n        if model == active_model(conn):\n',
+        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n        if model == active_model(conn):\n',
     ),
 ]
 
