@@ -14,7 +14,7 @@ This step turns both kinds of file into clean paragraphs, and gives each paragra
 - **Running headers.** A line on every page of a document of more than one page, "Acme Vale District Council | Housing allocations policy", was added by the word processor, not written by the author. It is removed.
 - **Page numbers.** A line that is only "Page 1 of 2", "Page 2" or "2" is removed.
 - **Broken words.** A line that ends in "-" before a line that starts in lower case is one word broken in two: "on-" and "line." make "online.". "Acme Vale -" before "Council" stays as it is.
-- **Paragraphs over a page break.** When a page ends in the middle of a sentence and the next page starts in lower case, the two halves are one paragraph.
+- **Paragraphs over a page break.** When a page ends in the middle of a sentence and the next page starts in lower case, the two halves are one paragraph, joined by the same rule as two lines, so a word broken at the foot of a page is mended too. A heading at the foot of a page is never joined to the next page.
 - **Headings.** The council numbers its headings "2. How we decide" and its paragraphs "2.1 ...". A short line in the first form is a heading. Each paragraph keeps the heading it sits under, which helps a person reading a citation.
 - **No text at all is an error.** A scan without OCR gives no text. `pdf_blocks` refuses it, because an empty document in the index looks like one with nothing to say, and nobody would notice.
 
@@ -28,7 +28,7 @@ This step turns both kinds of file into clean paragraphs, and gives each paragra
 **Anchors that survive an edit elsewhere.** Step 1.2 made an anchor the short name of a paragraph, such as `p4`, and step 0.1 promised that it stays the same while the paragraph does. Numbering paragraphs 1, 2, 3 in each version breaks that promise: add one paragraph at the top of version 2 and every anchor below it moves, so a link to `p4` now opens the paragraph that used to be `p3`. `anchor_passages` keeps the promise. It compares the new version with the last one, `{anchor: text}`:
 
 - a paragraph whose text is word for word in the last version keeps its anchor, with white space ignored;
-- any other paragraph, new or changed, gets the next number after the highest anchor so far, so an anchor never moves to different words, even after its paragraph is deleted.
+- any other paragraph, new or changed, gets the next number after the highest anchor any version has used, so an anchor never moves to different words, even after its paragraph is deleted. The last version alone does not know that number when its highest paragraph was removed, so the caller passes it as `highest`; the index knows it from its passages.
 
 The anchors no longer follow the reading order: version 2 of the housing policy reads `p1`, `p2`, `p5`, `p3`, `p6`. The order of the paragraphs is the order of the list; [Module 4](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md) stores it beside the anchors when it loads a version, and re-embeds only the changed paragraphs. A paragraph is the right chunk for citations; the RAG course compares other ways to cut a document in [chunking compared](https://github.com/IcodeNet/icode-course-rag-search/blob/main/course/exercises/13/README.md).
 
@@ -86,7 +86,7 @@ explanation: >-
 
 - `pdf_blocks(data)` returns the headings and paragraphs of a PDF.
 - `docx_blocks(data)` returns those of a Word file, tables included.
-- `anchor_passages(blocks, previous)` returns the passages of a new version, keeping the anchors of unchanged paragraphs.
+- `anchor_passages(blocks, previous, highest)` returns the passages of a new version, keeping the anchors of unchanged paragraphs.
 
 Press **Run tests**. Red at the start is normal.
 

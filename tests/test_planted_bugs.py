@@ -587,7 +587,7 @@ PLANTED = [
         '    deletes = [Change(kind="delete", source_id=sid) for sid in sorted(set(old) - set(now))]\n',
         "    deletes: list[Change] = []\n",
     ),
-    ("30", "every document is an upsert on every sync", "        if old.get(sid) != now[sid]\n", ""),
+    ("30", "every document is an upsert on every sync", "        if old.get(sid) != doc.revision\n", ""),
     (
         "30",
         "a foreign cursor that is accepted goes unnoticed",
@@ -696,15 +696,15 @@ PLANTED = [
     (
         "36",
         "a new anchor takes the number of a removed one",
-        "    next_number = max((int(a[1:]) for a in previous), default=0) + 1\n",
+        "    next_number = max([highest, *(int(a[1:]) for a in previous)]) + 1\n",
         "    next_number = len(previous) + 1\n",
     ),
     ("38", "the declared type is trusted", "    if sniffed != doc.content_type:\n", "    if False:\n"),
     (
         "38",
         "a zip bomb is accepted",
-        "    if sniffed == DOCX and unzipped_size(data) > MAX_UNZIPPED:\n",
-        "    if False:\n",
+        "        if size > MAX_UNZIPPED:\n",
+        "        if False:\n",
     ),
     (
         "38",
@@ -812,6 +812,41 @@ PLANTED = [
         "dead jobs are not reported",
         "\"SELECT count(*) FROM jobs WHERE state = 'dead'\"",
         "\"SELECT count(*) FROM jobs WHERE state = 'failed'\"",
+        "30",
+        "an item upserted then deleted is read",
+        'for c in changes if last[c.source_id] == "upsert"',
+        'for c in changes if c.kind == "upsert"',
+    ),
+    (
+        "30",
+        "a second full sync that never ends goes unnoticed",
+        '        problems.append(f"the second full sync does not end within {max_pages} pages")\n',
+        "        pass\n",
+    ),
+    (
+        "32",
+        "a renamed file is not deleted",
+        '            skipped.append(f"{item_id}: the name does not start with a council document id")\n            changes.append(Change(kind="delete", source_id=item_id))\n',
+        '            skipped.append(f"{item_id}: the name does not start with a council document id")\n',
+    ),
+    (
+        "32",
+        "the revision ignores the mapped access",
+        'revision=revision_of(item["eTag"], mapped.access),',
+        'revision=item["eTag"],',
+    ),
+    ("36", "a heading is joined to the next page", "            and not is_heading(paragraphs[-1])\n", ""),
+    (
+        "36",
+        "a word broken over the page break stays broken",
+        "paragraphs[-1] = join_lines([paragraphs[-1], page_paragraphs.pop(0)])",
+        'paragraphs[-1] = f"{paragraphs[-1]} {page_paragraphs.pop(0)}"',
+    ),
+    (
+        "36",
+        "the highest anchor of earlier versions is forgotten",
+        "    next_number = max([highest, *(int(a[1:]) for a in previous)]) + 1\n",
+        "    next_number = max([0, *(int(a[1:]) for a in previous)]) + 1\n",
     ),
 ]
 

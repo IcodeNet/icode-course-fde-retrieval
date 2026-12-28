@@ -59,6 +59,19 @@ def test_a_line_on_one_page_only_is_kept():
     assert texts(pdf_blocks(pdf)) == ["Only on page one.", "Only on page two."]
 
 
+def test_a_heading_at_the_foot_of_a_page_is_not_joined_to_the_next_page():
+    pdf = pdf_from_lines([["1. Eligibility", None, "Page 1"], ["residents can apply.", None, "Page 2"]])
+    assert pdf_blocks(pdf) == [
+        Block(kind="heading", text="1. Eligibility"),
+        Block(kind="paragraph", text="residents can apply."),
+    ]
+
+
+def test_a_word_broken_over_the_page_break_is_mended():
+    pdf = pdf_from_lines([["Apply on-", None, "Page 1"], ["line, or by phone.", None, "Page 2"]])
+    assert texts(pdf_blocks(pdf)) == ["Apply online, or by phone."]
+
+
 def test_a_one_page_pdf_keeps_every_line_but_its_page_number():
     pdf = pdf_from_lines([["Acme Vale District Council", None, "One short notice.", None, "3"]])
     assert texts(pdf_blocks(pdf)) == ["Acme Vale District Council", "One short notice."]
@@ -129,6 +142,18 @@ def test_a_new_anchor_never_reuses_one_that_was_removed():
     previous = {"p1": "Kept.", "p2": "Removed.", "p7": "Changed."}
     passages = anchor_passages([Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="New.")], previous)
     assert [p.anchor for p in passages] == ["p1", "p8"]
+
+
+def test_an_anchor_removed_in_an_earlier_version_is_never_given_again():
+    first = anchor_passages([Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="Removed.")], {})
+    second = anchor_passages([Block(kind="paragraph", text="Kept.")], {p.anchor: p.text for p in first}, highest=2)
+    third = anchor_passages(
+        [Block(kind="paragraph", text="Kept."), Block(kind="paragraph", text="New.")],
+        {p.anchor: p.text for p in second},
+        highest=2,
+    )
+    assert [p.anchor for p in first] == ["p1", "p2"]
+    assert [p.anchor for p in third] == ["p1", "p3"]
 
 
 def test_the_same_text_twice_keeps_each_of_its_anchors_once():
