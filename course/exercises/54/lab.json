@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Reranking with a cross-encoder",
+  "description": "Read the best fused candidates again with the question and put them in a better order, after the permission filter and within a rerank depth, with a clearly labelled stand-in reranker whose recorded scores the tests play.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement rerank, recorded_scorer and search_and_rerank in main.py, then run the tests."
+}

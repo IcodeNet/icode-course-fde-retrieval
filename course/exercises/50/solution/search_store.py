@@ -144,6 +144,25 @@ def embed(text: str) -> np.ndarray:
     return (vector / norm if norm else vector).astype(np.float32)
 
 
+RERANKER = "acme-overlap-reranker"
+
+
+def rerank_score(question: str, paragraph: str) -> float:
+    """The stand-in reranker's score for a question and a paragraph, read together: one point for each of the
+    question's words (or thesaurus groups) that the paragraph has, and half a point more for each pair of the
+    question's words that the paragraph has side by side, in the same order. Higher is more relevant.
+
+    A real cross-encoder, such as cross-encoder/ms-marco-MiniLM-L6-v2, is a transformer that reads the question and
+    the paragraph as one input; this stand-in only imitates that it sees both at once, so the tests stay offline.
+    """
+    asked = [GROUP_OF.get(w, w) for w in words_of(question)]
+    said = [GROUP_OF.get(w, w) for w in words_of(paragraph)]
+    pairs = set(zip(said, said[1:], strict=False))
+    score = sum(1.0 for word in dict.fromkeys(asked) if word in said)
+    score += sum(0.5 for pair in dict.fromkeys(zip(asked, asked[1:], strict=False)) if pair in pairs)
+    return score
+
+
 def create_council(conn: Connection) -> None:
     """The tables, the access rule and the council's documents, with a vector for every paragraph."""
     conn.execute(SCHEMA_SQL)
