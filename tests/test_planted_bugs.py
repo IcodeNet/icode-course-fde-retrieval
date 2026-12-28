@@ -1325,6 +1325,103 @@ PLANTED = [
         "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t) DESC, p.document_id, p.anchor) AS rank",
         "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t), p.document_id, p.anchor) AS rank",
     ),
+    ("60", "a sentence with no citation passes", "        if not sentence.citations:\n", "        if False:\n"),
+    (
+        "60",
+        "a paragraph the model was not given may be cited",
+        '            if passage is None:\n                problems.append(f"sentence {n} cites {citation.passage}, which it was not given")\n',
+        "            if passage is None:\n",
+    ),
+    (
+        "60",
+        "spaces in a quote are compared as they are",
+        "            quote = normalise(citation.quote)\n",
+        "            quote = citation.quote\n",
+    ),
+    (
+        "60",
+        "letter case is ignored in a quote",
+        "quote not in normalise(passage.text):",
+        "quote.lower() not in normalise(passage.text).lower():",
+    ),
+    (
+        "60",
+        "an empty quote passes",
+        "            if not quote or quote not in normalise(passage.text):",
+        "            if quote not in normalise(passage.text):",
+    ),
+    (
+        "60",
+        "an answer with problems is shown",
+        "    if problems:\n        return Checked(shown=False",
+        "    if False:\n        return Checked(shown=False",
+    ),
+    (
+        "60",
+        "a source cited twice is listed twice",
+        "    sources = dict.fromkeys(c.passage for s in answer.sentences for c in s.citations)",
+        "    sources = [c.passage for s in answer.sentences for c in s.citations]",
+    ),
+    (
+        "62",
+        "a quote from a replaced version passes",
+        "    return [name for name in cited if name in given and not given[name].current]",
+        "    return []",
+    ),
+    (
+        "62",
+        "the day is written with a leading zero",
+        'f"published {day.day} {day:%B %Y}, paragraph {passage.anchor}"',
+        'f"published {day:%d %B %Y}, paragraph {passage.anchor}"',
+    ),
+    (
+        "62",
+        "the model is asked with no passages",
+        "    if not passages:\n        return Response(shown=True, text=NOT_FOUND, sources=(), problems=())\n",
+        "",
+    ),
+    (
+        "62",
+        "a reply that finds nothing yet answers is shown",
+        '        if answer.sentences:\n            return held("the reply says nothing was found, yet it answers")\n',
+        "",
+    ),
+    (
+        "62",
+        "a partial answer that names nothing missing is shown",
+        '    if answer.found == "partly" and not answer.missing:\n',
+        "    if False:\n",
+    ),
+    (
+        "64",
+        "a replaced version is put on the public site",
+        '    if passage.audience != "public" or not passage.current:\n',
+        '    if passage.audience != "public":\n',
+    ),
+    (
+        "64",
+        "the public address carries the title",
+        'return f"{PUBLIC_SITE[passage.system]}/{passage.document}#{passage.anchor}"',
+        "return f\"{PUBLIC_SITE[passage.system]}/{passage.document}-{passage.title.lower().replace(' ', '-')}#{passage.anchor}\"",
+    ),
+    (
+        "64",
+        "a person gets a link to what they may not see",
+        "    if not may_see(passage, groups):\n        return None\n",
+        "",
+    ),
+    (
+        "64",
+        "the staff address leaves out the version",
+        'return f"{STAFF_SITE}/{passage.system}/{passage.document}/v{passage.version}#{passage.anchor}"',
+        'return f"{STAFF_SITE}/{passage.system}/{passage.document}#{passage.anchor}"',
+    ),
+    (
+        "64",
+        "a replaced version's label hides its version",
+        '    version = "" if passage.current else f", version {passage.version}"\n',
+        '    version = ""\n',
+    ),
 ]
 
 

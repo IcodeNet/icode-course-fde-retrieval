@@ -1,0 +1,16 @@
+{
+ "_about": "Invented for the course: replies written in the shape the model is asked for, some wrong on purpose. None comes from a real model.",
+ "replies": {
+  "how often is garden waste collected": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Garden waste is collected every two weeks, from March to November.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p1\", \"quote\": \"collected every two weeks from March to November\"}]}]}",
+  "what does garden waste cost": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"It costs 52 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"The garden waste  charge is 52 pounds\\na year.\"}]}]}",
+  "how much is the garden waste charge": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"The charge is 50 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"The garden waste charge is 50 pounds a year.\"}]}]}",
+  "what happens if my bin is missed": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Tell the council within two working days and it will return.\", \"citations\": [{\"passage\": \"POL-WST-003/v1#p1\", \"quote\": \"tell us within two working days and we will return\"}]}, {\"text\": \"Crews log the street in a diary.\", \"citations\": [{\"passage\": \"HR-POL-021/v3#p1\", \"quote\": \"log it in the lone working diary\"}]}]}",
+  "when is my bin emptied": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Bins are emptied every week.\", \"citations\": []}]}",
+  "tell me about the depot": "Sure! The Mill Lane depot is being sold, as far as I know.",
+  "can I keep chickens in my garden": "{\"found\": \"none\", \"missing\": [\"keeping chickens\"], \"sentences\": []}",
+  "what was the garden waste charge": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"The charge is 48 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v1#p2\", \"quote\": \"The garden waste charge is 48 pounds a year.\"}]}]}",
+  "is the garden waste charge going up in 2027": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"No: it stays at 52 pounds for 2027.\", \"citations\": [{\"passage\": \"CAB-2026-11-07-05/v1#p1\", \"quote\": \"keep the garden waste charge at 52 pounds for 2027\"}]}]}",
+  "what does garden waste cost this year": "{\"found\": \"none\", \"missing\": [\"the charge\"], \"sentences\": [{\"text\": \"Garden waste costs 52 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"The garden waste charge is 52 pounds a year.\"}]}]}",
+  "what does garden waste cost and can I have a second bin": "{\"found\": \"partly\", \"missing\": [\"whether a household can have a second garden waste bin\"], \"sentences\": [{\"text\": \"Garden waste costs 52 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"The garden waste charge is 52 pounds a year.\"}]}]}"
+ }
+}

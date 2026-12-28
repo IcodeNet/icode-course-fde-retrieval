@@ -70,4 +70,4 @@ explanation: >-
 - Sentence Transformers: [cross-encoders](https://sbert.net/docs/cross_encoder/usage/usage.html), how they differ from embedding models and why they rerank a few candidates
 - The Azure AI Search labs: [hybrid search and reciprocal rank fusion](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/31/README.md) and [the semantic ranker](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/32/README.md), the same ideas on a cloud service
 
-**Next:** Module 6, answers with citations, turns the best paragraphs into an answer that quotes and links the exact paragraph, or says it cannot find one. It is coming soon, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
+**Next:** Module 6, answers with citations, turns the best paragraphs into an answer that quotes and links the exact paragraph, or says it cannot find one. It starts with step 6.1, citations to the paragraph.

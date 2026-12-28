@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Citations to the paragraph",
+  "description": "Turn the best paragraphs into an answer whose every sentence cites a paragraph the person may see and quotes its words, each quote checked in code before anything is shown.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement parse_reply, quote_problems and answer_question in main.py, then run the tests."
+}

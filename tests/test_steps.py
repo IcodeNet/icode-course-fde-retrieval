@@ -96,6 +96,9 @@ LEARNER_FUNCTIONS = {
     "50": ["text_search_migration", "query_terms", "text_search"],
     "52": ["fuse", "hybrid_search", "explain"],
     "54": ["rerank", "recorded_scorer", "search_and_rerank"],
+    "60": ["parse_reply", "quote_problems", "answer_question"],
+    "62": ["superseded_citations", "source_line", "respond"],
+    "64": ["public_link", "staff_link", "link_for"],
 }
 
 
@@ -167,7 +170,16 @@ def test_every_database_step_has_the_same_given_database_files():
     # One fact, one place: database.py and conftest.py are the same in every step that uses the database, and
     # connector.py, the contract of Module 3, store.py, the index of Module 4, and search_store.py, the index of
     # Module 5, are the same in every step that has them.
-    for name in ("database.py", "conftest.py", "council.py", "connector.py", "store.py", "search_store.py"):
+    for name in (
+        "database.py",
+        "conftest.py",
+        "council.py",
+        "connector.py",
+        "store.py",
+        "search_store.py",
+        "answers.py",
+        "replies.json",
+    ):
         copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
         assert len(copies) <= 1, name
 

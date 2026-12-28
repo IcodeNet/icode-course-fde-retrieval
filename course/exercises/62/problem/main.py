@@ -1,0 +1,116 @@
+"""Step 6.2: not found, partly found, superseded. An answer says plainly what the council's documents do not answer,
+and names the version and date of every policy it quotes; an answer from a replaced version is never shown.
+
+Run it with `python main.py`: it answers a resident's questions from the recorded replies.
+"""
+
+from collections.abc import Sequence
+
+from answers import Answer, Passage, RecordedModel, ReplyModel, passages_for
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+HELD_BACK = "I could not check an answer to this against the council's documents, so I am not showing one."
+NOT_FOUND = "I could not find this in the council's published documents."
+
+
+class Response(BaseModel):
+    """What the person sees: the words, and a line for each source quoted; or HELD_BACK and the reasons."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    shown: bool
+    text: str
+    sources: tuple[str, ...]
+    problems: tuple[str, ...]
+
+
+def normalise(text: str) -> str:
+    """The words of a text with every run of spaces, tabs and line breaks made one space. Given."""
+    return " ".join(text.split())
+
+
+def parse_reply(raw: str) -> Answer | None:
+    """The model's reply as an Answer, or None when it is not JSON in that shape. Given: step 6.1."""
+    try:
+        return Answer.model_validate_json(raw)
+    except ValidationError:
+        return None
+
+
+def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
+    """Step 6.1's checks, given: everything that stops the answer being shown, sentence by sentence (counting from 1):
+
+    - "sentence <n> cites nothing" for a sentence with no citation;
+    - "sentence <n> cites <passage>, which it was not given" for a citation of a paragraph not among `passages`,
+      the ones the person may see that the model was given;
+    - "sentence <n> quotes words that are not in <passage>" when the quote, normalised, is empty or is not part of
+      the passage's text, normalised. Letter case counts: a quote is the passage's own words.
+    """
+    given = {p.cited: p for p in passages}
+    problems: list[str] = []
+    for n, sentence in enumerate(answer.sentences, start=1):
+        if not sentence.citations:
+            problems.append(f"sentence {n} cites nothing")
+        for citation in sentence.citations:
+            passage = given.get(citation.passage)
+            if passage is None:
+                problems.append(f"sentence {n} cites {citation.passage}, which it was not given")
+                continue
+            quote = normalise(citation.quote)
+            if not quote or quote not in normalise(passage.text):
+                problems.append(f"sentence {n} quotes words that are not in {citation.passage}")
+    return problems
+
+
+def superseded_citations(answer: Answer, passages: Sequence[Passage]) -> list[str]:
+    """The cited names of the passages the answer quotes that belong to a replaced version (`current` is False), in
+    the order first cited, each once. A citation of a passage not among `passages` is not counted here: quote_problems
+    reports it."""
+    raise NotImplementedError("Not implemented: superseded_citations")
+
+
+def source_line(passage: Passage) -> str:
+    """How a source is named under an answer: "<title> (<document>), version <n>, published <day> <month> <year>,
+    paragraph <anchor>", with the day as a plain number: "Garden waste collection policy (POL-WST-002), version 2,
+    published 1 December 2026, paragraph p2"."""
+    raise NotImplementedError("Not implemented: source_line")
+
+
+def held(*problems: str) -> Response:
+    """An answer held back for these reasons. Given."""
+    return Response(shown=False, text=HELD_BACK, sources=(), problems=problems)
+
+
+def respond(question: str, passages: Sequence[Passage], model: ReplyModel) -> Response:
+    """The answer a person sees, in this order of checks:
+
+    1. No passages at all: NOT_FOUND, shown, with no sources, and the model is not asked.
+    2. A reply that parse_reply cannot read: held back, "the reply is not an answer in the agreed shape".
+    3. `found` is "none": NOT_FOUND, shown, when the reply has no sentences; held back, "the reply says nothing was
+       found, yet it answers", when it has some.
+    4. quote_problems: held back, with those problems.
+    5. superseded_citations: held back, with "<passage> is from a version that has been replaced" for each.
+    6. `found` is "partly" with nothing in `missing`: held back, "the reply answers in part, but says nothing of what
+       is missing".
+    Otherwise shown: the sentences' texts joined by one space; with `found` "partly", then " I could not find: " and
+    the missing items joined by "; ", and a full stop. The sources are source_line of each passage cited, in the
+    order first cited, each once.
+    """
+    raise NotImplementedError("Not implemented: respond")
+
+
+if __name__ == "__main__":
+    model = RecordedModel()
+    resident: list[str] = []
+    for question, documents, superseded in [
+        ("can I keep chickens in my garden", ("POL-WST-002",), False),
+        ("what does garden waste cost and can I have a second bin", ("POL-WST-002",), False),
+        ("what was the garden waste charge", ("POL-WST-002",), True),
+    ]:
+        response = respond(question, passages_for(resident, *documents, superseded=superseded), model)
+        print(f"\n{question!r}")
+        print(" ", response.text)
+        for line in response.sources:
+            print("  source:", line)
+        for problem in response.problems:
+            print("  held back:", problem)
