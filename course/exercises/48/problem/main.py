@@ -10,6 +10,9 @@ from datetime import UTC, datetime, timedelta
 from database import Connection, fresh_schema, pglite
 from pydantic import BaseModel, ConfigDict
 
+# Step 4.3's priorities: record_job fills in the columns this step does not read the way step 4.3's enqueue does.
+PRIORITY = {"delete": 0, "permissions": 1, "content": 2}
+
 FRESHNESS_SQL = """
 CREATE TABLE sync_runs (
     source text NOT NULL,
@@ -26,15 +29,28 @@ CREATE TABLE applied_changes (
     changed_at timestamptz NOT NULL,
     applied_at timestamptz NOT NULL
 );
--- Step 4.3's queue, as far as this step reads it.
+-- Step 4.3's queue, exactly as step 4.3 creates it (tests/test_steps.py checks that the two match).
 CREATE TABLE jobs (
     id bigserial PRIMARY KEY,
+    -- The store the change came from, as in step 4.2's sync_state.
     source text NOT NULL,
-    kind text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('delete', 'permissions', 'content')),
     document_id text NOT NULL,
-    state text NOT NULL,
-    queued_at timestamptz NOT NULL
+    priority integer NOT NULL,
+    state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'done', 'dead', 'superseded')),
+    attempts integer NOT NULL DEFAULT 0,
+    run_after timestamptz NOT NULL,
+    -- When the change was first queued. Retries do not move it, so step 4.5 can see how long an urgent job has waited.
+    queued_at timestamptz NOT NULL,
+    locked_by text,
+    locked_at timestamptz,
+    -- A new random value for every claim: only the holder of this claim may finish or fail the job.
+    claim_token text,
+    last_error text
 );
+-- At most one waiting job of each kind per document of a source: a second change to the same document while its job
+-- waits adds nothing, because the job reads the document as it is when it runs.
+CREATE UNIQUE INDEX one_waiting_job ON jobs (source, kind, document_id) WHERE state = 'queued';
 """
 
 
@@ -95,10 +111,12 @@ def change_lag(
 
 
 def record_job(conn: Connection, source: str, kind: str, document_id: str, state: str, queued_at: datetime) -> None:
-    """Record one job of step 4.3's queue, as far as this step reads it. Given."""
+    """Record one job of step 4.3's queue in a given state, with step 4.3's priority for its kind and due from when it
+    was queued. Given. On step 4.3's own queue, enqueue, claim, fail and release_stale write these rows."""
     conn.execute(
-        "INSERT INTO jobs (source, kind, document_id, state, queued_at) VALUES (%s, %s, %s, %s, %s)",
-        (source, kind, document_id, state, queued_at),
+        "INSERT INTO jobs (source, kind, document_id, priority, state, run_after, queued_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (source, kind, document_id, PRIORITY[kind], state, queued_at, queued_at),
     )
 
 

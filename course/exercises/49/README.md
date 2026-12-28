@@ -40,14 +40,16 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 ```question
 id: recap-order
-prompt: Which change reaches search first when a sync brings new words for a policy, a narrowed audience and a withdrawn paper?
+prompt: A sync brings new words for a policy, a narrowed audience and a withdrawn paper, all due now. In which order do workers claim the three jobs?
 options:
-  - The new words, because the queue takes jobs in the order they came
+  - The new words first, because the queue takes jobs in the order they came
   - The withdrawn paper, then the narrowed audience, then the new words
 answer: The withdrawn paper, then the narrowed audience, then the new words
 explanation: >-
-  Step 4.2 orders the steps, and step 4.3's priorities keep that order on the queue, whatever order the changes came
-  in.
+  Step 4.3's claim takes the most urgent waiting job first (priority 0 for a delete, 1 for permissions, 2 for content),
+  whatever order the changes came in. That is the order of claiming, not of finishing: with several workers, a quick
+  content job claimed a moment later can finish before a slow delete, and a job that fails waits for its retry. So a
+  delete is the first to start, and step 4.5's alerts watch how long it takes to reach search.
 ```
 
 ```question

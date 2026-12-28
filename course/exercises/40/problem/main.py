@@ -59,7 +59,8 @@ def store_version(
     """Store a new version of a document, re-embedding only what changed, in one transaction.
 
     All of it inside one transaction (`with conn.transaction():`), the plan included, so that the version the plan
-    compares with is the one the copy reads:
+    compares with is the one the copy reads. Its first statement locks the document's row
+    (`SELECT 1 FROM documents WHERE id = ... FOR UPDATE`), so that two writers of one document take turns:
     1. The new version number is the highest stored version plus one (1 for the first).
     2. The plan comes from plan_version, before anything is written.
     3. Insert the version, then every passage with its position (1, 2, ... in the order given), normalised text and

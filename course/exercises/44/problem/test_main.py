@@ -1,6 +1,9 @@
 """Tests for step 4.3. The queue in PGlite (conftest.py), with time given as an argument; no network, no clock. The
 test of two workers at once needs separate sessions, so it runs on a full PostgreSQL server and skips on PGlite."""
 
+import contextlib
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import psycopg
@@ -17,6 +20,7 @@ from main import (
     finish,
     release_stale,
     run_worker,
+    with_twin_retry,
 )
 
 NOW = datetime(2026, 12, 2, 9, tzinfo=UTC)
@@ -180,6 +184,18 @@ def test_a_failed_delete_is_not_superseded_by_a_waiting_job_of_another_kind(db):
     assert db.execute("SELECT state FROM jobs WHERE id = %s", (stale.id,)).fetchone() == ("queued",)
 
 
+def test_a_job_of_another_source_is_no_twin(db):
+    # Two stores can hold items with the same id: their jobs are separate, and never supersede each other.
+    enqueue(db, "content", "A-1", NOW, source="sharepoint")
+    assert enqueue(db, "content", "A-1", NOW, source="committee") is True
+    job = claim(db, "w1", NOW)
+    assert fail(db, job, "w1", "TimeoutError", NOW) == "queued"
+    stale = claim(db, "w1", NOW)
+    enqueue(db, "content", "A-1", NOW, source="sharepoint")
+    release_stale(db, NOW + LEASE * 2)
+    assert db.execute("SELECT state FROM jobs WHERE id = %s", (stale.id,)).fetchone() == ("queued",)
+
+
 def test_a_job_keeps_the_time_it_was_first_queued(db):
     enqueue(db, "delete", "A-1", NOW)
     job = claim(db, "w1", NOW)
@@ -244,5 +260,78 @@ def test_two_workers_never_claim_the_same_job(server_url):
                 assert first is not None and second is not None
                 assert first.id != second.id
                 assert claim(b, "w2", NOW) is None
+        finally:
+            a.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
+# with_twin_retry: a twin queued at the same instant. Offline, with a stand-in connection whose first UPDATE is
+# refused the way the unique index refuses it; the real race is tested on a full server below.
+
+
+class RefusedOnce:
+    def __init__(self, refusals):
+        self.refusals = refusals
+        self.runs = 0
+        self.savepoints = 0
+
+    @contextlib.contextmanager
+    def transaction(self):
+        self.savepoints += 1
+        yield
+
+    def execute(self, statement, params):
+        self.runs += 1
+        if self.runs <= self.refusals:
+            raise psycopg.errors.UniqueViolation("duplicate key value violates unique constraint one_waiting_job")
+        return self
+
+    def fetchall(self):
+        return [("superseded",)]
+
+
+def test_a_refused_requeue_is_tried_once_more_in_a_fresh_savepoint():
+    conn = RefusedOnce(refusals=1)
+    assert with_twin_retry(conn, "UPDATE jobs ...", {}) == [("superseded",)]
+    assert (conn.runs, conn.savepoints) == (2, 2)
+
+
+def test_a_second_refusal_is_raised():
+    conn = RefusedOnce(refusals=2)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        with_twin_retry(conn, "UPDATE jobs ...", {})
+    assert conn.runs == 2
+
+
+def test_a_twin_queued_while_fail_runs_supersedes_it(server_url):
+    # Session a queues a twin and holds it uncommitted; b's fail sees no twin, tries to put its job back on the
+    # queue, and waits on the unique index. When a commits, the index refuses b; the retry sees the twin.
+    with psycopg.connect(server_url, autocommit=True) as a, psycopg.connect(server_url, autocommit=True) as b:
+        schema = f"queue_{datetime.now().strftime('%H%M%S%f')}"
+        a.execute(f"CREATE SCHEMA {schema}")
+        try:
+            for conn in (a, b):
+                conn.execute(f"SET search_path TO {schema}")
+            create_queue(a)
+            enqueue(a, "content", "A-1", NOW)
+            job = claim(b, "w1", NOW)
+            assert job is not None
+            result: list[object] = []
+            b_pid = b.info.backend_pid
+            with a.transaction():
+                assert enqueue(a, "content", "A-1", NOW) is True
+                worker = threading.Thread(target=lambda: result.append(fail(b, job, "w1", "boom", NOW)))
+                worker.start()
+                for _ in range(100):
+                    waiting = a.execute(
+                        "SELECT wait_event_type = 'Lock' FROM pg_stat_activity WHERE pid = %s", (b_pid,)
+                    ).fetchone()
+                    if waiting and waiting[0]:
+                        break
+                    time.sleep(0.05)
+                else:
+                    pytest.fail("the second session never waited on the twin")
+            worker.join(timeout=10)
+            assert result == ["superseded"]
+            assert a.execute("SELECT state FROM jobs ORDER BY id").fetchall() == [("superseded",), ("queued",)]
         finally:
             a.execute(f"DROP SCHEMA {schema} CASCADE")

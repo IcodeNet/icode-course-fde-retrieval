@@ -32,11 +32,17 @@ def create_settings(conn: Connection) -> None:
 
 
 def kept_models(conn: Connection) -> list[str]:
-    """The models whose vectors the index keeps: the active model and every model that has vectors, sorted. Given.
-    While two are kept, a new paragraph needs a vector of each: of the new model so that the switch can happen, and of
-    the old one so that the switch back still finds it."""
+    """The models whose vectors the index keeps, sorted: the active model, the model it replaced (the setting
+    "previous_model", written by switch_model), and every model that has vectors. Given. While two are kept, a new
+    paragraph needs a vector of each: of the new model so that the switch can happen, and of the old one so that the
+    switch back still finds it. The setting counts even when the index holds no vectors at all: after a switch on an
+    empty index, the first document still gets a vector of the old model, and the switch back still finds it."""
     rows = conn.execute("SELECT DISTINCT model FROM passage_embeddings").fetchall()
-    return sorted({active_model(conn), *(str(m) for (m,) in rows)})
+    previous = conn.execute("SELECT value FROM index_settings WHERE key = 'previous_model'").fetchone()
+    models = {active_model(conn), *(str(m) for (m,) in rows)}
+    if previous is not None:
+        models.add(str(previous[0]))
+    return sorted(models)
 
 
 def load_paragraphs(conn: Connection, document_id: str, title: str, paragraphs: Sequence[str]) -> None:
@@ -123,23 +129,35 @@ def switch_model(conn: Connection, model: str) -> None:
     <covered * 100 // total>% of current paragraphs"), a whole percentage rounded down from the counts, and change
     nothing.
 
-    Switching back is the same call with the old model, and is instant, because its vectors are still there.
+    In the same transaction, when `model` is not already active, the model it replaces becomes the setting
+    "previous_model", so that kept_models keeps giving new paragraphs a vector of it, even on an index that held no
+    vectors at the switch. Switching back is the same call with the old model, and is instant, because its vectors
+    are still there.
     """
-    covered, total = coverage_counts(conn, model)
-    if covered < total:
-        raise ValueError(f"{model} covers {covered * 100 // total}% of current paragraphs")
-    conn.execute(
-        "INSERT INTO index_settings VALUES ('active_model', %s) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        (model,),
-    )
+    with conn.transaction():
+        covered, total = coverage_counts(conn, model)
+        if covered < total:
+            raise ValueError(f"{model} covers {covered * 100 // total}% of current paragraphs")
+        old = active_model(conn)
+        if old == model:
+            return
+        for key, value in (("active_model", model), ("previous_model", old)):
+            conn.execute(
+                "INSERT INTO index_settings VALUES (%s, %s) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
 
 
 def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
-    ValueError("<model> is the active model"). Retire the old model only when nobody will switch back."""
+    ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
+    is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
+    getting vectors of it."""
     if model == active_model(conn):
         raise ValueError(f"{model} is the active model")
-    return conn.execute("DELETE FROM passage_embeddings WHERE model = %s", (model,)).rowcount
+    with conn.transaction():
+        conn.execute("DELETE FROM index_settings WHERE key = 'previous_model' AND value = %s", (model,))
+        return conn.execute("DELETE FROM passage_embeddings WHERE model = %s", (model,)).rowcount
 
 
 def search_active(conn: Connection, groups: list[str], query: str, k: int = 5) -> list[str]:

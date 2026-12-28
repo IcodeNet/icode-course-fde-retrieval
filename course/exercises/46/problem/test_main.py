@@ -12,6 +12,8 @@ from main import (
     coverage,
     coverage_counts,
     create_council,
+    create_settings,
+    kept_models,
     load_paragraphs,
     retire_model,
     search_active,
@@ -179,6 +181,25 @@ def test_a_document_loaded_after_the_switch_is_found_by_both_models(db, new):
     assert search_active(db, [], "bus lane enforcement", 1) == ["NOT-BUS-001#p1"]
 
 
+def test_a_switch_on_an_empty_index_can_still_be_switched_back(conn):
+    from store import create_store
+
+    create_store(conn)
+    create_settings(conn)
+    switch_model(conn, NEW_MODEL)
+    assert kept_models(conn) == sorted([MODEL, NEW_MODEL])
+    load_paragraphs(conn, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
+    switch_model(conn, MODEL)
+    assert search_active(conn, [], "bus lane enforcement", 1) == ["NOT-BUS-001#p1"]
+
+
+def test_switching_to_the_active_model_keeps_the_previous_one(db, new):
+    backfill(db, NEW_MODEL, new)
+    switch_model(db, NEW_MODEL)
+    switch_model(db, NEW_MODEL)
+    assert db.execute("SELECT value FROM index_settings WHERE key = 'previous_model'").fetchone() == (MODEL,)
+
+
 def test_after_the_backfill_search_uses_the_new_model(db, new):
     backfill(db, NEW_MODEL, new)
     switch_model(db, NEW_MODEL)
@@ -223,3 +244,12 @@ def test_the_old_model_is_retired_after_the_switch(db, new):
     assert count(db, MODEL) == 0 and count(db, NEW_MODEL) == 5
     with pytest.raises(ValueError):
         switch_model(db, MODEL)
+
+
+def test_a_retired_model_gets_no_vectors_of_new_paragraphs(db, new):
+    backfill(db, NEW_MODEL, new)
+    switch_model(db, NEW_MODEL)
+    retire_model(db, MODEL)
+    assert kept_models(db) == [NEW_MODEL]
+    load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
+    assert count(db, MODEL) == 0

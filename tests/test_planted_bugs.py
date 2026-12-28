@@ -906,8 +906,8 @@ PLANTED = [
     (
         "42",
         "a full sync withdraws nothing",
-        '            done.extend(f"delete {document_id}" for document_id in withdraw_missing(conn, source, present, now))\n',
-        "            pass\n",
+        "            withdrawn = withdraw_missing(conn, source, full_present, now)\n",
+        "            withdrawn = []\n",
     ),
     (
         "42",
@@ -937,8 +937,8 @@ PLANTED = [
     (
         "44",
         "a job that keeps failing is never set aside",
-        "        \"AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"\n        \"WHEN j.attempts >= %(max)s THEN 'dead' ELSE 'queued' END, \"",
-        "        \"AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"\n        \"WHEN j.attempts >= %(max)s + 100 THEN 'dead' ELSE 'queued' END, \"",
+        "        \"AND w.source = j.source AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"\n        \"WHEN j.attempts >= %(max)s THEN 'dead' ELSE 'queued' END, \"",
+        "        \"AND w.source = j.source AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"\n        \"WHEN j.attempts >= %(max)s + 100 THEN 'dead' ELSE 'queued' END, \"",
     ),
     (
         "44",
@@ -955,8 +955,8 @@ PLANTED = [
     (
         "44",
         "a waiting job of another kind supersedes a failed one",
-        "\"AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"",
-        "\"AND w.document_id = j.document_id) THEN 'superseded' \"",
+        "\"AND w.source = j.source AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"",
+        "\"AND w.source = j.source AND w.document_id = j.document_id) THEN 'superseded' \"",
     ),
     (
         "44",
@@ -967,8 +967,8 @@ PLANTED = [
     (
         "44",
         "a job is queued at another time than the change",
-        '"INSERT INTO jobs (kind, document_id, priority, run_after, queued_at) VALUES (%s, %s, %s, %s, %s) "',
-        "\"INSERT INTO jobs (kind, document_id, priority, run_after, queued_at) VALUES (%s, %s, %s, %s, %s + interval '1 minute') \"",
+        '"VALUES (%s, %s, %s, %s, %s, %s) "',
+        "\"VALUES (%s, %s, %s, %s, %s, %s + interval '1 minute') \"",
     ),
     (
         "46",
@@ -1026,6 +1026,72 @@ PLANTED = [
         "dead jobs are not reported",
         "\"count(*) FILTER (WHERE kind NOT IN ('delete', 'permissions')) FROM jobs WHERE state = 'dead'\"",
         "\"0 FROM jobs WHERE state = 'dead'\"",
+    ),
+    (
+        "42",
+        "a delete of an item never indexed keeps what is owed for it",
+        '            elif change.kind == "delete":\n                forget_pending(conn, source, change.source_id)\n',
+        '            elif change.kind == "delete":\n                pass\n',
+    ),
+    (
+        "42",
+        "a change that needs no new words keeps the words owed from before",
+        "            else:\n                forget_pending(conn, source, change.source_id)\n        if cursor is not None:",
+        "            else:\n                pass\n        if cursor is not None:",
+    ),
+    (
+        "42",
+        "a full sync keeps what is owed for an item it did not list",
+        '"DELETE FROM pending_content WHERE source = %s AND NOT (source_id = ANY(%s))"',
+        '"SELECT %s, %s"',
+    ),
+    (
+        "42",
+        "words of another revision are stored",
+        "            if fetched.revision != document.revision:\n",
+        "            if False:\n",
+    ),
+    (
+        "44",
+        "a twin queued at the same instant is not retried",
+        "    for attempt in (1, 2):\n",
+        "    for attempt in (2,):\n",
+    ),
+    (
+        "44",
+        "a second refusal of the requeue is swallowed",
+        "            if attempt == 2:\n                raise\n",
+        "            if attempt == 3:\n                raise\n",
+    ),
+    (
+        "44",
+        "a failed job of another source is superseded",
+        "\"AND w.source = j.source AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"",
+        "\"AND w.kind = j.kind AND w.document_id = j.document_id) THEN 'superseded' \"",
+    ),
+    (
+        "44",
+        "a stale job of another source is superseded",
+        '"UPDATE jobs j SET state = CASE WHEN EXISTS (SELECT 1 FROM jobs w WHERE w.source = j.source "\n        "AND w.kind = j.kind',
+        '"UPDATE jobs j SET state = CASE WHEN EXISTS (SELECT 1 FROM jobs w WHERE true "\n        "AND w.kind = j.kind',
+    ),
+    (
+        "46",
+        "a switch forgets the model it replaced",
+        '        for key, value in (("active_model", model), ("previous_model", old)):\n',
+        '        for key, value in (("active_model", model),):\n',
+    ),
+    (
+        "46",
+        "a switch to the active model replaces the previous one",
+        "        if old == model:\n            return\n",
+        "",
+    ),
+    (
+        "46",
+        "a retired model keeps getting vectors",
+        "\"DELETE FROM index_settings WHERE key = 'previous_model' AND value = %s\"",
+        '"SELECT %s"',
     ),
 ]
 

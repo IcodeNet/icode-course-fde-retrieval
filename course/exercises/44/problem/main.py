@@ -9,12 +9,15 @@ import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 from database import Connection, fresh_schema, pglite
 from pydantic import BaseModel, ConfigDict
 
 QUEUE_SQL = """
 CREATE TABLE jobs (
     id bigserial PRIMARY KEY,
+    -- The store the change came from, as in step 4.2's sync_state.
+    source text NOT NULL,
     kind text NOT NULL CHECK (kind IN ('delete', 'permissions', 'content')),
     document_id text NOT NULL,
     priority integer NOT NULL,
@@ -29,9 +32,9 @@ CREATE TABLE jobs (
     claim_token text,
     last_error text
 );
--- At most one waiting job of each kind per document: a second change to the same document while its job waits adds
--- nothing, because the job reads the document as it is when it runs.
-CREATE UNIQUE INDEX one_waiting_job ON jobs (kind, document_id) WHERE state = 'queued';
+-- At most one waiting job of each kind per document of a source: a second change to the same document while its job
+-- waits adds nothing, because the job reads the document as it is when it runs.
+CREATE UNIQUE INDEX one_waiting_job ON jobs (source, kind, document_id) WHERE state = 'queued';
 """
 # Step 4.2's order, as the queue's priority: lower runs first.
 PRIORITY = {"delete": 0, "permissions": 1, "content": 2}
@@ -61,11 +64,26 @@ def create_queue(conn: Connection) -> None:
     conn.execute(QUEUE_SQL)
 
 
-def enqueue(conn: Connection, kind: str, document_id: str, now: datetime) -> bool:
-    """Queue a job to run from `now`, with the priority of its kind, queued at `now`. Return True when a job was added,
-    False when the same kind of job for the same document is already waiting (`ON CONFLICT ... DO NOTHING`, on the
-    partial index). An unknown kind raises KeyError."""
+def enqueue(conn: Connection, kind: str, document_id: str, now: datetime, source: str = "folder") -> bool:
+    """Queue a job from `source` to run from `now`, with the priority of its kind, queued at `now`. Return True when a
+    job was added, False when the same kind of job for the same document of the same source is already waiting
+    (`ON CONFLICT ... DO NOTHING`, on the partial index). An unknown kind raises KeyError."""
     raise NotImplementedError("Not implemented: enqueue")
+
+
+def with_twin_retry(conn: Connection, statement: str, params: dict[str, object]) -> list[tuple[object, ...]]:
+    """Run an UPDATE that may put a job back on the queue, in a savepoint (`with conn.transaction():`), and return its
+    rows. Given. If a twin was queued by another session at the same instant, after the UPDATE checked for one, the
+    unique index refuses the update with UniqueViolation: the savepoint is rolled back and the UPDATE runs once more,
+    with a fresh look at the table, which now sees the twin."""
+    for attempt in (1, 2):
+        try:
+            with conn.transaction():
+                return list(conn.execute(statement, params).fetchall())
+        except psycopg.errors.UniqueViolation:
+            if attempt == 2:
+                raise
+    return []
 
 
 def new_token() -> str:
@@ -101,7 +119,9 @@ def fail(conn: Connection, job: Job, worker: str, error: str, now: datetime) -> 
       from the start, and the queue never holds two of them.
     - "dead" after MAX_ATTEMPTS attempts: set aside for a person, with the error.
     - otherwise "queued" again, due at now + BACKOFF * 2 ** (attempts - 1).
-    Whatever the state, `last_error` keeps the error and the lock is cleared. All in one UPDATE.
+    Whatever the state, `last_error` keeps the error and the lock is cleared. One UPDATE, run by with_twin_retry, so
+    that a twin queued by another session at the same instant is found on the second try. A twin is a job of the
+    same source, kind and document.
     """
     raise NotImplementedError("Not implemented: fail")
 
@@ -110,10 +130,11 @@ def release_stale(conn: Connection, now: datetime) -> int:
     """Put back on the queue, due now, every running job locked before now - LEASE, and return how many were
     released. Its attempt stays counted, so a job that crashes its worker every time still ends up dead.
 
-    A stale job becomes "superseded" instead when a job of the same kind for the same document is waiting, or was
-    claimed after it (a higher id) and is running: that job does the same work. Otherwise, a job that has used all
-    MAX_ATTEMPTS attempts is "dead", set aside for a person with last_error "the worker was lost <attempts> times",
-    because a job that crashes its worker never reaches fail. The claim token is cleared. All in one UPDATE.
+    A stale job becomes "superseded" instead when a job of the same source and kind for the same document is
+    waiting, or was claimed after it (a higher id) and is running: that job does the same work. Otherwise, a job
+    that has used all MAX_ATTEMPTS attempts is "dead", set aside for a person with last_error "the worker was lost
+    <attempts> times", because a job that crashes its worker never reaches fail. The claim token is cleared. One
+    UPDATE, run by with_twin_retry, as in fail.
     """
     raise NotImplementedError("Not implemented: release_stale")
 

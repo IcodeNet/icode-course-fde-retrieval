@@ -58,7 +58,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds the tables (`sync_runs`, `applied_changes`, and step 4.3's `jobs` as far as this step reads it), `Limit`, `record_run`, `record_change`, `record_job`, `minutes` and the council's example `LIMITS`. Write four functions, and read `test_main.py` first:
+`main.py` holds the tables (`sync_runs`, `applied_changes`, and step 4.3's `jobs` table and index exactly as step 4.3 creates them, so the alerts run unchanged on step 4.3's own queue), `Limit`, `record_run`, `record_change`, `record_job`, `minutes` and the council's example `LIMITS`. Write four functions, and read `test_main.py` first:
 
 - `lag_per_source(conn, sources, now)` returns how far behind each source the index is.
 - `change_lag(conn, source, kinds, since, quantile)` returns a percentile of how long changes took to reach search.

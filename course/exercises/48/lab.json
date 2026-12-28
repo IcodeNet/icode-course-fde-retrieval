@@ -4,5 +4,5 @@
   "description": "Show the council how fresh its index is: the lag of each source from the start of its last successful sync, how long deletes and permission changes took to reach search at the 95th percentile, and alerts in plain words when a limit is passed.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement lag_per_source, change_lag and alerts in main.py, then run the tests."
+  "task": "Implement lag_per_source, change_lag, waiting_urgent and alerts in main.py, then run the tests."
 }

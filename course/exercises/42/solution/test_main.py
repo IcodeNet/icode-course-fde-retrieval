@@ -10,6 +10,7 @@ from store import Embedder, create_store, search
 from main import (
     FIRST,
     NEXT,
+    Fetched,
     Report,
     Stored,
     apply_changes,
@@ -219,10 +220,63 @@ def test_when_recording_the_page_fails_neither_the_changes_nor_the_cursor_are_sa
 
 def test_a_full_sync_withdraws_what_it_does_not_list(db):
     full = [upsert(document("POL-WST-002", "1")), upsert(document("NOT-DEPOT-001", "1"))]
-    report = apply_changes(db, "folder", full, load_words, Embedder(), DAY_2, cursor="c9", full=True)
+    present = {"POL-WST-002", "NOT-DEPOT-001"}
+    report = apply_changes(db, "folder", full, load_words, Embedder(), DAY_2, cursor="c9", full_present=present)
     assert report.done == ("delete CAB-2026-11-07-06",)
     assert "CAB-2026-11-07-06#p1" not in search(db, CABINET, SALE, 3)
     assert search(db, [], DEPOT, 3) == ["NOT-DEPOT-001#p1", "POL-WST-002#p1"]
+
+
+def test_a_full_sync_over_two_pages_withdraws_only_what_neither_page_lists(db):
+    page_1 = [upsert(document("POL-WST-002", "1"))]
+    page_2 = [upsert(document("NOT-DEPOT-001", "1"))]
+    present = {"POL-WST-002", "NOT-DEPOT-001"}
+    first = apply_changes(db, "folder", page_1, load_words, Embedder(), DAY_2, cursor="p1")
+    last = apply_changes(db, "folder", page_2, load_words, Embedder(), DAY_2, cursor="c9", full_present=present)
+    assert first.done == () and last.done == ("delete CAB-2026-11-07-06",)
+    assert search(db, [], DEPOT, 3) == ["NOT-DEPOT-001#p1", "POL-WST-002#p1"]
+
+
+def test_a_full_sync_forgets_what_is_owed_for_an_item_it_does_not_list(db):
+    new = upsert(document("POL-NEW-001", "1"))
+    apply_changes(db, "folder", [new], failing("POL-NEW-001"), Embedder(), DAY_2)
+    assert stored_state(db, "folder", "POL-NEW-001") is None
+    present = {"POL-WST-002", "NOT-DEPOT-001", "CAB-2026-11-07-06"}
+    # Nothing is left to load: a row still owed would be tried, and fail, on every later page.
+    nothing = Report(done=(), failed=())
+    assert apply_changes(db, "folder", [], load_words, Embedder(), DAY_2, full_present=present) == nothing
+    assert apply_changes(db, "folder", [], load_words, Embedder(), DAY_2) == nothing
+    assert stored_state(db, "folder", "POL-NEW-001") is None
+
+
+def test_a_delete_of_an_item_never_indexed_forgets_what_is_owed(db):
+    new = upsert(document("POL-NEW-001", "1"))
+    apply_changes(db, "folder", [new], failing("POL-NEW-001"), Embedder(), DAY_2)
+    gone = Change(kind="delete", source_id="POL-NEW-001")
+    assert apply_changes(db, "folder", [gone], load_words, Embedder(), DAY_2) == Report(done=(), failed=())
+    assert stored_state(db, "folder", "POL-NEW-001") is None
+
+
+def test_a_retry_never_installs_a_change_the_store_has_reverted(db):
+    redacted = upsert(document("CAB-2026-11-07-06", "2", "public"))
+    apply_changes(db, "folder", [redacted], failing("CAB-2026-11-07-06"), Embedder(), DAY_2)
+    reverted = upsert(document("CAB-2026-11-07-06", "1", "restricted", ("committee:cabinet", "service:property")))
+    report = apply_changes(db, "folder", [reverted], load_words, Embedder(), DAY_2)
+    assert report.done == ()
+    assert stored_state(db, "folder", "CAB-2026-11-07-06").access.audience == "restricted"
+    assert "CAB-2026-11-07-06#p1" not in search(db, [], SALE, 5)
+
+
+def test_content_of_another_revision_than_the_change_is_never_stored(db):
+    widened = upsert(document("CAB-2026-11-07-06", "2", "public"))
+
+    def newer(doc):
+        fetched = load_words(doc)
+        return Fetched(published_on=fetched.published_on, passages=fetched.passages, revision="3")
+
+    report = apply_changes(db, "folder", [widened], newer, Embedder(), DAY_2)
+    assert report.failed == ("CAB-2026-11-07-06: the store has moved on to another revision",)
+    assert stored_state(db, "folder", "CAB-2026-11-07-06").access.audience == "restricted"
 
 
 def test_an_ordinary_page_withdraws_nothing_it_does_not_list(db):
@@ -239,9 +293,7 @@ def test_an_upsert_then_a_delete_of_one_item_leaves_it_withdrawn(db):
 
 def test_replaying_two_upserts_changes_nothing(db):
     two = [upsert(document("POL-WST-002", "2")), upsert(document("POL-WST-002", "3"))]
-    apply_changes(
-        db, "folder", two, lambda doc: load_words(doc.model_copy(update={"revision": "2"})), Embedder(), DAY_2
-    )
+    apply_changes(db, "folder", two, load_words, Embedder(), DAY_2)
     model = Embedder()
     again = apply_changes(db, "folder", two, load_words, model, DAY_2)
     assert (again.done, model.calls) == ((), [])

@@ -20,9 +20,14 @@ This step applies each page of changes from a connector in the order that keeps 
 
 **Each page is recorded with its cursor, in one transaction.** Deletes, narrowings and the content changes still owed are written together with the store's cursor, in `sync_state`. Either all of it is saved or none of it is: if the index crashes in the middle, it asks again from the old cursor, and step 3.1's at-least-once delivery brings the same changes. Step 3.1 asks for exactly this: the changes and the cursor that follows them are saved together.
 
-**Content is owed until it succeeds.** A content change is recorded in `pending_content`, and done afterwards, one document at a time, each in its own transaction that also takes it off the list. A load that times out stays owed. The next run tries it again, whatever the connector delivers then: with the cursor saved, a folder or Graph connector would never deliver that change again, so it must not depend on being delivered twice. The index keeps the last good version meanwhile. Step 4.3 turns this list into a queue with retries and a limit.
+**Content is owed until it succeeds.** A content change is recorded in `pending_content`, and done afterwards, one document at a time, each in its own transaction that also takes it off the list. A load that times out stays owed. The next run tries it again, whatever the connector delivers then: with the cursor saved, a folder or Graph connector would never deliver that change again, so it must not depend on being delivered twice. The index keeps the last good version meanwhile. Two rules keep what is owed from doing harm later:
 
-**A full sync withdraws what it does not list.** When a cursor has expired, the connector raises `ResyncRequired` and the caller runs a full sync, `changes(None)`. A full sync lists what exists, so a paper deleted while the cursor was unusable is simply missing from it. With `full=True`, every document of that store that the index holds and the full sync does not list is withdrawn, in the same transaction. That is the "compared with the index, deletes included" that Module 3 promises. A full sync on a schedule, each night, is also the safety net for changes the feed does not promise to deliver, such as a permission change on a SharePoint folder (step 3.2).
+- **The latest delivered state wins.** When a later page delivers the same item again, what is owed is replaced by the new change, or forgotten when the index already holds what the store now reports. So a widening that failed, followed by the store reverting the paper to restricted, is never installed afterwards. A delete forgets what is owed for its item, whether or not the index ever held the item.
+- **The words must be the words of the change.** A connector such as step 3.1's returns an item's content as it is *now*, which can be newer than the change being applied: newer, restricted words installed under the change's older, wider access would leak them. So the loader returns the revision it actually fetched, and the content is stored only when that is the change's revision. Otherwise it stays owed until the next page brings the newer change.
+
+Step 4.3 turns this list into a queue with retries and a limit.
+
+**A full sync withdraws what it does not list.** When a cursor has expired, the connector raises `ResyncRequired` and the caller runs a full sync, `changes(None)`. A full sync lists what exists, so a paper deleted while the cursor was unusable is simply missing from it. A full sync can take several pages, so the caller gathers the source ids of every page and passes them, as `full_present`, with the last one; every document of that store that the index holds and the full sync does not list is then withdrawn, and anything owed for such an item is forgotten, in the same transaction as that last page. Passing only one page's ids would withdraw the documents of all the other pages. That is the "compared with the index, deletes included" that Module 3 promises. A full sync on a schedule, each night, is also the safety net for changes the feed does not promise to deliver, such as a permission change on a SharePoint folder (step 3.2).
 
 **Tombstones.** A withdrawn document keeps its row, its versions and its paragraphs, with `withdrawn_at` set: a *tombstone*, the record that the document existed, what it said and when it left. An answer given last week that cited it can still be checked. Its id is never given to another document. How long tombstones are kept is the council's records-retention decision.
 
@@ -81,12 +86,12 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds the tables `sync_state` and `pending_content` (`create_sync_tables`), `Stored` and `stored_state`, what the index holds for an item; `store_content`, step 4.1's careful load of a version, given; `saved_cursor` and `save_cursor`; `apply_delete`, `apply_permissions` and `withdraw_missing`; and the invented deliveries `FIRST` and `NEXT` with `load_words`, the connector's content. Write four functions, and read `test_main.py` first:
+`main.py` holds the tables `sync_state` and `pending_content` (`create_sync_tables`), `Stored` and `stored_state`, what the index holds for an item; `store_content`, step 4.1's careful load of a version, given; `saved_cursor` and `save_cursor`; `Fetched`, what a content load brings; `apply_delete`, `apply_permissions`, `forget_pending` and `withdraw_missing`; and the invented deliveries `FIRST` and `NEXT` with `load_words`, the connector's content. Write four functions, and read `test_main.py` first:
 
 - `coalesce(changes)` keeps the last change of each item.
 - `narrows(old, new)` says whether a change of access only takes people away.
 - `steps_for(change, stored)` returns the steps a change takes.
-- `apply_changes(conn, source, changes, load_content, embed, now, cursor, full)` records the page and its cursor in one transaction, then does the content owed.
+- `apply_changes(conn, source, changes, load_content, embed, now, cursor, full_present)` records the page and its cursor in one transaction, then does the content owed, storing only words of the change's own revision.
 
 Press **Run tests**. Red at the start is normal.
 
