@@ -211,6 +211,7 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
          access_from_permissions with GROUP_MAP, and an upsert of SourceDocument(source="sharepoint", source_id=<item
          id>, document_id and title from NAME, revision=revision_of(<its eTag>, access), content_type=<its file's
          mimeType>, access). Its unmapped permissions, if any, go in `unmapped` under the item id.
+    3. `duplicates` is duplicate_ids(changes) (given): the council ids that more than one item claims.
     """
     raise NotImplementedError("Not implemented: sync")
 

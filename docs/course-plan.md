@@ -78,42 +78,42 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 0.1 | `01` | Start here: the goal, the terms and the path | `may_see`, `visible` and `explain`: the council's three audiences, deny by default, reasons that never quote a title |
-| 0.2 | `02` | The demo that passed and the pilot that failed | `audit_run`, `audit` and `summary` over `pilot.json`: two leaks, two stale passages, two misses and two unsupported citations, each named by id |
-| 0.3 | `09` | Recap: what we learned | |
+| 0.1 | `01` | [Start here: the goal, the terms and the path](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/01/README.md) | `may_see`, `visible` and `explain`: the council's three audiences, deny by default, reasons that never quote a title |
+| 0.2 | `02` | [The demo that passed and the pilot that failed](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/02/README.md) | `audit_run`, `audit` and `summary` over `pilot.json`: two leaks, two stale passages, two misses and two unsupported citations, each named by id |
+| 0.3 | `09` | [Recap: what we learned](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/09/README.md) | |
 
 ### Module 1 · PostgreSQL and pgvector as the store (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
-| 1.1 | `10` | A database on your laptop | A connection from settings, and a check of the server version and of pgvector, the same against PGlite and a full server | psycopg 3, pydantic-settings; PGlite (npm) |
-| 1.2 | `12` | A schema for passages you can cite | Numbered migrations applied once; constraints that refuse a passage with no anchor or version | psycopg |
-| 1.3 | `14` | Loading in transactions | A loader that writes a document version whole or not at all, and upserts | psycopg |
-| 1.4 | `16` | Vectors in pgvector | A `vector(384)` column sized for `all-minilm:22m`, the model's name beside each vector, and nearest-passage queries | pgvector (Python), numpy |
-| 1.5 | `18` | Exact or approximate | An HNSW index, and a measure of its recall against an exact scan as `ef_search` changes | pgvector |
-| 1.6 | `19` | Recap | | |
+| 1.1 | `10` | [A database on your laptop](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/10/README.md) | A connection from settings, and a check of the server version and of pgvector, the same against PGlite and a full server | psycopg 3, pydantic-settings; PGlite (npm) |
+| 1.2 | `12` | [A schema for passages you can cite](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/12/README.md) | Numbered migrations applied once; constraints that refuse a passage with no anchor or version | psycopg |
+| 1.3 | `14` | [Loading in transactions](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/14/README.md) | A loader that writes a document version whole or not at all, and upserts | psycopg |
+| 1.4 | `16` | [Vectors in pgvector](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/16/README.md) | A `vector(384)` column sized for `all-minilm:22m`, the model's name beside each vector, and nearest-passage queries | pgvector (Python), numpy |
+| 1.5 | `18` | [Exact or approximate](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/18/README.md) | An HNSW index, and a measure of its recall against an exact scan as `ef_search` changes | pgvector |
+| 1.6 | `19` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/19/README.md) | | |
 
 ### Module 2 · Who may see what (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
-| 2.1 | `20` | The access model as tables | Groups, memberships and audiences, and a SQL function that says who may see a document | psycopg |
-| 2.2 | `22` | The filter inside the query | A vector search whose permission filter is in the same query, and a test that filtering afterwards loses results and leaks counts | pgvector |
-| 2.3 | `24` | Row-level security, the second lock | A search role and policies, and tests that a query with no filter still returns nothing a resident may not see | psycopg |
-| 2.4 | `26` | One request, one identity, one pooled connection | `SET LOCAL` of the person's groups per transaction from a pool, groups from a verified token, and a test that the next request does not inherit them | psycopg_pool, PyJWT |
-| 2.5 | `28` | Leaks around the passage | Results, counts, titles and cache keys that reveal nothing outside the person's audience | |
-| 2.6 | `29` | Recap | | |
+| 2.1 | `20` | [The access model as tables](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/20/README.md) | Groups, memberships and audiences, and a SQL function that says who may see a document | psycopg |
+| 2.2 | `22` | [The filter inside the query](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/22/README.md) | A vector search whose permission filter is in the same query, and a test that filtering afterwards loses results and leaks counts | pgvector |
+| 2.3 | `24` | [Row-level security, the second lock](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/24/README.md) | A search role and policies, and tests that a query with no filter still returns nothing a resident may not see | psycopg |
+| 2.4 | `26` | [One request, one identity, one pooled connection](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/26/README.md) | `SET LOCAL` of the person's groups per transaction from a pool, groups from a verified token, and a test that the next request does not inherit them | psycopg_pool, PyJWT |
+| 2.5 | `28` | [Leaks around the passage](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/28/README.md) | Results, counts, titles and cache keys that reveal nothing outside the person's audience | |
+| 2.6 | `29` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/29/README.md) | | |
 
 ### Module 3 · Connectors to the customer's document stores (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
-| 3.1 | `30` | A connector contract | A `Protocol` and contract tests, held by a connector over a folder of files | |
-| 3.2 | `32` | SharePoint through Microsoft Graph | A delta-query connector played by recorded Graph responses: pages, the delta link, deleted items, 429 with Retry-After, permissions to groups | httpx |
-| 3.3 | `34` | The committee system's export | A connector for meetings and agenda items, with exempt items restricted until the exemption ends | |
-| 3.4 | `36` | From PDF and Word to cited paragraphs | Paragraphs with anchors from invented PDF and Word papers | pypdf, python-docx |
-| 3.5 | `38` | What arrives is untrusted | Checks at ingestion that refuse, flag or mark what a connector brings | |
-| 3.6 | `39` | Recap | | |
+| 3.1 | `30` | [A connector contract](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/30/README.md) | A `Protocol` and contract tests, held by a connector over a folder of files | |
+| 3.2 | `32` | [SharePoint through Microsoft Graph](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/32/README.md) | A delta-query connector played by recorded Graph responses: pages, the delta link, deleted items, 429 with Retry-After, permissions to groups | httpx |
+| 3.3 | `34` | [The committee system's export](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/34/README.md) | A connector for meetings and agenda items, with exempt items restricted until the exemption ends | |
+| 3.4 | `36` | [From PDF and Word to cited paragraphs](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/36/README.md) | Paragraphs with anchors from invented PDF and Word papers | pypdf, python-docx |
+| 3.5 | `38` | [What arrives is untrusted](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/38/README.md) | Checks at ingestion that refuse, flag or mark what a connector brings | |
+| 3.6 | `39` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/39/README.md) | | |
 
 ### Module 4 · Keeping the index fresh (coming soon)
 
@@ -193,6 +193,7 @@ Read on 27 December 2026 from the official pages, through the Microsoft Learn do
 - [python-docx's document objects](https://python-docx.readthedocs.io/en/latest/api/document.html): `Document` takes a path or a file-like object, `paragraphs` leaves out tables. Run with python-docx 1.2.0: `iter_inner_content()` gives paragraphs and tables in body order, and a section header's text is not in the body.
 - HMRC's [NIM39110](https://www.gov.uk/hmrc-internal-manuals/national-insurance-manual/nim39110): two letters, six digits and a final A to D; `QQ 12 34 56 A` is the manual's example and not a real number. Ofcom's page "Numbers for drama" (on ofcom.org.uk, which answers automated link checks with HTTP 403, so it is not linked): 01632 960000 to 960999 and 07700 900000 to 900999.
 - Microsoft Learn, [best practices for discovering files and detecting changes at scale](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/scan-guidance): SharePoint throttles with 429 or 503, and apps must wait the Retry-After time before calling back; the delta response includes only items with direct changes to their content or metadata, and their parent hierarchy.
+- Unicode's Default_Ignorable_Code_Point ranges in step 3.5's `IGNORABLE` were generated on 28 December 2026 with the `regex` package's `\p{Default_Ignorable_Code_Point}` (regex 2026.12.31), in a scratch environment: 4,174 code points in 17 ranges. unicode.org could not be reached from the sandbox.
 - Not verified: the exact JSON body of Graph's `410 Gone` (the code reads only the status and the `Location` header); whether a permission change on a folder brings every file under it into the feed (so step 3.2 recommends a nightly full sync compared with the index); and whether the list-permissions endpoint pages its results (the connector follows `@odata.nextLink` if it does).
 
 ## Decisions
