@@ -201,6 +201,11 @@ Read on 27 December 2026 from the official pages, through the Microsoft Learn do
 - `FOR UPDATE SKIP LOCKED` in one `UPDATE ... WHERE id = (SELECT ... LIMIT 1)` on one connection, a partial unique index and `ON CONFLICT ... WHERE ... DO NOTHING` run on PGlite 0.6.4 (PostgreSQL 19.0). Run on 28 December 2026 in this sandbox.
 - Step 4.3's two-worker test passed on PostgreSQL 16 with pgvector 0.8.1 (a local server started from the system's packages, not Docker): the second worker skipped the row the first held in an open transaction, and got the other job.
 - [pgvector's README](https://github.com/pgvector/pgvector), Filtering: with approximate indexes, filtering is applied after the index is scanned; for a filter on a few values, a partial index (`CREATE INDEX ... USING hnsw (...) WHERE (...)`).
+- Every test of Module 4 that needs separate sessions passed on PostgreSQL 16 with pgvector 0.8.1 (28 December 2026), and each skips on PGlite with the reason:
+  - step 4.1, `test_a_second_writer_waits_for_the_first`: a second writer of one document waits at the row lock, never plans early, and then stores the next version with every hash and vector matching its words;
+  - step 4.2, `test_a_withdrawal_waiting_for_a_publication_withdraws_what_was_published`, `test_a_delete_is_not_held_up_by_a_slow_model` and `test_two_stores_publishing_one_new_id_at_once_do_not_both_succeed`: the plan is made under the source's lock, the model is never called under it, and the second of two stores publishing one new id is refused;
+  - step 4.3, `test_two_workers_never_claim_the_same_job`, `test_a_twin_queued_while_fail_runs_supersedes_it`, `test_a_twin_queued_while_release_stale_runs_supersedes_the_stale_job` and `test_a_second_reaper_never_revokes_a_fresh_claim`;
+  - step 4.4, `test_a_switch_waits_while_its_model_is_retired`: with SHARE ROW EXCLUSIVE a switch waits for a retirement of its model; with SHARE, which does not conflict with itself, the same test fails, and the switch would leave the active model with no vectors.
 - PostgreSQL's `percentile_cont` interpolates: for 3, 4, 5, 6 and 41 minutes the 0.95 quantile is 34 minutes, as step 4.5's test checks on PGlite.
 
 ## Decisions
