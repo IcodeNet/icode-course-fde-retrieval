@@ -103,6 +103,10 @@ def new_token() -> str:
     return secrets.token_hex(8)
 
 
+class DocumentIdTaken(ValueError):
+    """Another store already has a document with this id: two stores never share one document id."""
+
+
 def current_hashes(conn: Connection, document_id: str) -> dict[str, str]:
     """The current version's paragraphs that have a vector of MODEL: anchor to body_hash. Given."""
     rows = conn.execute(
@@ -125,6 +129,7 @@ def store_content(
     take turns and never pair one version's words with another's vectors. Check that the owed row is still there
     with the same revision and token, and that the current version's hashes are those the embedding was planned
     against: if a withdrawal, a newer change or another version came meanwhile, store nothing and return False.
+    When the document id is already another store's item, raise DocumentIdTaken and store nothing.
     Otherwise insert or update the document row (title, access, revision, no longer withdrawn), store the new
     version, with the vectors of unchanged paragraphs copied and the others from the embedding, make it current,
     take the document off pending_content, and return True. The access goes in with the words, so a widened audience
@@ -143,6 +148,9 @@ def store_content(
         ).fetchone()
         if owed is None or tuple(owed) != (doc.revision, token):
             return False
+        owner = conn.execute("SELECT source, source_id FROM documents WHERE id = %s", (doc.document_id,)).fetchone()
+        if owner is not None and tuple(owner) != (doc.source, doc.source_id):
+            raise DocumentIdTaken(f"{doc.document_id} belongs to {owner[0]} item {owner[1]}")
         if current_hashes(conn, doc.document_id) != planned:
             return False
         conn.execute(

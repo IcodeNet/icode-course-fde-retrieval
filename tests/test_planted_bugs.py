@@ -1180,6 +1180,24 @@ PLANTED = [
         "        if model == active_model(conn):\n",
         "    with conn.transaction():\n        if model == active_model(conn):\n",
     ),
+    (
+        "42",
+        "another store's document id is overwritten",
+        "        if owner is not None and tuple(owner) != (doc.source, doc.source_id):\n",
+        "        if False:\n",
+    ),
+    (
+        "46",
+        "a model with an unfinished backfill is retired",
+        '        if conn.execute("SELECT 1 FROM backfills WHERE model = %s", (model,)).fetchone() is not None:\n',
+        "        if False:\n",
+    ),
+    (
+        "46",
+        "a finished backfill still counts as unfinished",
+        '                conn.execute("DELETE FROM backfills WHERE model = %s", (model,))\n                break\n',
+        "                break\n",
+    ),
 ]
 
 

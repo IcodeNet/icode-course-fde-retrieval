@@ -16,7 +16,9 @@ This step changes the model the way production teams change a database: the new 
 
 **A switch back.** The old vectors are still there, so switching back is the same call with the old model, and is instant. The switch also records the model it replaced, as the setting `previous_model`, and the given `kept_models` counts it. Without that, a switch on an index that holds no vectors yet would leave nothing that names the old model, the first documents loaded after it would get vectors of the new model only, and the switch back would find none of them. That is what makes the switch safe to try: run Module 7's golden set on the new model, and if the scores per audience drop, switch back while you find out why.
 
-**Retire the old model last.** With two models, an HNSW index over every row holds both, and the model in the `WHERE` clause is one more filter applied after the index is scanned, which [pgvector's README](https://github.com/pgvector/pgvector) warns can return fewer rows (step 1.5). Its advice for a filter on a few values is a partial index: `CREATE INDEX ... USING hnsw (embedding vector_cosine_ops) WHERE (model = 'acme-hash-384-v2')`, one per model. The old model's vectors cost a backfill's worth of time to recreate. Retire them only when nobody will switch back, and only after every search that began before the switch has finished: a search that read the old setting still uses the old model, and its vectors must be there until it ends. The active model can never be retired. `retire_model` takes the same SHARE lock as the switch, first: a loader that chose its models before the retirement commits first, and its vectors of the old model go with the rest, so the old model cannot come back through `kept_models`.
+**Retire the old model last.** With two models, an HNSW index over every row holds both, and the model in the `WHERE` clause is one more filter applied after the index is scanned, which [pgvector's README](https://github.com/pgvector/pgvector) warns can return fewer rows (step 1.5). Its advice for a filter on a few values is a partial index: `CREATE INDEX ... USING hnsw (embedding vector_cosine_ops) WHERE (model = 'acme-hash-384-v2')`, one per model. The old model's vectors cost a backfill's worth of time to recreate. Retire them only when nobody will switch back, and only after every search that began before the switch has finished: a search that read the old setting still uses the old model, and its vectors must be there until it ends. The active model can never be retired. `retire_model` takes the same SHARE lock as the switch, first: a loader that chose its models before the retirement commits first, and its vectors of the old model go with the rest, so the old model cannot come back through `kept_models`. Before a retirement, the operator cancels the model's backfill and waits for its workers to stop, then retires, then checks that no vector of the model is left (`SELECT count(*) FROM passage_embeddings WHERE model = ...`). `backfill` records itself in the `backfills` table while it is unfinished, running or stopped part way, and `retire_model` refuses a model that has a row there; the given `cancel_backfill` takes it away once the workers have stopped.
+
+**What this design does not cover.** The locks keep loaders, switches and retirements apart, and the checks refuse a retirement that a backfill would undo. They do not protect against operator mistakes during a model change: a backfill started again by hand after its cancellation, a retirement of the model that a rollback still needs, or a loader written for one model only (steps 4.1 and 4.2 until they write every kept model). The procedure above, run from a checklist, is what covers those.
 
 ## Check questions
 
@@ -58,13 +60,13 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds `NEW_MODEL` and `SALTS` (which stand-in each model is), the settings table, `load_paragraphs` and `create_council`, which load three public documents with vectors of the first model, and `search_active`, which searches with the active model. Write five functions, and read `test_main.py` first:
+`main.py` holds `NEW_MODEL` and `SALTS` (which stand-in each model is), the settings and backfills tables, `cancel_backfill`, `load_paragraphs` and `create_council`, which load three public documents with vectors of the first model, and `search_active`, which searches with the active model. Write five functions, and read `test_main.py` first:
 
 - `active_model(conn)` returns the model search uses.
 - `coverage_counts(conn, model)` returns how many current paragraphs have a vector of the model, and how many there are (`coverage`, given, turns them into a share).
-- `backfill(conn, model, embed, batch_size, max_batches)` fills in the missing vectors, a batch at a time.
+- `backfill(conn, model, embed, batch_size, max_batches)` fills in the missing vectors, a batch at a time, and records itself in `backfills` until nothing is left.
 - `switch_model(conn, model)` changes the active model, only at full coverage, says the percentage from whole counts, and records the model it replaced as `previous_model`.
-- `retire_model(conn, model)` deletes a model's vectors, never the active model's, and its `previous_model` setting.
+- `retire_model(conn, model)` deletes a model's vectors, never the active model's nor one with an unfinished backfill, and its `previous_model` setting.
 
 Press **Run tests**. Red at the start is normal.
 

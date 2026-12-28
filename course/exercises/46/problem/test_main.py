@@ -9,6 +9,7 @@ from main import (
     SALTS,
     active_model,
     backfill,
+    cancel_backfill,
     coverage,
     coverage_counts,
     create_council,
@@ -292,3 +293,20 @@ def test_a_retirement_locks_out_loaders_first(db, new, monkeypatch):
     retire_model(db, MODEL)
     assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
     assert count(db, MODEL) == 0
+
+
+def test_a_model_with_an_unfinished_backfill_is_not_retired(db, new):
+    backfill(db, NEW_MODEL, new, batch_size=2, max_batches=1)
+    with pytest.raises(ValueError, match="acme-hash-384-v2 has a backfill that has not finished: cancel it first"):
+        retire_model(db, NEW_MODEL)
+    assert count(db, NEW_MODEL) == 2
+    cancel_backfill(db, NEW_MODEL)
+    assert retire_model(db, NEW_MODEL) == 2
+    assert count(db, NEW_MODEL) == 0
+
+
+def test_a_finished_backfill_lets_the_model_be_retired_later(db, new):
+    backfill(db, NEW_MODEL, new)
+    assert db.execute("SELECT count(*) FROM backfills").fetchone() == (0,)
+    switch_model(db, NEW_MODEL)
+    assert retire_model(db, MODEL) == 5

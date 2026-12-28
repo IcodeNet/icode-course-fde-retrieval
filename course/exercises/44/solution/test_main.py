@@ -397,7 +397,7 @@ def test_a_failure_backs_off_from_the_time_it_failed(db):
 
 def test_a_second_reaper_never_revokes_a_fresh_claim(server_url):
     # Session a releases a stale job and a worker claims it again, in one open transaction; b's release_stale, at the
-    # same moment, waits for the row. When a commits, the row is a fresh claim: b must leave it alone.
+    # same moment, skips the row a holds, and the fresh claim is left alone.
     with psycopg.connect(server_url, autocommit=True) as a, psycopg.connect(server_url, autocommit=True) as b:
         schema = f"queue_{datetime.now().strftime('%H%M%S%f')}"
         a.execute(f"CREATE SCHEMA {schema}")
@@ -415,9 +415,10 @@ def test_a_second_reaper_never_revokes_a_fresh_claim(server_url):
                 assert fresh is not None
                 reaper = threading.Thread(target=lambda: result.append(release_stale(b, later)))
                 reaper.start()
-                time.sleep(0.5)
-            reaper.join(timeout=10)
-            assert result == [0]
+                # Still inside a's transaction: b skips the row a holds, and returns at once.
+                reaper.join(timeout=10)
+                assert not reaper.is_alive()
+                assert result == [0]
             assert a.execute("SELECT state, locked_by, claim_token FROM jobs").fetchone() == (
                 "running",
                 "w2",

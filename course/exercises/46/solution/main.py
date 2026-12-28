@@ -23,12 +23,21 @@ CREATE TABLE index_settings (
     key text PRIMARY KEY,
     value text NOT NULL
 );
+-- The models with a backfill that has started and not finished: running now, or stopped part way.
+CREATE TABLE backfills (
+    model text PRIMARY KEY
+);
 """
 
 
 def create_settings(conn: Connection) -> None:
     """Create the settings table. Given."""
     conn.execute(SETTINGS_SQL)
+
+
+def cancel_backfill(conn: Connection, model: str) -> None:
+    """Record that the operator has cancelled the model's backfill and stopped its workers. Given."""
+    conn.execute("DELETE FROM backfills WHERE model = %s", (model,))
 
 
 def kept_models(conn: Connection) -> list[str]:
@@ -102,7 +111,10 @@ def backfill(conn: Connection, model: str, embed: Embed, batch_size: int = 50, m
     with their texts, and their vectors stored, in one transaction per batch. It stops when nothing is left, or after
     `max_batches` batches. Each batch commits on its own, so a backfill that stops part way keeps what it did, and the
     next run carries on from there without embedding anything twice. Search goes on using the active model all along.
+    It records `model` in the backfills table when it starts (`ON CONFLICT DO NOTHING`), and deletes that row in the
+    transaction that finds nothing left, so a backfill stopped part way still counts as unfinished.
     """
+    conn.execute("INSERT INTO backfills VALUES (%s) ON CONFLICT DO NOTHING", (model,))
     done = batches = 0
     while max_batches is None or batches < max_batches:
         with conn.transaction():
@@ -115,6 +127,7 @@ def backfill(conn: Connection, model: str, embed: Embed, batch_size: int = 50, m
                 (model, batch_size),
             ).fetchall()
             if not rows:
+                conn.execute("DELETE FROM backfills WHERE model = %s", (model,))
                 break
             vectors = embed([str(body) for *_, body in rows])
             with conn.cursor() as cursor:
@@ -158,13 +171,17 @@ def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
     ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
     is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
-    getting vectors of it. Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE MODE`: a
+    getting vectors of it. A model with an unfinished backfill (a row in backfills) is refused too, so that no
+    backfill writes its vectors back: ValueError("<model> has a backfill that has not finished: cancel it first").
+    Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE MODE`: a
     loader that read the kept models before the retirement commits first, and its vectors of the old model are
     deleted with the rest; a loader that starts during it waits, and reads the kept models without the old one."""
     with conn.transaction():
         conn.execute("LOCK TABLE passages IN SHARE MODE")
         if model == active_model(conn):
             raise ValueError(f"{model} is the active model")
+        if conn.execute("SELECT 1 FROM backfills WHERE model = %s", (model,)).fetchone() is not None:
+            raise ValueError(f"{model} has a backfill that has not finished: cancel it first")
         conn.execute("DELETE FROM index_settings WHERE key = 'previous_model' AND value = %s", (model,))
         return conn.execute("DELETE FROM passage_embeddings WHERE model = %s", (model,)).rowcount
 

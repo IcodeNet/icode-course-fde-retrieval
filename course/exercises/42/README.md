@@ -34,6 +34,10 @@ Step 4.3 turns this list into a queue with retries and a limit.
 
 **What "within the agreed time" means.** The council agrees a time within which a withdrawn paper or a narrowed audience must be out of search: for the SharePoint library, for example, 15 minutes after the change. The index can only meet it if the connector runs often enough and these steps never wait behind content. Step 4.3 puts the work on a queue with urgent jobs at the front, and step 4.5 measures the delay, and alerts on what is still waiting.
 
+**One document id, one store.** The index keys documents by their id, so two stores that give the same id would overwrite each other's title, audience and words. `store_content` checks, in the transaction that publishes, that an existing document with that id belongs to the same store and item, and otherwise refuses with the named error `DocumentIdTaken`: the change is reported as failed, stays owed, and needs a person, because only the council can say which store's id is wrong.
+
+**What this design does not cover.** The locks and checks above make one store's changes safe against each other, and keep two stores from sharing an id. They do not order the writes of different stores to related documents, for example a committee paper and the policy it amends, delivered by two connectors at once; they do not stop an operator who runs a connector by hand with an old cursor; and the content check is only as good as a connector that reads the bytes, the revision and the access in one read (step 3.1). A production team writes these down as operating rules and watches for them with step 4.5's alerts, rather than adding more locks.
+
 ## Check questions
 
 ```question
@@ -87,7 +91,7 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds the tables `sync_state` and `pending_content` (`create_sync_tables`), `Stored` and `stored_state`, what the index holds for an item; `store_content`, step 4.1's careful load of a version, given; `saved_cursor` and `save_cursor`; `lock_source` and `new_token`; `Fetched`, what a content load brings; `apply_delete`, `apply_permissions`, `forget_pending` and `withdraw_missing`; and the invented deliveries `FIRST` and `NEXT` with `load_words`, the connector's content. Write four functions, and read `test_main.py` first:
+`main.py` holds the tables `sync_state` and `pending_content` (`create_sync_tables`), `Stored` and `stored_state`, what the index holds for an item; `store_content`, step 4.1's careful load of a version, given; `saved_cursor` and `save_cursor`; `lock_source` and `new_token`; `DocumentIdTaken`; `Fetched`, what a content load brings; `apply_delete`, `apply_permissions`, `forget_pending` and `withdraw_missing`; and the invented deliveries `FIRST` and `NEXT` with `load_words`, the connector's content. Write four functions, and read `test_main.py` first:
 
 - `coalesce(changes)` keeps the last change of each item.
 - `narrows(old, new)` says whether a change of access only takes people away.

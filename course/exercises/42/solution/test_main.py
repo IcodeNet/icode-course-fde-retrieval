@@ -16,6 +16,7 @@ from store import Embedder, Passage, create_store, search
 from main import (
     FIRST,
     NEXT,
+    DocumentIdTaken,
     Fetched,
     Report,
     Stored,
@@ -575,3 +576,24 @@ def test_a_delete_is_not_held_up_by_a_slow_model(server_url):
         # a's load is no longer what is owed: it stores nothing, and revision 2 is stored once.
         assert loaded[0].failed == ("POL-WST-002: withdrawn or replaced while its words loaded",)
         assert a.execute("SELECT count(*) FROM document_versions WHERE document_id = 'POL-WST-002'").fetchone() == (2,)
+
+
+def test_a_document_id_of_another_store_is_refused(db):
+    # Two stores never share one document id: the second is refused by name, and the first stays as it was.
+    other = SourceDocument(
+        source="committee",
+        source_id="X-9",
+        document_id="POL-WST-002",
+        title="Another paper",
+        revision="1",
+        content_type="text/plain",
+        access=OFFICERS,
+    )
+    report = apply_changes(db, "committee", [upsert(other)], load_words, Embedder(), DAY_2)
+    assert report.failed == ("POL-WST-002: DocumentIdTaken",)
+    assert db.execute("SELECT source, title, audience FROM documents WHERE id = 'POL-WST-002'").fetchone() == (
+        "folder",
+        "Invented paper POL-WST-002",
+        "public",
+    )
+    assert DocumentIdTaken.__mro__[1] is ValueError
