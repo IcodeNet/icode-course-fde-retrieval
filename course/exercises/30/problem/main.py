@@ -131,6 +131,12 @@ class FolderConnector:
         return (self.folder / f"{source_id}.txt").read_bytes()
 
 
+def present(changes: list[Change]) -> set[str]:
+    """The source ids whose last change in `changes` is an upsert: the documents a sync leaves in place. Given."""
+    last = {change.source_id: change.kind for change in changes}
+    return {source_id for source_id, kind in last.items() if kind == "upsert"}
+
+
 def contract_problems(connector: Connector, max_pages: int = MAX_PAGES) -> list[str]:
     """Run a connector through the contract, against a store that does not change meanwhile, and return the problems
     found, in the order below. An empty list means the connector keeps the contract.
@@ -144,7 +150,8 @@ def contract_problems(connector: Connector, max_pages: int = MAX_PAGES) -> list[
        deleted is not read. Each id is checked once, in the order of its first appearance.
     4. Asking again with the last page's cursor gives no changes: "the last cursor gives <n> changes again".
     5. A second full sync ends within `max_pages` pages too ("the second full sync does not end within <max_pages>
-       pages") and gives the same source ids ("a second full sync gives other documents").
+       pages") and gives the same documents ("a second full sync gives other documents"): the same source ids whose
+       last change is an upsert (present). An item upserted and then deleted within a sync is not a document.
     6. A cursor from elsewhere (FOREIGN_CURSOR) raises ResyncRequired: "a foreign cursor gives changes" when it
        returns, "a foreign cursor raises <class name>" when it raises something else.
     """

@@ -233,6 +233,9 @@ class GraphConnector:
 
     def __init__(self, client: httpx.Client, sleep: Callable[[float], None]) -> None:
         self.client, self.sleep = client, sleep
+        # The last sync's whole result, for the records manager's report: unmapped grants, skipped names and
+        # duplicate council ids. The contract's Batch carries only the changes.
+        self.report: SyncResult | None = None
 
     def changes(self, cursor: str | None) -> Batch:
         fingerprint = map_hash(GROUP_MAP)
@@ -244,6 +247,7 @@ class GraphConnector:
             if not is_delta_link(link):
                 raise ResyncRequired("the cursor is not a delta link of this library")
         result = sync(self.client, link, self.sleep)
+        self.report = result
         return Batch(changes=result.changes, cursor=f"{fingerprint} {result.delta_link}", more=False)
 
     def content(self, source_id: str) -> bytes:

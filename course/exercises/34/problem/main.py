@@ -7,6 +7,7 @@ the public agenda says, and which exemptions end soon.
 
 import hashlib
 import json
+from collections import Counter
 from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
@@ -73,7 +74,7 @@ class Export(Frozen):
     def _one_id_one_document(self) -> Self:
         ids = [f"{meeting.id}-AGENDA" for meeting in self.meetings]
         ids += [paper.id for meeting in self.meetings for item in meeting.items for paper in item.papers]
-        repeated = sorted({i for i in ids if ids.count(i) > 1})
+        repeated = sorted(i for i, n in Counter(ids).items() if n > 1)
         if repeated:
             raise ValueError(f"ids used more than once: {', '.join(repeated)}")
         return self

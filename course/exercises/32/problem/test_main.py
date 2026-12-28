@@ -355,6 +355,17 @@ def test_the_connector_gives_one_batch_with_the_map_and_the_delta_link_as_cursor
     assert len(batch.changes) == 5
 
 
+def test_the_connector_keeps_the_last_sync_report_for_the_records_manager():
+    transport, _ = recorded("first")
+    with graph_client(transport) as client:
+        connector = GraphConnector(client, Clock())
+        assert connector.report is None
+        connector.changes(None)
+    assert connector.report is not None
+    assert connector.report.unmapped[PROP] == ("perm-prop-3: group 6f1c2a10-7c1e-4b55-9d6a-5d0a000000ff",)
+    assert connector.report.skipped == (f"{NOTES}: the name does not start with a council document id",)
+
+
 def test_a_cursor_made_under_another_group_map_asks_for_a_resync(monkeypatch):
     import main
 
