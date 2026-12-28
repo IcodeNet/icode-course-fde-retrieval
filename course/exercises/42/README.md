@@ -2,77 +2,96 @@
 
 ## Concept
 
-Step 4.1 made a new version cheap. But not every change is a new version. The council withdraws a Cabinet paper; a depot notice published by mistake is narrowed to the property service. Those two changes matter more than any new wording, because until they reach the index, search shows people what they may no longer see. If they wait in line behind a slow PDF or a model that times out, every minute is a leak.
+Step 4.1 made a new version cheap. But not every change is a new version. The council withdraws a Cabinet paper; a depot notice published by mistake is narrowed to the property service. Those changes matter more than any new wording, because until they reach the index, search shows people what they may no longer see. If they wait in line behind a slow PDF or a model that times out, every minute is a leak.
 
-This step applies a batch of changes from a connector in the order that keeps people safe: deletes, then permission changes, then content.
+This step applies each page of changes from a connector in the order that keeps people safe, and makes sure that no change is ever lost: not when the content fails, not when the index crashes, and not when the store's cursor expires.
 
 ## Theory
 
-**Three kinds of step.** Step 3.1's connectors deliver upserts and deletes, and every upsert carries the document's access. Against what the index already holds, one change becomes up to two steps:
+**The last change of each item counts.** Step 3.1's contract allows one item to appear twice in a sync, and the last occurrence counts. So the batch is first reduced to the last change of each source id: an upsert followed by a delete is a delete, and two upserts are the later one. Without that, the delete would run first and the earlier upsert would bring the paper back.
+
+**Three kinds of step.** Against what the index holds, each change becomes up to two steps:
 
 - a **delete** of a document the index holds: the document leaves search;
-- a **permission change**: the delivered access differs from the stored access;
-- a **content change**: the store's revision differs from the one last applied, or the document is withdrawn and has come back.
+- a **narrowing**: the delivered access lets in only people who could already see the document. Public to officers, officers to restricted, or a restricted paper with fewer allowed groups;
+- a **content change**: the store's revision differs from the one last applied, the document is withdrawn and has come back, or the access *widens*.
 
-A change that matches what the index holds is no step at all. Connectors deliver at least once (step 3.1), so a repeated batch must change nothing, and here it does nothing.
+**Only a narrowing jumps the queue; a widening goes in with the words it is for.** A narrowing is safe to apply on its own, at once: it can only take people away. A widening is not. When a restricted Cabinet paper is replaced by a redacted public version, the new access is for the new words. Applied first, it would make the old, unredacted words public until the new ones arrive, and for ever if they never do. So a widened or sideways access goes in with its content, in one transaction, and if the content fails, the old access stays.
 
-**Deletes and permission changes are one statement each.** Withdrawing a document sets its current version to none and records when, in one `UPDATE`; every search since step 1.4 joins on the current version, so the paper is gone the moment the statement commits. A permission change updates the audience and the allowed groups and nothing else, also in one statement. Neither needs the file, a parser or the model, so neither can wait for them. Each commits on its own: a failure later in the batch never undoes them.
+**Each page is recorded with its cursor, in one transaction.** Deletes, narrowings and the content changes still owed are written together with the store's cursor, in `sync_state`. Either all of it is saved or none of it is: if the index crashes in the middle, it asks again from the old cursor, and step 3.1's at-least-once delivery brings the same changes. Step 3.1 asks for exactly this: the changes and the cursor that follows them are saved together.
 
-**Tombstones.** A withdrawn document keeps its row, its versions and its paragraphs, with `withdrawn_at` set: a *tombstone*, the record that the document existed, what it said and when it left. An answer given last week that cited it can still be checked. Its id is never given to another document. If the council publishes it again, the next content change brings it back. How long tombstones are kept, and when their paragraphs are deleted, is the council's records-retention decision.
+**Content is owed until it succeeds.** A content change is recorded in `pending_content`, and done afterwards, one document at a time, each in its own transaction that also takes it off the list. A load that times out stays owed. The next run tries it again, whatever the connector delivers then: with the cursor saved, a folder or Graph connector would never deliver that change again, so it must not depend on being delivered twice. The index keeps the last good version meanwhile. Two rules keep what is owed from doing harm later:
 
-**Content last, and alone.** A content change reads the file through the connector, turns it into paragraphs (step 3.4), embeds what changed (step 4.1) and stores the version, in one transaction, with the new title, access and revision. It can fail in many ways: the store times out, the PDF has no text, the model is down. One failed document is recorded and the batch goes on; the index keeps the last good version, and the next sync tries again because the revision still differs. A new document whose content fails never appears in search at all, because its access and its words go in together.
+- **The latest delivered state wins.** When a later page delivers the same item again, what is owed is replaced by the new change, or forgotten when the index already holds what the store now reports. So a widening that failed, followed by the store reverting the paper to restricted, is never installed afterwards. A delete forgets what is owed for its item, whether or not the index ever held the item.
+- **The words must be the words of the change.** A connector such as step 3.1's returns an item's content as it is *now*, which can be newer than the change being applied: newer, restricted words installed under the change's older, wider access would leak them. So the loader returns the revision it actually fetched, and the content is stored only when that is the change's revision. Otherwise it stays owed until the next page brings the newer change.
 
-**Why a narrowed audience goes before its content.** A permission change with new words is applied twice over: the access at once, then the content later in the batch. Applying them together would make the narrowing wait for the slowest part of the work. The other order, content first, would leave the old, wider audience on the new words for a while.
+Step 4.3 turns this list into a queue with retries and a limit.
 
-**What "within the agreed time" means.** The council agrees a time within which a withdrawn paper or a narrowed audience must be out of search, for example 15 minutes after the change in SharePoint. The index can only meet it if the connector runs often enough and these steps never wait behind content. Step 4.3 puts the work on a queue with deletes and permissions at the front, and step 4.5 measures the lag so the council can see the time is met.
+**A full sync withdraws what it does not list.** When a cursor has expired, the connector raises `ResyncRequired` and the caller runs a full sync, `changes(None)`. A full sync lists what exists, so a paper deleted while the cursor was unusable is simply missing from it. A full sync can take several pages, so the caller gathers the source ids of every page and passes them, as `full_present`, with the last one; every document of that store that the index holds and the full sync does not list is then withdrawn, and anything owed for such an item is forgotten, in the same transaction as that last page. Passing only one page's ids would withdraw the documents of all the other pages. That is the "compared with the index, deletes included" that Module 3 promises. A full sync on a schedule, each night, is also the safety net for changes the feed does not promise to deliver, such as a permission change on a SharePoint folder (step 3.2).
+
+**Tombstones.** A withdrawn document keeps its row, its versions and its paragraphs, with `withdrawn_at` set: a *tombstone*, the record that the document existed, what it said and when it left. An answer given last week that cited it can still be checked. Its id is never given to another document. How long tombstones are kept is the council's records-retention decision.
+
+**What "within the agreed time" means.** The council agrees a time within which a withdrawn paper or a narrowed audience must be out of search: for the SharePoint library, for example, 15 minutes after the change. The index can only meet it if the connector runs often enough and these steps never wait behind content. Step 4.3 puts the work on a queue with urgent jobs at the front, and step 4.5 measures the delay, and alerts on what is still waiting.
 
 ## Check questions
 
 ```question
 id: order
-prompt: A batch holds new words for a policy, a narrowed audience for a depot notice and a withdrawn Cabinet paper. In what order are they applied?
+prompt: A page holds new words for a policy, a narrowed audience for a depot notice and a withdrawn Cabinet paper. In what order are they applied?
 options:
   - In the order the connector delivered them
   - The withdrawn paper, then the narrowed audience, then the new words
   - The new words first, because they are the biggest job
 answer: The withdrawn paper, then the narrowed audience, then the new words
 explanation: >-
-  Deletes and permission changes stop people seeing what they may no longer see. They are quick and need no file or
-  model, so nothing should make them wait.
+  Deletes and narrowings stop people seeing what they may no longer see. They are quick and need no file or model, so
+  nothing should make them wait.
 ```
 
 ```question
-id: failure
-prompt: The content load of the garden waste policy times out in the middle of the batch. What happens to the depot notice's narrowed audience, applied earlier in the same batch?
+id: widening
+prompt: A restricted Cabinet paper is replaced by a redacted version for the public, and the load of the new file times out. What does a resident see?
 options:
-  - It is undone with the rest of the batch
-  - It stays applied, because each step commits on its own
-answer: It stays applied, because each step commits on its own
+  - The old, unredacted paper, because its audience is public now
+  - Nothing of the paper, because the wider audience goes in only with the new words
+answer: Nothing of the paper, because the wider audience goes in only with the new words
 explanation: >-
-  The batch is not one transaction. The policy keeps its last good version, its failure is reported, and the next sync
-  tries again.
+  A widening is for the words it comes with. Applied ahead of them, it would publish the old words. Only a narrowing
+  is safe to apply on its own.
 ```
 
 ```question
-id: tombstone
-prompt: Why does a withdrawn paper keep its row and paragraphs as a tombstone instead of being deleted?
+id: retry
+prompt: The garden waste policy's content load fails. The cursor of that page is saved. Why is the policy still updated later?
 options:
-  - Because deleting rows is slow in PostgreSQL
-  - Because answers that cited it can still be checked, and its id is never reused for another document
-answer: Because answers that cited it can still be checked, and its id is never reused for another document
+  - Because the connector will deliver the same change again
+  - Because the content change was recorded as owed with the page, and every run does what is owed first
+answer: Because the content change was recorded as owed with the page, and every run does what is owed first
 explanation: >-
-  Search stops at the current version, so a tombstone is invisible to search. It is a record, kept for as long as the
-  council's retention rules say.
+  Once the cursor moves on, the connector will not deliver that change again. The index keeps its own list of what it
+  still owes.
+```
+
+```question
+id: full-sync
+prompt: The SharePoint delta link expired while a policy was deleted. The full sync that follows does not list it. What happens to the policy in the index?
+options:
+  - Nothing, because the full sync brought no delete
+  - It is withdrawn, because a full sync lists what exists and the index withdraws what it leaves out
+answer: It is withdrawn, because a full sync lists what exists and the index withdraws what it leaves out
+explanation: >-
+  A full sync has no deletes in it. Comparing it with the index is the only way to find what was deleted while the
+  cursor could not be used.
 ```
 
 ## Hands-on
 
-`main.py` holds `Stored` and `stored_state`, what the index holds for an item; `store_content`, step 4.1's careful load of a version, given; the invented deliveries `FIRST` and `NEXT` and `load_words`, the connector's content. Write four functions, and read `test_main.py` first:
+`main.py` holds the tables `sync_state` and `pending_content` (`create_sync_tables`), `Stored` and `stored_state`, what the index holds for an item; `store_content`, step 4.1's careful load of a version, given; `saved_cursor` and `save_cursor`; `Fetched`, what a content load brings; `apply_delete`, `apply_permissions`, `forget_pending` and `withdraw_missing`; and the invented deliveries `FIRST` and `NEXT` with `load_words`, the connector's content. Write four functions, and read `test_main.py` first:
 
+- `coalesce(changes)` keeps the last change of each item.
+- `narrows(old, new)` says whether a change of access only takes people away.
 - `steps_for(change, stored)` returns the steps a change takes.
-- `apply_delete(conn, source, source_id, now)` withdraws a document and leaves a tombstone.
-- `apply_permissions(conn, source, source_id, access)` changes who may see it.
-- `apply_changes(conn, source, changes, load_content, embed, now)` applies a batch: deletes, permissions, then content, recording what failed.
+- `apply_changes(conn, source, changes, load_content, embed, now, cursor, full_present)` records the page and its cursor in one transaction, then does the content owed, storing only words of the change's own revision.
 
 Press **Run tests**. Red at the start is normal.
 
@@ -84,8 +103,8 @@ cd .workshop/tracks/python/playgrounds/42   # this step's folder: 42 is step 4.2
 python main.py
 ```
 
-The garden waste policy's content load fails on purpose; compare what a resident finds about the depot before and after.
+The garden waste policy's content load fails on purpose; watch the next run, with no new changes delivered, bring it up to date.
 
 ## Recap and next
 
-Withdrawn papers leave search and narrowed audiences take effect first, each in one statement that nothing later can undo; content follows, one document at a time, and a failure is reported without holding anything back. **Next:** step 4.3 turns this work into a queue in PostgreSQL, so that several workers can share it, retry what fails and set aside what keeps failing.
+Withdrawn papers leave search and narrowed audiences take effect first; a widened audience waits for its words; each page is saved with its cursor; content is owed until it succeeds; and a full sync withdraws what the store no longer has. **Next:** step 4.3 turns the owed work into a queue in PostgreSQL, so that several workers can share it, retry what fails and set aside what keeps failing.

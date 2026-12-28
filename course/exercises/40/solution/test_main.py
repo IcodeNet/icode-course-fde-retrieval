@@ -1,9 +1,10 @@
 """Tests for step 4.1. The index in PGlite (store.py, conftest.py) and the stand-in model, which records what it is
 asked to embed; no network, no key."""
 
-from datetime import date
+from datetime import date, datetime
 
 import numpy as np
+import psycopg
 import pytest
 from store import MODEL, Embedder, Passage, add_document, create_store, search
 
@@ -67,6 +68,18 @@ def test_a_paragraph_with_no_vector_is_embedded(db):
     store_version(db, "POL-HSG-014", V1, VERSION_1, Embedder())
     db.execute("DELETE FROM passage_embeddings WHERE anchor = 'p2'")
     assert plan_version(db, "POL-HSG-014", VERSION_1).embed == ("p2",)
+
+
+def test_a_vector_of_another_model_is_not_reused(db):
+    store_version(db, "POL-HSG-014", V1, VERSION_1, Embedder())
+    db.execute("UPDATE passage_embeddings SET model = 'another-model'")
+    assert plan_version(db, "POL-HSG-014", VERSION_1) == Plan(reuse=(), embed=("p1", "p2", "p3", "p4"))
+    stored = store_version(db, "POL-HSG-014", V2, VERSION_1, Embedder())
+    assert stored.embedded == 4
+    assert (
+        db.execute("SELECT count(*) FROM passage_embeddings WHERE version = 2 AND model = %s", (MODEL,)).fetchone()[0]
+        == 4
+    )
 
 
 def test_a_withdrawn_document_has_nothing_to_reuse(db):
@@ -141,3 +154,28 @@ def test_a_failing_model_leaves_the_current_version_as_it_was(db):
     assert db.execute("SELECT current_version FROM documents").fetchone() == (1,)
     assert db.execute("SELECT count(*) FROM document_versions").fetchone() == (1,)
     assert db.execute("SELECT count(*) FROM passage_embeddings WHERE model = %s", (MODEL,)).fetchone() == (4,)
+
+
+# Two writers at once: separate sessions, on a full server.
+
+
+def test_a_second_writer_waits_for_the_first(server_url):
+    with psycopg.connect(server_url, autocommit=True) as a, psycopg.connect(server_url, autocommit=True) as b:
+        schema = f"lock_{datetime.now().strftime('%H%M%S%f')}"
+        a.execute(f"CREATE SCHEMA {schema}")
+        try:
+            for conn in (a, b):
+                conn.execute(f"SET search_path TO {schema}, public")
+            create_store(a)
+            add_document(a, "POL-HSG-014", "Housing allocations policy")
+            from pgvector.psycopg import register_vector
+
+            register_vector(b)
+            with a.transaction():
+                a.execute("SELECT 1 FROM documents WHERE id = 'POL-HSG-014' FOR UPDATE")
+                b.execute("SET lock_timeout = '500ms'")
+                with pytest.raises(psycopg.errors.LockNotAvailable):
+                    store_version(b, "POL-HSG-014", V1, VERSION_1, Embedder())
+            assert b.execute("SELECT count(*) FROM document_versions").fetchone() == (0,)
+        finally:
+            a.execute(f"DROP SCHEMA {schema} CASCADE")

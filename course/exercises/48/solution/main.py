@@ -10,6 +10,9 @@ from datetime import UTC, datetime, timedelta
 from database import Connection, fresh_schema, pglite
 from pydantic import BaseModel, ConfigDict
 
+# Step 4.3's priorities: record_job fills in the columns this step does not read the way step 4.3's enqueue does.
+PRIORITY = {"delete": 0, "permissions": 1, "content": 2}
+
 FRESHNESS_SQL = """
 CREATE TABLE sync_runs (
     source text NOT NULL,
@@ -26,13 +29,28 @@ CREATE TABLE applied_changes (
     changed_at timestamptz NOT NULL,
     applied_at timestamptz NOT NULL
 );
--- Step 4.3's queue, as far as this step reads it.
+-- Step 4.3's queue, exactly as step 4.3 creates it (tests/test_steps.py checks that the two match).
 CREATE TABLE jobs (
     id bigserial PRIMARY KEY,
-    kind text NOT NULL,
+    -- The store the change came from, as in step 4.2's sync_state.
+    source text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('delete', 'permissions', 'content')),
     document_id text NOT NULL,
-    state text NOT NULL
+    priority integer NOT NULL,
+    state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'done', 'dead', 'superseded')),
+    attempts integer NOT NULL DEFAULT 0,
+    run_after timestamptz NOT NULL,
+    -- When the change was first queued. Retries do not move it, so step 4.5 can see how long an urgent job has waited.
+    queued_at timestamptz NOT NULL,
+    locked_by text,
+    locked_at timestamptz,
+    -- A new random value for every claim: only the holder of this claim may finish or fail the job.
+    claim_token text,
+    last_error text
 );
+-- At most one waiting job of each kind per document of a source: a second change to the same document while its job
+-- waits adds nothing, because the job reads the document as it is when it runs.
+CREATE UNIQUE INDEX one_waiting_job ON jobs (source, kind, document_id) WHERE state = 'queued';
 """
 
 
@@ -101,6 +119,33 @@ def change_lag(
     return None if row is None or row[0] is None else row[0]
 
 
+def record_job(conn: Connection, source: str, kind: str, document_id: str, state: str, queued_at: datetime) -> None:
+    """Record one job of step 4.3's queue in a given state, with step 4.3's priority for its kind and due from when it
+    was queued. Given. On step 4.3's own queue, enqueue, claim, fail and release_stale write these rows."""
+    conn.execute(
+        "INSERT INTO jobs (source, kind, document_id, priority, state, run_after, queued_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (source, kind, document_id, PRIORITY[kind], state, queued_at, queued_at),
+    )
+
+
+def waiting_urgent(conn: Connection, source: str, now: datetime, limit: timedelta) -> tuple[int, timedelta | None]:
+    """The urgent changes of a source that have not reached search yet and have waited too long: how many "delete"
+    and "permissions" jobs are "queued" or "running" with queued_at more than `limit` before `now`, and how long the
+    oldest of them has waited (None when there are none).
+
+    A percentile of the changes that were applied leaves out the ones that never were; this counts them.
+    """
+    row = conn.execute(
+        "SELECT count(*), min(queued_at) FROM jobs WHERE source = %s AND kind IN ('delete', 'permissions') "
+        "AND state IN ('queued', 'running') AND queued_at < %s",
+        (source, now - limit),
+    ).fetchone()
+    assert row is not None
+    count, oldest = int(row[0]), row[1]
+    return count, None if oldest is None else now - oldest
+
+
 def alerts(conn: Connection, now: datetime, limits: dict[str, Limit]) -> list[str]:
     """Everything the council must hear about, as sentences, one source at a time in order of name, then the queue:
 
@@ -109,7 +154,12 @@ def alerts(conn: Connection, now: datetime, limits: dict[str, Limit]) -> list[st
     - "<source>: deletes and permission changes took <minutes> minutes at the 95th percentile in the last day, the
       limit is <minutes> minutes" when change_lag of "delete" and "permissions" since now minus one day is over the
       urgent-change limit;
-    - "jobs set aside for a person: <n>" when the jobs table holds dead jobs (step 4.3).
+    - "<source>: <n> deletes and permission changes waiting longer than <limit minutes> minutes, the oldest <minutes>
+      minutes", from waiting_urgent with the urgent-change limit, when any are waiting;
+    then, for the queue, all sources together:
+    - "withdrawn or narrowed papers set aside: <n>" for dead "delete" and "permissions" jobs: each is a paper that
+      people can still see and should not;
+    - "jobs set aside for a person: <n>" for the other dead jobs (step 4.3).
     Minutes are whole minutes, rounded down (`minutes`). A lag exactly at its limit is not an alert.
     """
     found: list[str] = []
@@ -126,10 +176,21 @@ def alerts(conn: Connection, now: datetime, limits: dict[str, Limit]) -> list[st
                 f"{source}: deletes and permission changes took {minutes(urgent)} minutes at the 95th percentile in "
                 f"the last day, the limit is {minutes(limit.urgent_change)} minutes"
             )
-    row = conn.execute("SELECT count(*) FROM jobs WHERE state = 'dead'").fetchone()
-    dead = 0 if row is None else int(row[0])
-    if dead:
-        found.append(f"jobs set aside for a person: {dead}")
+        count, oldest = waiting_urgent(conn, source, now, limit.urgent_change)
+        if count and oldest is not None:
+            found.append(
+                f"{source}: {count} deletes and permission changes waiting longer than "
+                f"{minutes(limit.urgent_change)} minutes, the oldest {minutes(oldest)} minutes"
+            )
+    row = conn.execute(
+        "SELECT count(*) FILTER (WHERE kind IN ('delete', 'permissions')), "
+        "count(*) FILTER (WHERE kind NOT IN ('delete', 'permissions')) FROM jobs WHERE state = 'dead'"
+    ).fetchone()
+    urgent_dead, other_dead = (0, 0) if row is None else (int(row[0]), int(row[1]))
+    if urgent_dead:
+        found.append(f"withdrawn or narrowed papers set aside: {urgent_dead}")
+    if other_dead:
+        found.append(f"jobs set aside for a person: {other_dead}")
     return found
 
 
@@ -152,7 +213,8 @@ if __name__ == "__main__":
             record_change(
                 conn, "sharepoint", f"POL-X-{n:03d}", "permissions", changed, changed + timedelta(minutes=delay)
             )
-        conn.execute("INSERT INTO jobs (kind, document_id, state) VALUES ('content', 'POL-HSG-014', 'dead')")
+        record_job(conn, "sharepoint", "content", "POL-HSG-014", "dead", day + timedelta(hours=9))
+        record_job(conn, "sharepoint", "delete", "CAB-2026-11-07-06", "queued", day + timedelta(hours=16))
         now = day + timedelta(hours=17, minutes=30)
         print("Lag:", {s: lag and minutes(lag) for s, lag in lag_per_source(conn, sorted(LIMITS), now).items()})
         for line in alerts(conn, now, LIMITS):

@@ -89,10 +89,10 @@ LEARNER_FUNCTIONS = {
     "36": ["pdf_blocks", "docx_blocks", "anchor_passages"],
     "38": ["sniff_type", "file_problem", "personal_data", "mark_instructions", "verdict"],
     "40": ["body_hash", "plan_version", "store_version"],
-    "42": ["steps_for", "apply_delete", "apply_permissions", "apply_changes"],
+    "42": ["coalesce", "narrows", "steps_for", "apply_changes"],
     "44": ["enqueue", "claim", "finish", "fail", "release_stale"],
-    "46": ["active_model", "coverage", "backfill", "switch_model", "retire_model"],
-    "48": ["lag_per_source", "change_lag", "alerts"],
+    "46": ["active_model", "coverage_counts", "backfill", "switch_model", "retire_model"],
+    "48": ["lag_per_source", "change_lag", "waiting_urgent", "alerts"],
 }
 
 
@@ -167,3 +167,14 @@ def test_every_database_step_has_the_same_given_database_files():
     for name in ("database.py", "conftest.py", "council.py", "connector.py", "store.py"):
         copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
         assert len(copies) <= 1, name
+
+
+def test_step_4_5_reads_step_4_3s_own_queue():
+    # Step 4.5's urgent-job alerts read the jobs table, so it is step 4.3's table exactly, not a copy of some columns.
+    def queue(step):
+        text = (EXERCISES / step / "solution" / "main.py").read_text(encoding="utf-8")
+        found = re.search(r"CREATE TABLE jobs \(.*?CREATE UNIQUE INDEX one_waiting_job [^;]*;", text, re.S)
+        assert found is not None, step
+        return found.group(0)
+
+    assert queue("48") == queue("44")

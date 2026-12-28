@@ -5,28 +5,36 @@ Run it with `python main.py`: it queues a batch of changes, runs one worker over
 every time, and shows each job's state.
 """
 
+import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 from database import Connection, fresh_schema, pglite
 from pydantic import BaseModel, ConfigDict
 
 QUEUE_SQL = """
 CREATE TABLE jobs (
     id bigserial PRIMARY KEY,
+    -- The store the change came from, as in step 4.2's sync_state.
+    source text NOT NULL,
     kind text NOT NULL CHECK (kind IN ('delete', 'permissions', 'content')),
     document_id text NOT NULL,
     priority integer NOT NULL,
     state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'running', 'done', 'dead', 'superseded')),
     attempts integer NOT NULL DEFAULT 0,
     run_after timestamptz NOT NULL,
+    -- When the change was first queued. Retries do not move it, so step 4.5 can see how long an urgent job has waited.
+    queued_at timestamptz NOT NULL,
     locked_by text,
     locked_at timestamptz,
+    -- A new random value for every claim: only the holder of this claim may finish or fail the job.
+    claim_token text,
     last_error text
 );
--- At most one waiting job of each kind per document: a second change to the same document while its job waits adds
--- nothing, because the job reads the document as it is when it runs.
-CREATE UNIQUE INDEX one_waiting_job ON jobs (kind, document_id) WHERE state = 'queued';
+-- At most one waiting job of each kind per document of a source: a second change to the same document while its job
+-- waits adds nothing, because the job reads the document as it is when it runs.
+CREATE UNIQUE INDEX one_waiting_job ON jobs (source, kind, document_id) WHERE state = 'queued';
 """
 # Step 4.2's order, as the queue's priority: lower runs first.
 PRIORITY = {"delete": 0, "permissions": 1, "content": 2}
@@ -45,6 +53,7 @@ class Job(BaseModel):
     kind: str
     document_id: str
     attempts: int
+    token: str
 
 
 Handler = Callable[[Job], None]
@@ -55,11 +64,32 @@ def create_queue(conn: Connection) -> None:
     conn.execute(QUEUE_SQL)
 
 
-def enqueue(conn: Connection, kind: str, document_id: str, now: datetime) -> bool:
-    """Queue a job to run from `now`, with the priority of its kind. Return True when a job was added, False when the
-    same kind of job for the same document is already waiting (`ON CONFLICT ... DO NOTHING`, on the partial index).
-    An unknown kind raises KeyError."""
+def enqueue(conn: Connection, kind: str, document_id: str, now: datetime, source: str = "folder") -> bool:
+    """Queue a job from `source` to run from `now`, with the priority of its kind, queued at `now`. Return True when a
+    job was added, False when the same kind of job for the same document of the same source is already waiting
+    (`ON CONFLICT ... DO NOTHING`, on the partial index). An unknown kind raises KeyError."""
     raise NotImplementedError("Not implemented: enqueue")
+
+
+def with_twin_retry(conn: Connection, statement: str, params: dict[str, object]) -> list[tuple[object, ...]]:
+    """Run an UPDATE that may put a job back on the queue, in a savepoint (`with conn.transaction():`), and return its
+    rows. Given. If a twin was queued by another session at the same instant, after the UPDATE checked for one, the
+    unique index refuses the update with UniqueViolation: the savepoint is rolled back and the UPDATE runs once more,
+    with a fresh look at the table, which now sees the twin."""
+    for attempt in (1, 2):
+        try:
+            with conn.transaction():
+                return list(conn.execute(statement, params).fetchall())
+        except psycopg.errors.UniqueViolation:
+            if attempt == 2:
+                raise
+    return []
+
+
+def new_token() -> str:
+    """A claim token: 16 random hex digits. Given. A worker's name is not enough, because a restarted worker can come
+    back with the same name and find its old claim given to someone else."""
+    return secrets.token_hex(8)
 
 
 def claim(conn: Connection, worker: str, now: datetime) -> Job | None:
@@ -68,26 +98,30 @@ def claim(conn: Connection, worker: str, now: datetime) -> Job | None:
     The next job is the queued one due by `now` (run_after <= now) with the lowest priority, then the earliest
     run_after, then the lowest id. One statement: an UPDATE of the row that a subquery picks with
     `FOR UPDATE SKIP LOCKED LIMIT 1`, so that two workers never claim the same job and neither waits for the other.
-    The claimed job is "running", locked by the worker at `now`, with one more attempt counted.
+    The claimed job is "running", locked by the worker at `now`, with one more attempt counted and a new claim token
+    (new_token()): the Job carries it, and finish and fail accept only the claim that holds it.
     """
     raise NotImplementedError("Not implemented: claim")
 
 
 def finish(conn: Connection, job: Job, worker: str) -> bool:
-    """Mark the job done, only if it is still running and locked by this worker. Return whether it was. A worker whose
-    lease ran out, and whose job another worker has claimed, must not mark it done."""
+    """Mark the job done, only if it is still running under this claim: its claim_token is the Job's token. Return
+    whether it was. A worker whose lease ran out, and whose job was claimed again, by another worker or by a restarted
+    worker of the same name, must not mark it done. `worker` names who asks, for the logs."""
     raise NotImplementedError("Not implemented: finish")
 
 
 def fail(conn: Connection, job: Job, worker: str, error: str, now: datetime) -> str | None:
-    """Record a failed attempt, only if the job is still running and locked by this worker, and return its new state,
-    or None when it was not.
+    """Record a failed attempt, only if the job is still running under this claim (its claim_token is the Job's
+    token), and return its new state, or None when it was not.
 
     - "superseded" when a job of the same kind for the same document is waiting already: that job does the same work
       from the start, and the queue never holds two of them.
     - "dead" after MAX_ATTEMPTS attempts: set aside for a person, with the error.
     - otherwise "queued" again, due at now + BACKOFF * 2 ** (attempts - 1).
-    Whatever the state, `last_error` keeps the error and the lock is cleared. All in one UPDATE.
+    Whatever the state, `last_error` keeps the error and the lock is cleared. One UPDATE, run by with_twin_retry, so
+    that a twin queued by another session at the same instant is found on the second try. A twin is a job of the
+    same source, kind and document.
     """
     raise NotImplementedError("Not implemented: fail")
 
@@ -96,8 +130,11 @@ def release_stale(conn: Connection, now: datetime) -> int:
     """Put back on the queue, due now, every running job locked before now - LEASE, and return how many were
     released. Its attempt stays counted, so a job that crashes its worker every time still ends up dead.
 
-    A stale job becomes "superseded" instead when a job of the same kind for the same document is waiting, or was
-    claimed after it (a higher id) and is running: that job does the same work. All in one UPDATE.
+    A stale job becomes "superseded" instead when a job of the same source and kind for the same document is
+    waiting, or was claimed after it (a higher id) and is running: that job does the same work. Otherwise, a job
+    that has used all MAX_ATTEMPTS attempts is "dead", set aside for a person with last_error "the worker was lost
+    <attempts> times", because a job that crashes its worker never reaches fail. The claim token is cleared. One
+    UPDATE, run by with_twin_retry, as in fail.
     """
     raise NotImplementedError("Not implemented: release_stale")
 

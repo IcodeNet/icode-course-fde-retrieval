@@ -31,16 +31,36 @@ def create_settings(conn: Connection) -> None:
     conn.execute(SETTINGS_SQL)
 
 
+def kept_models(conn: Connection) -> list[str]:
+    """The models whose vectors the index keeps, sorted: the active model, the model it replaced (the setting
+    "previous_model", written by switch_model), and every model that has vectors. Given. While two are kept, a new
+    paragraph needs a vector of each: of the new model so that the switch can happen, and of the old one so that the
+    switch back still finds it. The setting counts even when the index holds no vectors at all: after a switch on an
+    empty index, the first document still gets a vector of the old model, and the switch back still finds it."""
+    rows = conn.execute("SELECT DISTINCT model FROM passage_embeddings").fetchall()
+    previous = conn.execute("SELECT value FROM index_settings WHERE key = 'previous_model'").fetchone()
+    models = {active_model(conn), *(str(m) for (m,) in rows)}
+    if previous is not None:
+        models.add(str(previous[0]))
+    return sorted(models)
+
+
 def load_paragraphs(conn: Connection, document_id: str, title: str, paragraphs: Sequence[str]) -> None:
-    """Store a document's first version with vectors of MODEL. Given."""
-    add_document(conn, document_id, title)
-    conn.execute("INSERT INTO document_versions VALUES (%s, 1, '2026-12-01')", (document_id,))
-    vectors = Embedder(SALTS[MODEL])(paragraphs)
-    for n, (text, vector) in enumerate(zip(paragraphs, vectors, strict=True), start=1):
-        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        conn.execute("INSERT INTO passages VALUES (%s, 1, %s, %s, %s, %s)", (document_id, f"p{n}", n, text, digest))
-        conn.execute("INSERT INTO passage_embeddings VALUES (%s, 1, %s, %s, %s)", (document_id, f"p{n}", MODEL, vector))
-    conn.execute("UPDATE documents SET current_version = 1 WHERE id = %s", (document_id,))
+    """Store a document's first version, in one transaction, with a vector of every kept model (kept_models), before
+    it is made current, so that it is found whichever model is active, and after a switch back. Given."""
+    with conn.transaction():
+        models = kept_models(conn)
+        add_document(conn, document_id, title)
+        conn.execute("INSERT INTO document_versions VALUES (%s, 1, '2026-12-01')", (document_id,))
+        for n, text in enumerate(paragraphs, start=1):
+            digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            conn.execute("INSERT INTO passages VALUES (%s, 1, %s, %s, %s, %s)", (document_id, f"p{n}", n, text, digest))
+        for model in models:
+            for n, vector in enumerate(Embedder(SALTS[model])(paragraphs), start=1):
+                conn.execute(
+                    "INSERT INTO passage_embeddings VALUES (%s, 1, %s, %s, %s)", (document_id, f"p{n}", model, vector)
+                )
+        conn.execute("UPDATE documents SET current_version = 1 WHERE id = %s", (document_id,))
 
 
 def active_model(conn: Connection) -> str:
@@ -49,9 +69,16 @@ def active_model(conn: Connection) -> str:
 
 
 def coverage(conn: Connection, model: str) -> float:
-    """The share of the paragraphs of current versions that have a vector of `model`, from 0.0 to 1.0. With no
-    paragraphs at all, 1.0."""
-    raise NotImplementedError("Not implemented: coverage")
+    """The share of the paragraphs of current versions that have a vector of `model`, from 0.0 to 1.0, from
+    coverage_counts. With no paragraphs at all, 1.0. Given."""
+    covered, total = coverage_counts(conn, model)
+    return 1.0 if total == 0 else covered / total
+
+
+def coverage_counts(conn: Connection, model: str) -> tuple[int, int]:
+    """(covered, total): how many paragraphs of current versions have a vector of `model`, and how many paragraphs
+    current versions have, in one query."""
+    raise NotImplementedError("Not implemented: coverage_counts")
 
 
 def backfill(conn: Connection, model: str, embed: Embed, batch_size: int = 50, max_batches: int | None = None) -> int:
@@ -68,17 +95,23 @@ def backfill(conn: Connection, model: str, embed: Embed, batch_size: int = 50, m
 
 def switch_model(conn: Connection, model: str) -> None:
     """Make `model` the one search uses, by the setting "active_model", only when every paragraph of every current
-    version has a vector of it (coverage 1.0). Otherwise raise ValueError("<model> covers <coverage as a whole
-    percentage, rounded down>% of current paragraphs"), and change nothing.
+    version has a vector of it (coverage_counts: covered == total). Otherwise raise ValueError("<model> covers
+    <covered * 100 // total>% of current paragraphs"), a whole percentage rounded down from the counts, and change
+    nothing.
 
-    Switching back is the same call with the old model, and is instant, because its vectors are still there.
+    In the same transaction, when `model` is not already active, the model it replaces becomes the setting
+    "previous_model", so that kept_models keeps giving new paragraphs a vector of it, even on an index that held no
+    vectors at the switch. Switching back is the same call with the old model, and is instant, because its vectors
+    are still there.
     """
     raise NotImplementedError("Not implemented: switch_model")
 
 
 def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
-    ValueError("<model> is the active model"). Retire the old model only when nobody will switch back."""
+    ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
+    is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
+    getting vectors of it."""
     raise NotImplementedError("Not implemented: retire_model")
 
 

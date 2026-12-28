@@ -31,6 +31,18 @@ COUNCIL_DOMAIN = "acme-council.example"
 # invisible separators, the byte-order mark, and the tag characters U+E0000 to U+E007F, which can spell out a whole
 # instruction that a reader never sees and a language model reads ("ASCII smuggling"). clean removes them all.
 FORMAT = "Cf"
+# Unicode's Default_Ignorable_Code_Point property: every character that a font shows as nothing, whatever its
+# category. It adds characters that are not format characters, such as the combining grapheme joiner U+034F, the
+# variation selectors U+FE00 to U+FE0F and the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0. Python's
+# unicodedata has no such property, so the ranges are written out here (from Unicode's DerivedCoreProperties.txt).
+IGNORABLE = (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+)  # fmt: skip
+# The Hangul fillers in IGNORABLE are drawn as blank space, so they can stand where a space should be: clean makes
+# them spaces, so that the words on each side stay apart.
+FILLERS = frozenset((0x115F, 0x1160, 0x3164, 0xFFA0))
 
 PERSONAL_DATA = {
     # The look-behind lets a match start only where a run of address characters starts, so a long run with no "@" in
@@ -39,8 +51,9 @@ PERSONAL_DATA = {
         r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?![A-Za-z0-9-])"
     ),
     # A UK number: 0, or +44 with an optional "(0)", then 9 or 10 more digits, with a space, a hyphen or a dot allowed
-    # between them: 01632 960123, 01632-960-123, +44 (0)1632 960123.
-    "phone number": re.compile(r"(?<![\d+])(?:\+44[\s.-]?(?:\(0\)[\s.-]?)?|0)(?:\d[\s.-]?){8,9}\d(?!\d)"),
+    # between them, and the area code in brackets allowed: 01632 960123, 01632-960-123, +44 (0)1632 960123,
+    # (01632) 960123.
+    "phone number": re.compile(r"(?<![\d+(])(?:\+44[\s.-]?(?:\(0\)[\s.-]?)?|\(?0)(?:\d\)?[\s.-]?){8,9}\d(?!\d)"),
     # HMRC's shape: two letters, six digits (often in pairs), and a final letter from A to D.
     "National Insurance number": re.compile(r"\b[A-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b"),
 }
@@ -142,18 +155,27 @@ def file_problem(doc: SourceDocument, data: bytes) -> str | None:
     return None
 
 
+def is_invisible(character: str) -> bool:
+    """Whether a character shows as nothing: a format character (FORMAT), or one in IGNORABLE. Given."""
+    code = ord(character)
+    return unicodedata.category(character) == FORMAT or any(low <= code <= high for low, high in IGNORABLE)
+
+
 def clean(text: str) -> str:
     """The text as the checks and the index see it: NFKC-normalised (so full-width letters become ordinary ones),
-    without format characters (FORMAT), with control characters made spaces, and with white space made single spaces.
-    Given. Emoji joined by the zero-width joiner come apart; council papers do not need them."""
+    without invisible characters (is_invisible), with control characters and Hangul fillers (FILLERS) made spaces,
+    and with white space made single spaces. Given. Emoji joined by the zero-width joiner, or styled by a variation
+    selector, come apart; council papers do not need them."""
     text = unicodedata.normalize("NFKC", text)
-    text = "".join(" " if unicodedata.category(c) == "Cc" else c for c in text if unicodedata.category(c) != FORMAT)
+    text = "".join(
+        " " if unicodedata.category(c) == "Cc" or ord(c) in FILLERS else "" if is_invisible(c) else c for c in text
+    )
     return " ".join(text.split())
 
 
 def invisible_count(text: str) -> int:
-    """How many format characters clean removes from the text. Given."""
-    return sum(unicodedata.category(c) == FORMAT for c in unicodedata.normalize("NFKC", text))
+    """How many invisible characters clean removes from the text. Given."""
+    return sum(is_invisible(c) for c in unicodedata.normalize("NFKC", text))
 
 
 def personal_data(text: str) -> list[str]:

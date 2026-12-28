@@ -1,5 +1,7 @@
-"""Step 4.2: deletes and permission changes first. A withdrawn paper leaves search, and a narrowed audience takes
-effect, before any new words are embedded.
+"""Step 4.2: deletes and narrowed audiences first. A withdrawn paper leaves search, and a narrowed audience takes
+effect, before any new words are embedded; a widened audience waits for the words it is for. Each page of changes is
+recorded with its cursor in one transaction, so nothing is lost, and a full sync withdraws what the store no longer
+has.
 
 Run it with `python main.py`: it loads three council documents, then applies a batch of changes in which the content
 load of one document fails, and shows what each person can find.
@@ -17,7 +19,7 @@ from store import MODEL, Embedder, Passage, create_store, search
 
 Embed = Callable[[Sequence[str]], list[np.ndarray]]
 # What a content load needs from the connector: the version's publication date and its paragraphs (step 3.4).
-LoadContent = Callable[[SourceDocument], tuple[date, list[Passage]]]
+LoadContent = Callable[[SourceDocument], "Fetched"]
 
 
 class Stored(BaseModel):
@@ -29,6 +31,35 @@ class Stored(BaseModel):
     access: Access
     revision: str | None
     withdrawn: bool
+
+
+SYNC_SQL = """
+-- The cursor each store gave out last, saved in the same transaction as the changes it follows.
+CREATE TABLE sync_state (
+    source text PRIMARY KEY,
+    cursor text NOT NULL
+);
+-- Content changes still owed to the index: recorded with the page, done one at a time, and kept until they succeed.
+CREATE TABLE pending_content (
+    source text NOT NULL,
+    source_id text NOT NULL,
+    document jsonb NOT NULL,
+    PRIMARY KEY (source, source_id)
+);
+"""
+# Who sees more, from fewer to more: an audience may only narrow along this order.
+WIDTH = {"restricted": 0, "officers": 1, "public": 2}
+
+
+class Fetched(BaseModel):
+    """What a content load brought: the version's publication date, its paragraphs (step 3.4), and the revision of
+    the item the store actually returned, which may be newer than the change being applied."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    published_on: date
+    passages: list[Passage]
+    revision: str
 
 
 class Report(BaseModel):
@@ -61,8 +92,11 @@ def store_content(
 ) -> None:
     """Step 4.1's store_version, given, for one delivered document: in one transaction, insert or update the document
     row (title, access, revision, no longer withdrawn), store the new version with only changed paragraphs embedded,
-    and make it current."""
+    make it current, and take the document off pending_content. The access goes in with the words, so a widened
+    audience never reaches old words. The first statement locks the document's row, so that two writers of one
+    document take turns and never pair one version's words with another's vectors."""
     with conn.transaction():
+        conn.execute("SELECT 1 FROM documents WHERE id = %s FOR UPDATE", (doc.document_id,))
         conn.execute(
             "INSERT INTO documents (id, title, audience, allowed, source, source_id, revision) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET title = excluded.title, "
@@ -80,8 +114,9 @@ def store_content(
         )
         current = conn.execute(
             "SELECT p.anchor, p.body_hash FROM passages p JOIN documents d ON d.id = p.document_id "
-            "AND d.current_version = p.version WHERE d.id = %s",
-            (doc.document_id,),
+            "AND d.current_version = p.version JOIN passage_embeddings e ON (e.document_id, e.version, e.anchor) "
+            "= (p.document_id, p.version, p.anchor) AND e.model = %s WHERE d.id = %s",
+            (MODEL, doc.document_id),
         ).fetchall()
         hashes = {str(a): str(h) for a, h in current}
         row = conn.execute(
@@ -118,6 +153,98 @@ def store_content(
                     [(doc.document_id, version, a, MODEL, v) for a, v in zip(fresh, vectors, strict=True)],
                 )
         conn.execute("UPDATE documents SET current_version = %s WHERE id = %s", (version, doc.document_id))
+        conn.execute("DELETE FROM pending_content WHERE source = %s AND source_id = %s", (doc.source, doc.source_id))
+
+
+def create_sync_tables(conn: Connection) -> None:
+    """Create sync_state and pending_content. Given."""
+    conn.execute(SYNC_SQL)
+
+
+def saved_cursor(conn: Connection, source: str) -> str | None:
+    """The cursor saved for a store, or None before its first sync. Given."""
+    row = conn.execute("SELECT cursor FROM sync_state WHERE source = %s", (source,)).fetchone()
+    return None if row is None else str(row[0])
+
+
+def save_cursor(conn: Connection, source: str, cursor: str) -> None:
+    """Save a store's cursor. Given. Call it inside the transaction that records the changes it follows."""
+    conn.execute(
+        "INSERT INTO sync_state VALUES (%s, %s) ON CONFLICT (source) DO UPDATE SET cursor = excluded.cursor",
+        (source, cursor),
+    )
+
+
+def apply_delete(conn: Connection, source: str, source_id: str, now: datetime) -> None:
+    """Withdraw the document: no current version, the time it was withdrawn, and nothing still owed for it. Given.
+    Its row, versions and passages stay, as a tombstone: the record of what was published and when it left. Search
+    joins on the current version, so the document is gone from search the moment this commits."""
+    conn.execute(
+        "UPDATE documents SET current_version = NULL, withdrawn_at = %s WHERE source = %s AND source_id = %s",
+        (now, source, source_id),
+    )
+    forget_pending(conn, source, source_id)
+
+
+def apply_permissions(conn: Connection, source: str, source_id: str, access: Access) -> None:
+    """Set the document's audience and allowed groups to `access`, without touching its content. Given."""
+    conn.execute(
+        "UPDATE documents SET audience = %s, allowed = %s WHERE source = %s AND source_id = %s",
+        (access.audience, list(access.allowed), source, source_id),
+    )
+
+
+def forget_pending(conn: Connection, source: str, source_id: str) -> None:
+    """Take an item off pending_content. Given."""
+    conn.execute("DELETE FROM pending_content WHERE source = %s AND source_id = %s", (source, source_id))
+
+
+def withdraw_missing(conn: Connection, source: str, present: set[str], now: datetime) -> list[str]:
+    """After a whole full sync: withdraw every document of `source` that the index holds, is not withdrawn already,
+    and whose source id is not in `present`, the source ids of every page of that full sync; forget anything still
+    owed for an item not in `present`, indexed or not; and return the withdrawn document ids, sorted. Given. A full
+    sync lists what exists, so whatever it leaves out was deleted while the cursor could not be used."""
+    rows = conn.execute(
+        "UPDATE documents SET current_version = NULL, withdrawn_at = %s WHERE source = %s AND withdrawn_at IS NULL "
+        "AND NOT (source_id = ANY(%s)) RETURNING id",
+        (now, source, sorted(present)),
+    ).fetchall()
+    conn.execute(
+        "DELETE FROM pending_content WHERE source = %s AND NOT (source_id = ANY(%s))", (source, sorted(present))
+    )
+    return sorted(str(d) for (d,) in rows)
+
+
+def coalesce(changes: Sequence[Change]) -> list[Change]:
+    """The last change of each source id, as step 3.1's contract says: an item that appears twice counts as its last
+    occurrence. In the order of those last occurrences. So an upsert followed by a delete is a delete, and two
+    upserts are the later one."""
+    last: dict[str, Change] = {}
+    for change in changes:
+        last.pop(change.source_id, None)
+        last[change.source_id] = change
+    return list(last.values())
+
+
+def narrows(old: Access, new: Access) -> bool:
+    """Whether everyone who may see a document with `new` access could see it with `old` access already: then the
+    change only takes people away, and can safely go ahead of the content.
+
+    - new public: only when old is public too;
+    - new officers: when old is public or officers, or restricted with "officers" among its allowed groups;
+    - new restricted: when old is public; when old is officers and the new allowed groups are at most "officers";
+      when old is restricted and every new allowed group was allowed before. Restricted to no groups (nobody)
+      always narrows.
+    """
+    if new.audience == "public":
+        return old.audience == "public"
+    if new.audience == "officers":
+        return old.audience in ("public", "officers") or "officers" in old.allowed
+    if old.audience == "public":
+        return True
+    if old.audience == "officers":
+        return set(new.allowed) <= {"officers"}
+    return set(new.allowed) <= set(old.allowed)
 
 
 def steps_for(change: Change, stored: Stored | None) -> list[str]:
@@ -127,9 +254,12 @@ def steps_for(change: Change, stored: Stored | None) -> list[str]:
       delete, or a delete of something never indexed, changes nothing).
     - An upsert of a document the index has never had: ["content"]. Its access goes in with its content, so it is
       never searchable without it.
-    - An upsert of a document the index has: "permissions" when its access differs from the stored access, then
-      "content" when its revision differs from the stored revision or the document is withdrawn. Nothing when both are
-      the same: a repeated delivery changes nothing.
+    - An upsert of a document the index has:
+      - "permissions" when its access differs from the stored access and narrows it (narrows): the narrowing goes
+        first, on its own;
+      - then "content" when its revision differs from the stored revision, or the document is withdrawn, or its
+        access widens: a widened or sideways access goes in only with the words it is for.
+      Nothing when access and revision are the same: a repeated delivery changes nothing.
     """
     if change.kind == "delete":
         return ["delete"] if stored is not None and not stored.withdrawn else []
@@ -137,68 +267,99 @@ def steps_for(change: Change, stored: Stored | None) -> list[str]:
     if stored is None:
         return ["content"]
     steps = []
-    if change.document.access != stored.access:
+    changed_access = change.document.access != stored.access
+    if changed_access and narrows(stored.access, change.document.access):
         steps.append("permissions")
-    if change.document.revision != stored.revision or stored.withdrawn:
+    if (
+        change.document.revision != stored.revision
+        or stored.withdrawn
+        or (changed_access and not narrows(stored.access, change.document.access))
+    ):
         steps.append("content")
     return steps
 
 
-def apply_delete(conn: Connection, source: str, source_id: str, now: datetime) -> None:
-    """Withdraw the document: no current version, and the time it was withdrawn, in one statement. Its row, versions
-    and passages stay, as a tombstone: the record of what was published and when it left. Search joins on the current
-    version, so the document is gone from search the moment this commits."""
-    conn.execute(
-        "UPDATE documents SET current_version = NULL, withdrawn_at = %s WHERE source = %s AND source_id = %s",
-        (now, source, source_id),
-    )
-
-
-def apply_permissions(conn: Connection, source: str, source_id: str, access: Access) -> None:
-    """Set the document's audience and allowed groups to `access`, in one statement, without touching its content."""
-    conn.execute(
-        "UPDATE documents SET audience = %s, allowed = %s WHERE source = %s AND source_id = %s",
-        (access.audience, list(access.allowed), source, source_id),
-    )
-
-
 def apply_changes(
-    conn: Connection, source: str, changes: Sequence[Change], load_content: LoadContent, embed: Embed, now: datetime
+    conn: Connection,
+    source: str,
+    changes: Sequence[Change],
+    load_content: LoadContent,
+    embed: Embed,
+    now: datetime,
+    cursor: str | None = None,
+    full_present: set[str] | None = None,
 ) -> Report:
-    """Apply a batch of changes from one store, the urgent ones first.
+    """Apply one page of changes from one store, the urgent ones first, without ever losing one.
 
-    Work out every change's steps (steps_for, against the index as it is before the batch). Then, in three passes:
-    1. every delete (apply_delete);
-    2. every permission change (apply_permissions);
-    3. every content change: load_content(document), then store_content.
-    Each pass keeps the order of `changes`, and each step commits on its own, so a failure later in the batch never
-    undoes a delete or a permission change already applied. A content step that raises is recorded in `failed` as
-    "<document id>: <the exception's class name>", and the batch goes on. `done` records each step applied as
-    "<step> <document id>" (the source id for a delete of a document the index has under that id).
+    1. coalesce(changes), then each change's steps (steps_for) against the index as it is.
+    2. In ONE transaction (`with conn.transaction():`), in this order:
+       - every delete: apply_delete when steps_for says so; forget_pending for every delete, indexed or not, so that
+         nothing owed for a deleted item is ever loaded;
+       - on the last page of a full sync, `full_present` is the source ids of every page of it: withdraw_missing
+         with it (a single page's upserts are not enough when the full sync has several pages);
+       - every narrowing (apply_permissions);
+       - for every upsert: when its steps include "content", record it in pending_content with its document as JSON
+         (`document.model_dump_json()`), replacing anything owed for that item before; otherwise forget_pending, so
+         that an older change still owed can never be installed over the state the store now reports;
+       - and, when `cursor` is given, save_cursor. The cursor is saved
+       only with the changes it follows: if anything fails, neither the changes nor the cursor are saved, and the
+       caller asks again from the old cursor.
+    3. Then every content change owed for this source, oldest page or not, in order of source id: load_content, then
+       store_content, which takes it off pending_content. A connector may return the item as it is now, newer than the
+       change: when the Fetched revision is not the change's revision, nothing is stored, the failure is
+       "<document id>: the store has moved on to another revision", and the change stays owed until the next page
+       brings the newer one. A content step that raises is recorded in `failed` as "<document id>: <the exception's
+       class name>", stays owed, and is tried again by the next call, whatever the connector delivers then.
+    `done` records each step applied, in order, as "<step> <document id>": "delete", "permissions" or "content".
     """
     plans = []
-    for change in changes:
+    for change in coalesce(changes):
         stored = stored_state(conn, source, change.source_id)
         plans.append((change, stored, steps_for(change, stored)))
     done: list[str] = []
-    failed: list[str] = []
-    for change, stored, steps in plans:
-        if "delete" in steps and stored is not None:
-            apply_delete(conn, source, change.source_id, now)
-            done.append(f"delete {stored.document_id}")
-    for change, _, steps in plans:
-        if "permissions" in steps and change.document is not None:
-            apply_permissions(conn, source, change.source_id, change.document.access)
-            done.append(f"permissions {change.document.document_id}")
-    for change, _, steps in plans:
-        if "content" in steps and change.document is not None:
-            try:
-                published_on, passages = load_content(change.document)
-                store_content(conn, change.document, published_on, passages, embed)
-            except Exception as error:  # one bad document never stops the rest of the batch
-                failed.append(f"{change.document.document_id}: {type(error).__name__}")
+    with conn.transaction():
+        for change, stored, steps in plans:
+            if "delete" in steps and stored is not None:
+                apply_delete(conn, source, change.source_id, now)
+                done.append(f"delete {stored.document_id}")
+            elif change.kind == "delete":
+                forget_pending(conn, source, change.source_id)
+        if full_present is not None:
+            withdrawn = withdraw_missing(conn, source, full_present, now)
+            done.extend(f"delete {document_id}" for document_id in withdrawn)
+        for change, _, steps in plans:
+            if "permissions" in steps and change.document is not None:
+                apply_permissions(conn, source, change.source_id, change.document.access)
+                done.append(f"permissions {change.document.document_id}")
+        for change, _, steps in plans:
+            if change.document is None:
                 continue
-            done.append(f"content {change.document.document_id}")
+            if "content" in steps:
+                conn.execute(
+                    "INSERT INTO pending_content VALUES (%s, %s, %s) ON CONFLICT (source, source_id) "
+                    "DO UPDATE SET document = excluded.document",
+                    (source, change.source_id, change.document.model_dump_json()),
+                )
+            else:
+                forget_pending(conn, source, change.source_id)
+        if cursor is not None:
+            save_cursor(conn, source, cursor)
+    failed: list[str] = []
+    owed = conn.execute(
+        "SELECT document::text FROM pending_content WHERE source = %s ORDER BY source_id", (source,)
+    ).fetchall()
+    for (text,) in owed:
+        document = SourceDocument.model_validate_json(text)
+        try:
+            fetched = load_content(document)
+            if fetched.revision != document.revision:
+                failed.append(f"{document.document_id}: the store has moved on to another revision")
+                continue
+            store_content(conn, document, fetched.published_on, fetched.passages, embed)
+        except Exception as error:  # one bad document never stops the rest, and stays owed
+            failed.append(f"{document.document_id}: {type(error).__name__}")
+            continue
+        done.append(f"content {document.document_id}")
     return Report(done=tuple(done), failed=tuple(failed))
 
 
@@ -224,12 +385,15 @@ WORDS = {
     ("NOT-DEPOT-001", "1"): "The Mill Lane depot site is to be sold to the highest bidder.",
     ("NOT-DEPOT-001", "2"): "The Mill Lane depot site is to be sold to the highest bidder.",
     ("CAB-2026-11-07-06", "1"): "Cabinet is asked to agree the sale of the Mill Lane depot site.",
+    ("CAB-2026-11-07-06", "2"): "Item 6 concerned a property matter; the decision will be published.",
+    ("POL-WST-002", "3"): "Garden waste is collected every two weeks all year.",
 }
 
 
-def load_words(doc: SourceDocument) -> tuple[date, list[Passage]]:
-    """The invented connector's content: one paragraph per paper. Given."""
-    return date(2026, 12, 1), [Passage(anchor="p1", text=WORDS[(doc.document_id, doc.revision)])]
+def load_words(doc: SourceDocument) -> Fetched:
+    """The invented connector's content: one paragraph per paper, of the revision asked for. Given."""
+    words = WORDS[(doc.document_id, doc.revision)]
+    return Fetched(published_on=date(2026, 12, 1), passages=[Passage(anchor="p1", text=words)], revision=doc.revision)
 
 
 def upsert(doc: SourceDocument) -> Change:
@@ -253,17 +417,18 @@ NEXT = [
 if __name__ == "__main__":
     with pglite() as url, fresh_schema(url) as conn:
         create_store(conn)
+        create_sync_tables(conn)
         model = Embedder()
-        print(
-            "First load:",
-            apply_changes(conn, "folder", FIRST, load_words, model, datetime(2026, 12, 1, 9, tzinfo=UTC)).done,
-        )
+        day1, day2 = datetime(2026, 12, 1, 9, tzinfo=UTC), datetime(2026, 12, 2, 9, tzinfo=UTC)
+        print("First load:", apply_changes(conn, "folder", FIRST, load_words, model, day1, cursor="c1").done)
 
-        def slow(doc: SourceDocument) -> tuple[date, list[Passage]]:
+        def slow(doc: SourceDocument) -> Fetched:
             if doc.document_id == "POL-WST-002":
                 raise TimeoutError("the policy library did not answer")
             return load_words(doc)
 
-        report = apply_changes(conn, "folder", NEXT, slow, model, datetime(2026, 12, 2, 9, tzinfo=UTC))
+        report = apply_changes(conn, "folder", NEXT, slow, model, day2, cursor="c2")
         print("Next sync:", report.done, "failed:", report.failed)
         print("A resident asks about the depot:", search(conn, [], "is the mill lane depot being sold", 3))
+        again = apply_changes(conn, "folder", [], load_words, model, day2, cursor="c2")
+        print("The sync after, with no changes delivered:", again.done)

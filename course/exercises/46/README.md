@@ -10,13 +10,13 @@ This step changes the model the way production teams change a database: the new 
 
 **Two models side by side.** Since step 1.4, each vector is stored with the name of the model that made it, in the key. So the new model's vectors are simply more rows, beside the old ones, and nothing that uses the old model notices them. Both stand-in models here make 384 numbers. A real new model often makes a different number, such as 768; then its vectors need a column or table of their own size, because a pgvector column has one fixed size, and the same steps apply to it.
 
-**Backfill: fill in the background, a batch at a time.** A *backfill* embeds, with the new model, every paragraph of every current version that has no vector of the new model yet. It works a batch at a time, one call to the model and one transaction per batch, and asks the database each time what is still missing. So it can stop at any point, because of a timeout, a deploy or a rate limit, and the next run carries on without embedding anything twice. Search goes on using the old model all along: there is no moment when search is down. On the council's server the batches run as jobs on step 4.3's queue, behind deletes and permission changes.
+**Backfill: fill in the background, a batch at a time.** A *backfill* embeds, with the new model, every paragraph of every current version that has no vector of the new model yet. It works a batch at a time, one call to the model and one transaction per batch, and asks the database each time what is still missing. So it can stop at any point, because of a timeout, a deploy or a rate limit, and the next run carries on: the batches that committed are never embedded again, and only the batch that was cut off is done over. Search goes on using the old model all along: there is no moment when search is down. On the council's server the batches run as jobs on step 4.3's queue, behind deletes and permission changes.
 
-**Coverage, and the switch.** *Coverage* is the share of current paragraphs that have a vector of a model. The active model is a setting, one row in `index_settings`. `switch_model` changes it only at full coverage: a switch at 40% would make 60% of the council's paragraphs unfindable, silently, because the search would simply never return them. Paragraphs loaded while the backfill runs need vectors of both models; the loader writes both while two models are kept, and the coverage check catches any it missed, which another backfill run then fills. The check and the switch are two statements, so on a busy server the loader should pause, or the switch should run in the same transaction as a final check.
+**Coverage, and the switch.** *Coverage* is the share of current paragraphs that have a vector of a model. The active model is a setting, one row in `index_settings`. `switch_model` changes it only at full coverage: a switch at 40% would make 60% of the council's paragraphs unfindable, silently, because the search would simply never return them. Paragraphs loaded while two models are kept need vectors of both: the given `load_paragraphs` writes a vector of every kept model before it makes a document current, so a new document is found whichever model is active, and after a switch back too. Steps 4.1 and 4.2 write vectors of `MODEL` only; before a model change begins, their loaders are changed to write every kept model in the same way. A loader that forgets shows up in the coverage check, and another backfill run fills the gap. The check and the switch are two statements. Putting them in one transaction is not enough on a busy server, because a loader can commit a new paragraph between the check and the switch, under PostgreSQL's default isolation; so on the council's server the switch takes a lock that keeps loaders out for that moment (`LOCK TABLE passages IN SHARE MODE` in the same transaction as the check), or loaders pause while it runs. This step's `switch_model` runs on PGlite, one session at a time, and leaves the lock out.
 
-**A switch back.** The old vectors are still there, so switching back is the same call with the old model, and is instant. That is what makes the switch safe to try: run Module 7's golden set on the new model, and if the scores per audience drop, switch back while you find out why.
+**A switch back.** The old vectors are still there, so switching back is the same call with the old model, and is instant. The switch also records the model it replaced, as the setting `previous_model`, and the given `kept_models` counts it. Without that, a switch on an index that holds no vectors yet would leave nothing that names the old model, the first documents loaded after it would get vectors of the new model only, and the switch back would find none of them. That is what makes the switch safe to try: run Module 7's golden set on the new model, and if the scores per audience drop, switch back while you find out why.
 
-**Retire the old model last.** With two models, an HNSW index over every row holds both, and the model in the `WHERE` clause is one more filter applied after the index is scanned, which [pgvector's README](https://github.com/pgvector/pgvector) warns can return fewer rows (step 1.5). Its advice for a filter on a few values is a partial index: `CREATE INDEX ... USING hnsw (embedding vector_cosine_ops) WHERE (model = 'acme-hash-384-v2')`, one per model. The old model's vectors cost a backfill's worth of time to recreate. Retire them only when nobody will switch back. The active model can never be retired.
+**Retire the old model last.** With two models, an HNSW index over every row holds both, and the model in the `WHERE` clause is one more filter applied after the index is scanned, which [pgvector's README](https://github.com/pgvector/pgvector) warns can return fewer rows (step 1.5). Its advice for a filter on a few values is a partial index: `CREATE INDEX ... USING hnsw (embedding vector_cosine_ops) WHERE (model = 'acme-hash-384-v2')`, one per model. The old model's vectors cost a backfill's worth of time to recreate. Retire them only when nobody will switch back, and only after every search that began before the switch has finished: a search that read the old setting still uses the old model, and its vectors must be there until it ends. The active model can never be retired.
 
 ## Check questions
 
@@ -51,8 +51,9 @@ options:
   - Embeds only the paragraphs that still have no vector of the new model
 answer: Embeds only the paragraphs that still have no vector of the new model
 explanation: >-
-  Each batch committed on its own, and each batch asks the database what is still missing. A stopped backfill loses
-  nothing and repeats nothing.
+  Each batch commits on its own, and each batch asks the database what is still missing. A stopped backfill loses
+  none of the batches that committed and never embeds them again; only the batch that was cut off, which never
+  committed, is embedded again.
 ```
 
 ## Hands-on
@@ -60,10 +61,10 @@ explanation: >-
 `main.py` holds `NEW_MODEL` and `SALTS` (which stand-in each model is), the settings table, `load_paragraphs` and `create_council`, which load three public documents with vectors of the first model, and `search_active`, which searches with the active model. Write five functions, and read `test_main.py` first:
 
 - `active_model(conn)` returns the model search uses.
-- `coverage(conn, model)` returns the share of current paragraphs with a vector of the model.
+- `coverage_counts(conn, model)` returns how many current paragraphs have a vector of the model, and how many there are (`coverage`, given, turns them into a share).
 - `backfill(conn, model, embed, batch_size, max_batches)` fills in the missing vectors, a batch at a time.
-- `switch_model(conn, model)` changes the active model, only at full coverage.
-- `retire_model(conn, model)` deletes a model's vectors, never the active model's.
+- `switch_model(conn, model)` changes the active model, only at full coverage, says the percentage from whole counts, and records the model it replaced as `previous_model`.
+- `retire_model(conn, model)` deletes a model's vectors, never the active model's, and its `previous_model` setting.
 
 Press **Run tests**. Red at the start is normal.
 
