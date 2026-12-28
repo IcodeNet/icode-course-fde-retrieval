@@ -1193,6 +1193,108 @@ PLANTED = [
         "                break\n",
     ),
     (
+        "50",
+        "the column uses the simple configuration",
+        "\"GENERATED ALWAYS AS (to_tsvector('english', body)) STORED; \"",
+        "\"GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED; \"",
+    ),
+    (
+        "50",
+        "the text search has no permission filter",
+        '"WHERE p.body_tsv @@ q AND may_see(d.audience, d.allowed, %s) "',
+        '"WHERE p.body_tsv @@ q AND %s::text[] IS NOT NULL "',
+    ),
+    (
+        "50",
+        "the query is read as plain words",
+        '"SELECT websearch_to_tsquery(%s, %s)::text"',
+        '"SELECT plainto_tsquery(%s, %s)::text"',
+    ),
+    (
+        "52",
+        "the vector branch has no permission filter",
+        "            WHERE %(q)s::vector IS NOT NULL AND may_see(d.audience, d.allowed, %(groups)s)\n",
+        "            WHERE %(q)s::vector IS NOT NULL AND %(groups)s::text[] IS NOT NULL\n",
+    ),
+    (
+        "52",
+        "the text branch has no permission filter",
+        "            WHERE p.body_tsv @@ t AND may_see(d.audience, d.allowed, %(groups)s)\n",
+        "            WHERE p.body_tsv @@ t AND %(groups)s::text[] IS NOT NULL\n",
+    ),
+    (
+        "52",
+        "only paragraphs both branches find are kept",
+        "FROM vector v FULL OUTER JOIN text t",
+        "FROM vector v JOIN text t",
+    ),
+    (
+        "52",
+        "the reference fusion counts ranks from 0",
+        "        for rank, item in enumerate(ids, start=1):\n",
+        "        for rank, item in enumerate(ids, start=0):\n",
+    ),
+    (
+        "52",
+        "a missing branch rank is shown as 0",
+        'vector = "none" if hit.vector_rank is None else str(hit.vector_rank)',
+        'vector = "0" if hit.vector_rank is None else str(hit.vector_rank)',
+    ),
+    (
+        "54",
+        "equal scores reverse the fused order",
+        "key=lambda i: (-scores[i], i)",
+        "key=lambda i: (-scores[i], -i)",
+    ),
+    (
+        "54",
+        "the candidates after depth are dropped",
+        "for n, c in enumerate(candidates[depth:], start=depth + 1)",
+        "for n, c in enumerate(candidates[depth:depth], start=depth + 1)",
+    ),
+    (
+        "54",
+        "a pair that was not recorded scores zero",
+        '                raise KeyError(f"no recorded score for {question!r} and {paragraph[:40]!r}")\n',
+        "                found.append(0.0)\n                continue\n",
+    ),
+    (
+        "54",
+        "a scorer's wrong number of scores is accepted",
+        "    if len(scores) != len(head):\n",
+        "    if False:\n",
+    ),
+    (
+        "54",
+        "the reranker reads every candidate",
+        "    head = list(candidates[:depth])\n",
+        "    head = list(candidates)\n",
+    ),
+    (
+        "54",
+        "the search ignores the rerank depth",
+        "fused_candidates(conn, groups, question), scorer, depth)[:k]",
+        "fused_candidates(conn, groups, question), scorer)[:k]",
+    ),
+    (
+        "52",
+        "the two searches are run apart and fused in Python",
+        '    rows = conn.execute(\n        """\n        WITH vector AS (',
+        "    vector = vector_ids(conn, groups, query, pool)\n"
+        "    text = text_ids(conn, groups, query, pool)\n"
+        "    return [\n"
+        "        Fused(\n"
+        '            document=item.split("#")[0],\n'
+        '            anchor=item.split("#")[1],\n'
+        "            score=score,\n"
+        "            vector_rank=vector.index(item) + 1 if item in vector else None,\n"
+        "            text_rank=text.index(item) + 1 if item in text else None,\n"
+        "        )\n"
+        "        for item, score in fuse([vector, text], rrf_k)[:k]\n"
+        "    ]\n"
+        '    rows = conn.execute(\n        """\n        WITH vector AS (',
+    ),
+    (
         "46",
         "a switch takes a lock that does not conflict with itself",
         '        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")\n        covered, total = coverage_counts(conn, model)\n',
@@ -1209,6 +1311,25 @@ PLANTED = [
         "an id taken while the words were embedded is reported as replaced",
         "        if owner is not None and tuple(owner) != (doc.source, doc.source_id):\n",
         "        if False:\n",
+    ),
+    (
+        "52",
+        "the reference fusion sorts the rounded scores",
+        "    order = sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))\n"
+        "    return [(item, round(score, 9)) for item, score in order]\n",
+        "    return sorted(((item, round(score, 9)) for item, score in scores.items()), key=lambda pair: (-pair[1], pair[0]))\n",
+    ),
+    (
+        "52",
+        "the text branch numbers the weakest match first",
+        "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t) DESC, p.document_id, p.anchor) AS rank",
+        "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t), p.document_id, p.anchor) AS rank",
+    ),
+    (
+        "50",
+        "the text search ranks the weakest match first",
+        '"ORDER BY rank DESC, p.document_id, p.anchor LIMIT %s",',
+        '"ORDER BY rank, p.document_id, p.anchor LIMIT %s",',
     ),
 ]
 

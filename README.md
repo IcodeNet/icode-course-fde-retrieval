@@ -45,7 +45,10 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 4.4 | A new embedding model without downtime | A second model beside the first, a backfill that can stop and carry on, a switch at full coverage, a switch back | A model change with no moment when search is down | Written |
 | 4.5 | Freshness you can show | Lag from the start of the last good sync; the 95th percentile of how long urgent changes take | A freshness report and alerts in plain words | Written |
 | 4.6 | Recap | What Module 4 solved | | Written |
-| 5 | Hybrid search and reranking | Full-text search in PostgreSQL; fusion in one query; a cross-encoder; LlamaIndex | A search that finds `POL-WST-002` by its number and "bin not emptied" by its meaning | Coming soon |
+| 5.1 | Full-text search in PostgreSQL | A generated `tsvector` column with a GIN index; `websearch_to_tsquery`; reference numbers; how `ts_rank` differs from BM25 | A search that finds `POL-WST-002` by its number, with the permission filter in the same query | Written |
+| 5.2 | Hybrid search in one query | The vector search and the full-text search in one SQL query, the permission filter in both, fused by reciprocal rank | A search that finds a reference number by its number and "bin not emptied" by its meaning | Written |
+| 5.3 | Reranking with a cross-encoder | A reranker over the best fused candidates, after the filter; rerank depth; a stand-in's recorded scores, and a script to record a real cross-encoder's | Results in a better order, with nothing the person may not see ever sent to the reranker | Written |
+| 5.4 | Recap | What Module 5 solved | | Written |
 | 6 | Answers with citations | Quotes checked against the paragraph; "not found"; links a resident can follow | Answers whose every quote is checked in code | Coming soon |
 | 7 | Measuring retrieval for the customer | A golden set per audience; the leak rate; tuning by the numbers | A report the council signs off | Coming soon |
 | 8 | Capstone (advanced) | acme-council's policy and committee paper search | The service, end to end, with its evidence pack | Coming soon |

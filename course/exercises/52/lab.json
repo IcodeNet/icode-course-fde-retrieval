@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Hybrid search in one query",
+  "description": "Run the vector search and the full-text search in one SQL query, with the permission filter in both branches, and fuse them by reciprocal rank, so that a reference number and a question in a person's own words are both found.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement fuse, hybrid_search and explain in main.py, then run the tests."
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Full-text search in PostgreSQL",
+  "description": "Add PostgreSQL's full-text search beside the vectors: a generated tsvector column with a GIN index, queries read the way people type them, the permission filter in the same query, and reference numbers found by their number.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement text_search_migration, query_terms and text_search in main.py, then run the tests."
+}

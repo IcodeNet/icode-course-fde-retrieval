@@ -1,0 +1,256 @@
+{
+ "_about": "Invented for the course: the council's invented paragraphs scored by the stand-in reranker.",
+ "model": "acme-overlap-reranker",
+ "scores": [
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "POL-WST-002 sets out how garden waste is collected every two weeks from March to November.",
+   "score": 1.0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "The garden waste charge is 52 pounds a year.",
+   "score": 0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "If your bin is missed on collection day, tell us within two working days and we will return.",
+   "score": 2.0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "Crews record every street they could not reach.",
+   "score": 1.0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "Every household gets one wheelie bin for general waste and one for recycling.",
+   "score": 1.5
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "A damaged bin is replaced free of charge.",
+   "score": 1.0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "A residents permit costs 40 pounds a year and covers one car.",
+   "score": 0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "To join the housing register you must have lived in Acme Vale for at least three years.",
+   "score": 0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "Crews who find a street they cannot reach log it in the lone working diary.",
+   "score": 0
+  },
+  {
+   "question": "my wheelie bin was not emptied",
+   "paragraph": "From April the council may charge for emptying a second bin.",
+   "score": 2.0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "POL-WST-002 sets out how garden waste is collected every two weeks from March to November.",
+   "score": 0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "The garden waste charge is 52 pounds a year.",
+   "score": 1.0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "If your bin is missed on collection day, tell us within two working days and we will return.",
+   "score": 0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "Crews record every street they could not reach.",
+   "score": 0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "Every household gets one wheelie bin for general waste and one for recycling.",
+   "score": 0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "A damaged bin is replaced free of charge.",
+   "score": 1.0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "A residents permit costs 40 pounds a year and covers one car.",
+   "score": 2.5
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "To join the housing register you must have lived in Acme Vale for at least three years.",
+   "score": 0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "Crews who find a street they cannot reach log it in the lone working diary.",
+   "score": 0
+  },
+  {
+   "question": "what does a residents parking permit cost",
+   "paragraph": "From April the council may charge for emptying a second bin.",
+   "score": 1.0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "POL-WST-002 sets out how garden waste is collected every two weeks from March to November.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "The garden waste charge is 52 pounds a year.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "If your bin is missed on collection day, tell us within two working days and we will return.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "Crews record every street they could not reach.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "Every household gets one wheelie bin for general waste and one for recycling.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "A damaged bin is replaced free of charge.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "A residents permit costs 40 pounds a year and covers one car.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "To join the housing register you must have lived in Acme Vale for at least three years.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "Crews who find a street they cannot reach log it in the lone working diary.",
+   "score": 0
+  },
+  {
+   "question": "POL-WST-002",
+   "paragraph": "From April the council may charge for emptying a second bin.",
+   "score": 0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "POL-WST-002 sets out how garden waste is collected every two weeks from March to November.",
+   "score": 4.0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "The garden waste charge is 52 pounds a year.",
+   "score": 2.5
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "If your bin is missed on collection day, tell us within two working days and we will return.",
+   "score": 1.0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "Crews record every street they could not reach.",
+   "score": 0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "Every household gets one wheelie bin for general waste and one for recycling.",
+   "score": 1.0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "A damaged bin is replaced free of charge.",
+   "score": 0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "A residents permit costs 40 pounds a year and covers one car.",
+   "score": 0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "To join the housing register you must have lived in Acme Vale for at least three years.",
+   "score": 0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "Crews who find a street they cannot reach log it in the lone working diary.",
+   "score": 0
+  },
+  {
+   "question": "garden waste collected",
+   "paragraph": "From April the council may charge for emptying a second bin.",
+   "score": 1.0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "POL-WST-002 sets out how garden waste is collected every two weeks from March to November.",
+   "score": 1.0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "The garden waste charge is 52 pounds a year.",
+   "score": 1.0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "If your bin is missed on collection day, tell us within two working days and we will return.",
+   "score": 2.0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "Crews record every street they could not reach.",
+   "score": 0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "Every household gets one wheelie bin for general waste and one for recycling.",
+   "score": 1.0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "A damaged bin is replaced free of charge.",
+   "score": 2.0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "A residents permit costs 40 pounds a year and covers one car.",
+   "score": 0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "To join the housing register you must have lived in Acme Vale for at least three years.",
+   "score": 0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "Crews who find a street they cannot reach log it in the lone working diary.",
+   "score": 0
+  },
+  {
+   "question": "charge for emptying a second bin",
+   "paragraph": "From April the council may charge for emptying a second bin.",
+   "score": 5.5
+  }
+ ]
+}

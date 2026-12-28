@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 4 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 5 are written; each of the others is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -53,8 +53,7 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 4.5 | Freshness you can show | New | The lag per source, and a check that alerts when it grows |
 | 5.1 | Full-text search in PostgreSQL | RAG 1.1 (BM25 by hand) | `tsvector`, `websearch_to_tsquery`, the `english` and `simple` configurations, reference numbers; how `ts_rank` differs from BM25 |
 | 5.2 | Hybrid search in one query | RAG (to build: hybrid search); Labs 5.2 (hybrid search and RRF) | One SQL query with the permission filter in both branches; candidate pool sizes |
-| 5.3 | Reranking with a cross-encoder | Labs 5.3 (semantic ranker) | An open cross-encoder run by us; how many to rerank; latency; recorded scores in tests |
-| 5.4 | The same retriever through LlamaIndex | New | What the framework gives and hides; where the permission filter goes. Runs on the full server (LlamaIndex opens its own connections) |
+| 5.3 | Reranking with a cross-encoder | Labs 5.3 (semantic ranker) | An open cross-encoder run by us; how many to rerank, at the cost of one pass of the model for each (the time is measured in Module 7); recorded scores in tests, from a clearly labelled stand-in |
 | 6.1 | Citations to the paragraph | Course 2 Module 2 (structured output); Labs 8.1 and 8.3; Labs 7.3 (groundedness, relevance and citation fidelity); LangChain 1.7 (Retrieval and RAG); RAG (to build: grounded answers) | A structured answer with anchors and quotes; every quote checked in code against its passage before anyone sees it |
 | 6.2 | Not found, partly found, superseded | Labs 8.2 (empty results and "I don't know"); LangChain 1.7 (Retrieval and RAG); RAG (to build: grounded answers) | Partial answers; dates and versions of policies in the answer |
 | 6.3 | Links a resident can follow | New | Deep links to the paragraph on the public site, staff links to the source system, links that never reveal an exempt title |
@@ -66,7 +65,7 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 8.3 | Ingestion | Modules 3 and 4 | Two connectors and the freshness job running together |
 | 8.4 | Search and answers | Modules 5 and 6 | Hybrid search, reranking and cited answers, end to end |
 | 8.5 | The evidence pack and the handover note | Module 7 | The pack the council signs: scores per audience, leak rate 0, stale rate 0, latency on the full server; each recorded output carries its `leaked_documents` and `stale_passages` |
-| M9 | Recaps (steps 1.6, 2.6, 3.6, 4.6, 5.5, 6.4, 7.4, 8.6) | The module's steps | New, no new content |
+| M9 | Recaps (steps 1.6, 2.6, 3.6, 4.6, 5.4, 6.4, 7.4, 8.6) | The module's steps | New, no new content |
 
 "LangChain" is [LangChain and LangGraph](https://github.com/IcodeNet/langchain-langgraph-course); its step 1.7 is [Retrieval and RAG](https://github.com/IcodeNet/langchain-langgraph-course/blob/main/course/exercises/07/README.md).
 
@@ -119,24 +118,25 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 4.1 | `40` | What changed | Hashes per paragraph; only changed paragraphs re-embedded |
-| 4.2 | `42` | Deletes and permission changes first | Tombstones; narrowings before content, widenings with it; the page and its cursor in one transaction; content owed until it succeeds; a full sync that withdraws what it does not list |
-| 4.3 | `44` | A queue in PostgreSQL | Workers that claim jobs with `SKIP LOCKED`, retry, and set aside what keeps failing |
-| 4.4 | `46` | A new embedding model without downtime | A second model's vectors beside the first, a backfill, a switch and a switch back |
-| 4.5 | `48` | Freshness you can show | The lag per source, and an alert when it passes the agreed limit |
-| 4.6 | `49` | Recap | |
+| 4.1 | `40` | [What changed](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/40/README.md) | Hashes per paragraph; only changed paragraphs re-embedded |
+| 4.2 | `42` | [Deletes and permission changes first](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/42/README.md) | Tombstones; narrowings before content, widenings with it; the page and its cursor in one transaction; content owed until it succeeds; a full sync that withdraws what it does not list |
+| 4.3 | `44` | [A queue in PostgreSQL](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/44/README.md) | Workers that claim jobs with `SKIP LOCKED`, retry, and set aside what keeps failing |
+| 4.4 | `46` | [A new embedding model without downtime](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/46/README.md) | A second model's vectors beside the first, a backfill, a switch and a switch back |
+| 4.5 | `48` | [Freshness you can show](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/48/README.md) | The lag per source, and an alert when it passes the agreed limit |
+| 4.6 | `49` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/49/README.md) | |
 
-### Module 5 · Hybrid search and reranking (coming soon)
+### Module 5 · Hybrid search and reranking (written)
 
 | Step | ID | Title | The learner builds | Libraries |
 |---|---|---|---|---|
-| 5.1 | `50` | Full-text search in PostgreSQL | A `tsvector` column and queries that find `POL-WST-002` by its number | |
-| 5.2 | `52` | Hybrid search in one query | Both searches, one permission filter in both branches, fused by reciprocal rank in SQL, with the candidate pool sizes as settings | |
-| 5.3 | `54` | Reranking with a cross-encoder | A reranker over the top candidates, with recorded scores in tests and a live run optional | sentence-transformers |
-| 5.4 | `56` | The same retriever through LlamaIndex | The retriever on the same tables through LlamaIndex, with the permission filter proved in place | llama-index-core, llama-index-vector-stores-postgres |
-| 5.5 | `59` | Recap | | |
+| 5.1 | `50` | [Full-text search in PostgreSQL](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/50/README.md) | A `tsvector` column and queries that find `POL-WST-002` by its number | |
+| 5.2 | `52` | [Hybrid search in one query](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/52/README.md) | Both searches, one permission filter in both branches, fused by reciprocal rank in SQL, with the candidate pool sizes as settings | |
+| 5.3 | `54` | [Reranking with a cross-encoder](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/54/README.md) | A reranker over the best fused candidates, after the permission filter and within a rerank depth; the tests play the recorded scores of a stand-in, `acme-overlap-reranker` | none in the tests; `record_scores.py` uses sentence-transformers where it is installed |
+| 5.4 | `59` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/59/README.md) | | |
 
-### Module 6 · Answers with citations (coming soon)
+A step that builds the same retriever through LlamaIndex is an option for the course, not part of Module 5: its packages would come in a pull request of their own, with a step that proves the permission filter in place.
+
+### Module 6 · Answers with citations
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 6.3 | `64` | Links a resident can follow | Links to the exact paragraph, per audience |
 | 6.4 | `69` | Recap | |
 
-### Module 7 · Measuring retrieval for the customer (coming soon)
+### Module 7 · Measuring retrieval for the customer
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
@@ -154,7 +154,7 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 7.3 | `74` | Tuning by the numbers | A rule written first, applied on a tuning split, confirmed on a held-out split |
 | 7.4 | `79` | Recap | |
 
-### Module 8 · Capstone (advanced): policy and committee paper search (coming soon)
+### Module 8 · Capstone (advanced): policy and committee paper search
 
 | Step | ID | Title |
 |---|---|---|
@@ -168,10 +168,10 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 ## Local and free
 
 - **Database:** PGlite, PostgreSQL compiled to WebAssembly, run inside Node.js, which the workshop needs already. Its npm packages are added to `course/package.json` in Module 1, so `npm run setup` installs them, and each test starts its own database. Python connects with psycopg through PGlite's socket server, which speaks PostgreSQL's network protocol.
-- **A full PostgreSQL server is optional:** the [`pgvector/pgvector`](https://github.com/pgvector/pgvector) image in [Docker](https://docs.docker.com/get-started/get-docker/). A codespace starts it beside the workshop at no extra cost (`.devcontainer/docker-compose.yml`). PGlite serves every connection from one session, one at a time, so the tests of concurrent sessions (steps 2.4, 4.3, 5.4 and 8.2) run on the full server and are skipped, with the reason, on PGlite. Module 1 adds one command, `npm run database`, which checks Docker, starts a local container on this computer only, prints how to install Docker when it is missing, installs nothing itself and never deletes anything. Home page, Module 0 and step 1.1 name it then, as `AGENTS.md` asks.
+- **A full PostgreSQL server is optional:** the [`pgvector/pgvector`](https://github.com/pgvector/pgvector) image in [Docker](https://docs.docker.com/get-started/get-docker/). A codespace starts it beside the workshop at no extra cost (`.devcontainer/docker-compose.yml`). PGlite serves every connection from one session, one at a time, so the tests of concurrent sessions (steps 2.4, 4.1, 4.2, 4.3 and 8.2) run on the full server and are skipped, with the reason, on PGlite. Module 1 adds one command, `npm run database`, which checks Docker, starts a local container on this computer only, prints how to install Docker when it is missing, installs nothing itself and never deletes anything. Home page, Module 0 and step 1.1 name it then, as `AGENTS.md` asks.
 - **Embeddings:** recorded vectors in every test. Live vectors are optional, free with Ollama (`npm run local-model`, `all-minilm:22m`, 46 MB).
 - **Language model:** recorded replies in every test, as in course 2. Live answers are optional: Ollama, or a paid key in a step marked paid-optional.
-- **Reranker:** recorded scores in every test. A live cross-encoder (sentence-transformers) is an optional extra with its own install command, from PyTorch's CPU-only package index, so `npm run setup` never downloads PyTorch.
+- **Reranker:** recorded scores in every test, from a clearly labelled stand-in. A real cross-encoder is optional and not installed by `npm run setup`: step 5.3 points to PyTorch's own selector for the CPU-only build, then `sentence-transformers`, and `record_scores.py` records its scores into a file of their own.
 - **Connectors:** recorded responses of Microsoft Graph and of an invented committee system; no tenant, no account.
 
 ## Facts checked for this plan, and how
@@ -210,11 +210,11 @@ Read on 27 December 2026 from the official pages, through the Microsoft Learn do
 
 ## Decisions
 
-- **PGlite is the default database, with its limits taught.** PGlite's socket server serves one session, one connection at a time: the review measured the same backend process for two psycopg connections, a `SET` visible across them, three one-second queries taking 3.03 seconds, and `SKIP LOCKED` under an open transaction dropping the connection. So steps 2.4 (pooled connections), 4.3 (the queue), 5.4 (LlamaIndex, which opens its own connections) and 8.2 (the service) run their concurrency tests on the full server, and skip them with the reason on PGlite. Step 1.1 says plainly what PGlite is not: one session; no pooling, no locks across sessions, no real performance numbers, no operations work.
+- **PGlite is the default database, with its limits taught.** PGlite's socket server serves one session, one connection at a time: the review measured the same backend process for two psycopg connections, a `SET` visible across them, three one-second queries taking 3.03 seconds, and `SKIP LOCKED` under an open transaction dropping the connection. So steps 2.4 (pooled connections), 4.1 and 4.2 (two writers of one document, two calls for one store), 4.3 (the queue) and 8.2 (the service) run their concurrency tests on the full server, and skip them with the reason on PGlite. Step 1.1 says plainly what PGlite is not: one session; no pooling, no locks across sessions, no real performance numbers, no operations work.
 - **Filtered HNSW queries are taught on PGlite.** PGlite's pgvector is 1.0.0 and supports `hnsw.iterative_scan`. With `ef_search` 10 and a filter that keeps 10% of 2,000 rows, a filtered top 10 returned about 1 of 10 rows with iterative scans off and 10 with `relaxed_order` (measured in the review, and in step 1.5: 0.8 of 10 on average over 20 probes). Steps 1.5 and 2.2 teach the problem and its fix on PGlite.
 - **Latency is measured on the full server.** PGlite runs as 32-bit WebAssembly, so its timings are not production numbers. Step 7.2 and the capstone's evidence pack measure latency on the full server when it is present, and say so when it is not.
-- **The reranker is an optional extra.** sentence-transformers needs PyTorch; the live reranker installs from PyTorch's CPU-only package index with its own command, and every test uses recorded scores.
-- **LlamaIndex runs on the full server** in step 5.4, because it opens its own connections.
+- **The reranker in the tests is a stand-in, clearly labelled.** Step 5.3's `acme-overlap-reranker` scores word and word-pair overlap, as `acme-thesaurus-384` stands in for an embedding model, and the tests play its scores from `scores.json`; a test checks that every recorded score is the stand-in's own. No score is invented and called real. `record_scores.py --model cross-encoder/ms-marco-MiniLM-L6-v2 --out scores-minilm.json` records a real cross-encoder's scores into a file of their own, on a computer that has sentence-transformers and PyTorch; the course does not install them.
+- **LlamaIndex is not in Module 5.** It may be offered as an option later, with its dependency in a pull request of its own.
 - **Course 2's provider adapter is a copied file** in step 6.1, with a header naming its source repository, file and commit.
 - **The capstone's outputs record their own evidence.** Each recorded output in step 8.5 records `leaked_documents` and `stale_passages`, so `cases.jsonl` is checked without a separate `catalogue.json` snapshot.
 - **FDE 4 does not wait for the RAG course.** Its lessons still to build are named as "to build", with a link to the course; the newsletter's edition 7 (Saturday 23 January 2027) needs Module 2 live and reviewed by Thursday 21 January.
@@ -225,8 +225,8 @@ Each item gates its module: the module's pull request records the check and its 
 
 - **Module 1:** a live Windows check that `useCourseVenv` puts `course/.venv` first for a child process when the environment spells the search path `Path`. Unit tests cover `Path`, `PATH` and empty environments; the check is recorded on the first Windows learner run.
 - **Module 3 (checked 27 December 2026):** Microsoft Graph's delta query for drive items and its permissions endpoint, checked on Microsoft Learn: field names, paging, the delta link, deleted items, throttling headers. Recorded responses are built to those pages. The result is under "Facts checked for Module 3".
-- **Module 5:** the size of the CPU-only install of sentence-transformers and PyTorch on Linux, macOS and Windows, for the optional extra's instructions.
-- **Module 5:** how LlamaIndex's PostgreSQL vector store applies metadata filters (in the query or after it).
+- **Module 5 (checked 28 December 2026):** `cross-encoder/ms-marco-MiniLM-L6-v2` on Hugging Face: Apache-2.0, trained on MS MARCO passage ranking, 90.9 MB of weights, 1,800 documents a second on a V100 GPU by its model card; Sentence Transformers' documentation on cross-encoders against bi-encoders; pgvector's README on hybrid search. Real scores from the model have not been recorded in this repository: `record_scores.py` does that on a computer that has the model.
+- **A LlamaIndex step, if it is added:** how LlamaIndex's PostgreSQL vector store applies metadata filters (in the query or after it).
 
 ## Departures from fde-track.md
 
