@@ -4,5 +4,6 @@
   "description": "Turn the index's work into a queue in PostgreSQL: urgent jobs first, claims with FOR UPDATE SKIP LOCKED so that two workers never take the same job, retries that wait longer each time, leases for lost workers, and jobs set aside when they keep failing.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement enqueue, claim, finish, fail and release_stale in main.py, then run the tests."
+  "task": "Implement enqueue, claim, finish, fail and release_stale in main.py, then run the tests.",
+  "testTimeoutSeconds": 40
 }
