@@ -1,11 +1,13 @@
 """Tests for step 4.1. The index in PGlite (store.py, conftest.py) and the stand-in model, which records what it is
 asked to embed; no network, no key."""
 
-from datetime import date, datetime
+from datetime import date
 
 import numpy as np
 import psycopg
 import pytest
+from database import fresh_schema
+from pgvector.psycopg import register_vector
 from store import MODEL, Embedder, Passage, add_document, create_store, search
 
 from main import VERSION_1, VERSION_2, Plan, body_hash, plan_version, store_version
@@ -159,23 +161,67 @@ def test_a_failing_model_leaves_the_current_version_as_it_was(db):
 # Two writers at once: separate sessions, on a full server.
 
 
-def test_a_second_writer_waits_for_the_first(server_url):
-    with psycopg.connect(server_url, autocommit=True) as a, psycopg.connect(server_url, autocommit=True) as b:
-        schema = f"lock_{datetime.now().strftime('%H%M%S%f')}"
-        a.execute(f"CREATE SCHEMA {schema}")
-        try:
-            for conn in (a, b):
-                conn.execute(f"SET search_path TO {schema}, public")
-            create_store(a)
-            add_document(a, "POL-HSG-014", "Housing allocations policy")
-            from pgvector.psycopg import register_vector
+def test_the_row_is_locked_before_the_plan_is_made(db, monkeypatch):
+    # Offline: the order of the statements store_version runs. The lock comes first, before plan_version reads.
+    import main
 
-            register_vector(b)
-            with a.transaction():
-                a.execute("SELECT 1 FROM documents WHERE id = 'POL-HSG-014' FOR UPDATE")
-                b.execute("SET lock_timeout = '500ms'")
-                with pytest.raises(psycopg.errors.LockNotAvailable):
-                    store_version(b, "POL-HSG-014", V1, VERSION_1, Embedder())
-            assert b.execute("SELECT count(*) FROM document_versions").fetchone() == (0,)
-        finally:
-            a.execute(f"DROP SCHEMA {schema} CASCADE")
+    seen = []
+    real_execute, real_plan = db.execute, main.plan_version
+
+    def execute(query, *args, **kwargs):
+        seen.append(" ".join(str(query).split()))
+        return real_execute(query, *args, **kwargs)
+
+    def plan(*args, **kwargs):
+        seen.append("plan_version")
+        return real_plan(*args, **kwargs)
+
+    monkeypatch.setattr(db, "execute", execute)
+    monkeypatch.setattr(main, "plan_version", plan)
+    store_version(db, "POL-HSG-014", V1, VERSION_1, Embedder())
+    assert seen[0] == "SELECT 1 FROM documents WHERE id = %s FOR UPDATE"
+    assert seen.index("plan_version") > 0
+
+
+def test_a_second_writer_waits_for_the_first(server_url, monkeypatch):
+    # Two sessions on a full server. A stores version 1 and holds its transaction open; B's store_version waits at
+    # its first statement and never reaches plan_version. Once A commits, B plans against A's version 1, stores
+    # version 2, and every stored paragraph's hash and vector are those of its own words.
+    import main
+
+    planned = []
+    real_plan = main.plan_version
+
+    def plan(conn, document_id, passages):
+        result = real_plan(conn, document_id, passages)
+        planned.append((conn, result))
+        return result
+
+    monkeypatch.setattr(main, "plan_version", plan)
+    with fresh_schema(server_url) as a, psycopg.connect(server_url, autocommit=True) as b:
+        schema = a.execute("SELECT current_schema()").fetchone()[0]
+        b.execute(f"SET search_path TO {schema}, public")
+        register_vector(b)
+        create_store(a)
+        add_document(a, "POL-HSG-014", "Housing allocations policy")
+        with a.transaction():
+            store_version(a, "POL-HSG-014", V1, VERSION_1, Embedder())
+            b.execute("SET lock_timeout = '500ms'")
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                store_version(b, "POL-HSG-014", V2, VERSION_2, Embedder())
+            assert [conn for conn, _ in planned] == [a]
+        b.execute("SET lock_timeout = 0")
+        stored = store_version(b, "POL-HSG-014", V2, VERSION_2, Embedder())
+        # B planned against A's committed version 1: three paragraphs reused, two embedded.
+        assert planned[-1] == (b, Plan(reuse=("p1", "p2", "p3"), embed=("p5", "p6")))
+        assert (stored.version, stored.reused, stored.embedded) == (2, 3, 2)
+        rows = a.execute(
+            "SELECT p.version, p.body, p.body_hash, e.embedding FROM passages p JOIN passage_embeddings e "
+            "ON (e.document_id, e.version, e.anchor) = (p.document_id, p.version, p.anchor) "
+            "WHERE p.document_id = 'POL-HSG-014' ORDER BY p.version, p.position"
+        ).fetchall()
+        assert {version for version, *_ in rows} == {1, 2}
+        for _, body, digest, vector in rows:
+            assert digest == body_hash(body)
+            stored_vector = vector.to_numpy() if hasattr(vector, "to_numpy") else np.array(vector)
+            assert np.allclose(stored_vector, Embedder()([body])[0])

@@ -253,3 +253,33 @@ def test_a_retired_model_gets_no_vectors_of_new_paragraphs(db, new):
     assert kept_models(db) == [NEW_MODEL]
     load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
     assert count(db, MODEL) == 0
+
+
+# The locks that keep loaders and a switch apart on a server with many sessions: checked here by the order of the
+# statements, because PGlite serves one session at a time.
+
+
+def statements(conn, monkeypatch):
+    seen = []
+    real = conn.execute
+
+    def execute(query, *args, **kwargs):
+        seen.append(" ".join(str(query).split()))
+        return real(query, *args, **kwargs)
+
+    monkeypatch.setattr(conn, "execute", execute)
+    return seen
+
+
+def test_a_switch_locks_out_loaders_before_it_counts(db, new, monkeypatch):
+    backfill(db, NEW_MODEL, new)
+    seen = statements(db, monkeypatch)
+    switch_model(db, NEW_MODEL)
+    assert seen[0] == "LOCK TABLE passages IN SHARE MODE"
+
+
+def test_a_loader_takes_its_lock_before_it_reads_the_kept_models(db, monkeypatch):
+    seen = statements(db, monkeypatch)
+    load_paragraphs(db, "NOT-BUS-001", "Bus lane notice", ["Bus lane enforcement starts on Monday."])
+    assert seen[0] == "LOCK TABLE passages IN ROW EXCLUSIVE MODE"
+    assert any("passage_embeddings" in statement for statement in seen[1:])

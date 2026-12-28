@@ -15,7 +15,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 4.2 · Deletes and permission changes first
 
 - **The problem.** A withdrawn paper or a narrowed audience that waits behind slow content work is a leak for as long as it waits; a widened audience applied before its words publishes the old words; and a change lost in a crash, a failed load or an expired cursor stays wrong for ever.
-- **Our approach.** The last change of each item; deletes, then narrowings, then content, with a widening only alongside its words; each page recorded with its cursor in one transaction; content owed until it succeeds; a full sync that withdraws, on its last page, what none of its pages listed, and forgets what is owed for it; tombstones that keep the record.
+- **Our approach.** The last change of each item; deletes, then narrowings, then content, with a widening only alongside its words; each page recorded with its cursor in one transaction; content owed until it succeeds, and published only if it is still what is owed, under a lock for each source; a full sync that withdraws, on its last page, what none of its pages listed, and forgets what is owed for it; tombstones that keep the record.
 - **In production?** Yes. The time within which a withdrawn paper leaves search is agreed with the council and measured (step 4.5); tombstones are kept for as long as the council's retention schedule says; a full sync runs each night as a safety net.
 
 ### 4.3 · A queue in PostgreSQL

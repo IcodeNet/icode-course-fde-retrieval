@@ -50,6 +50,9 @@ class Job(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: int
+    # The store the change came from: two stores can hold items with the same id, and a handler needs both to find
+    # the item.
+    source: str
     kind: str
     document_id: str
     attempts: int
@@ -98,8 +101,9 @@ def claim(conn: Connection, worker: str, now: datetime) -> Job | None:
     The next job is the queued one due by `now` (run_after <= now) with the lowest priority, then the earliest
     run_after, then the lowest id. One statement: an UPDATE of the row that a subquery picks with
     `FOR UPDATE SKIP LOCKED LIMIT 1`, so that two workers never claim the same job and neither waits for the other.
-    The claimed job is "running", locked by the worker at `now`, with one more attempt counted and a new claim token
-    (new_token()): the Job carries it, and finish and fail accept only the claim that holds it.
+    The Job carries the job's source, kind and document id. The claimed job is "running", locked by the worker at
+    `now`, with one more attempt counted and a new claim token (new_token()): the Job carries it, and finish and
+    fail accept only the claim that holds it.
     """
     raise NotImplementedError("Not implemented: claim")
 

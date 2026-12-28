@@ -817,8 +817,8 @@ PLANTED = [
     (
         "34",
         "repeated ids are counted with a quadratic scan",
-        "        repeated = sorted(i for i, n in Counter(ids).items() if n > 1)\n",
-        "        repeated = sorted({i for i in ids if ids.count(i) > 1})\n",
+        "    return sorted(i for i, n in Counter(ids).items() if n > 1)\n",
+        "    ids = list(ids)\n    return sorted({i for i in ids if ids.count(i) > 1})\n",
     ),
     (
         "38",
@@ -1092,6 +1092,62 @@ PLANTED = [
         "a retired model keeps getting vectors",
         "\"DELETE FROM index_settings WHERE key = 'previous_model' AND value = %s\"",
         '"SELECT %s"',
+    ),
+    (
+        "40",
+        "the row is locked after the plan is made",
+        '        conn.execute("SELECT 1 FROM documents WHERE id = %s FOR UPDATE", (document_id,))\n'
+        "        plan = plan_version(conn, document_id, passages)\n",
+        "        plan = plan_version(conn, document_id, passages)\n"
+        '        conn.execute("SELECT 1 FROM documents WHERE id = %s FOR UPDATE", (document_id,))\n',
+    ),
+    (
+        "42",
+        "a page is recorded without the source's lock",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        for change, stored, steps in plans:",
+        "    with conn.transaction():\n        for change, stored, steps in plans:",
+    ),
+    (
+        "42",
+        "what is owed is read without the source's lock",
+        "    with conn.transaction():\n        lock_source(conn, source)\n        owed = conn.execute(",
+        "    with conn.transaction():\n        owed = conn.execute(",
+    ),
+    (
+        "42",
+        "a load publishes after a withdrawal accepted meanwhile",
+        "        if owed is None or tuple(owed) != (doc.revision, token):\n            return False\n",
+        "",
+    ),
+    (
+        "42",
+        "an older load answers for a newer delivery",
+        "        if owed is None or tuple(owed) != (doc.revision, token):\n",
+        "        if owed is None or owed[0] != doc.revision:\n",
+    ),
+    (
+        "42",
+        "words read with other access are stored",
+        "            if fetched.access != document.access:\n",
+        "            if False:\n",
+    ),
+    (
+        "44",
+        "a claimed job does not say which store it is from",
+        "source=row[1], kind=row[2]",
+        'source="folder", kind=row[2]',
+    ),
+    (
+        "46",
+        "a switch does not lock out loaders",
+        '        conn.execute("LOCK TABLE passages IN SHARE MODE")\n',
+        "",
+    ),
+    (
+        "46",
+        "a loader reads the kept models before its lock",
+        '        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")\n        models = kept_models(conn)\n',
+        '        models = kept_models(conn)\n        conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")\n',
     ),
 ]
 

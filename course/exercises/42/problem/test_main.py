@@ -231,7 +231,7 @@ def test_a_full_sync_over_two_pages_withdraws_only_what_neither_page_lists(db):
     page_1 = [upsert(document("POL-WST-002", "1"))]
     page_2 = [upsert(document("NOT-DEPOT-001", "1"))]
     present = {"POL-WST-002", "NOT-DEPOT-001"}
-    first = apply_changes(db, "folder", page_1, load_words, Embedder(), DAY_2, cursor="p1")
+    first = apply_changes(db, "folder", page_1, load_words, Embedder(), DAY_2)
     last = apply_changes(db, "folder", page_2, load_words, Embedder(), DAY_2, cursor="c9", full_present=present)
     assert first.done == () and last.done == ("delete CAB-2026-11-07-06",)
     assert search(db, [], DEPOT, 3) == ["NOT-DEPOT-001#p1", "POL-WST-002#p1"]
@@ -272,7 +272,9 @@ def test_content_of_another_revision_than_the_change_is_never_stored(db):
 
     def newer(doc):
         fetched = load_words(doc)
-        return Fetched(published_on=fetched.published_on, passages=fetched.passages, revision="3")
+        return Fetched(
+            published_on=fetched.published_on, passages=fetched.passages, revision="3", access=fetched.access
+        )
 
     report = apply_changes(db, "folder", [widened], newer, Embedder(), DAY_2)
     assert report.failed == ("CAB-2026-11-07-06: the store has moved on to another revision",)
@@ -334,3 +336,105 @@ def test_a_withdrawn_document_can_come_back(db):
 def test_published_on_comes_from_the_content(db):
     rows = db.execute("SELECT DISTINCT published_on FROM document_versions").fetchall()
     assert rows == [(date(2026, 12, 1),)]
+
+
+# A full sync saves its cursor only on its last page.
+
+
+def test_a_restart_in_the_middle_of_a_full_sync_starts_it_over(db):
+    page_1 = [upsert(document("POL-WST-002", "1"))]
+    page_2 = [upsert(document("NOT-DEPOT-001", "1"))]
+    present = {"POL-WST-002", "NOT-DEPOT-001"}
+    apply_changes(db, "folder", page_1, load_words, Embedder(), DAY_2)
+    # The sync stops here. The old, expired cursor is still the saved one, so the connector answers it with
+    # ResyncRequired, and the full sync starts over from its first page.
+    assert saved_cursor(db, "folder") == "c1"
+    assert apply_changes(db, "folder", page_1, load_words, Embedder(), DAY_2).done == ()
+    last = apply_changes(db, "folder", page_2, load_words, Embedder(), DAY_2, cursor="c9", full_present=present)
+    assert last.done == ("delete CAB-2026-11-07-06",)
+    assert saved_cursor(db, "folder") == "c9"
+
+
+# Two calls for one source at once: whatever was accepted while the words loaded wins.
+
+
+def during_load(of, then):
+    """A loader that, while it loads `of`, runs `then` (another call of apply_changes), as a second worker would."""
+
+    def load(doc):
+        if doc.document_id == of:
+            then()
+        return load_words(doc)
+
+    return load
+
+
+def test_a_withdrawal_accepted_while_the_words_load_wins(db):
+    widened = upsert(document("CAB-2026-11-07-06", "2", "public"))
+    gone = Change(kind="delete", source_id="CAB-2026-11-07-06")
+
+    def withdraw():
+        apply_changes(db, "folder", [gone], load_words, Embedder(), DAY_2)
+
+    report = apply_changes(db, "folder", [widened], during_load("CAB-2026-11-07-06", withdraw), Embedder(), DAY_2)
+    assert report.failed == ("CAB-2026-11-07-06: withdrawn or replaced while its words loaded",)
+    assert stored_state(db, "folder", "CAB-2026-11-07-06").withdrawn
+    assert "CAB-2026-11-07-06#p1" not in search(db, [], SALE, 5)
+    assert "CAB-2026-11-07-06#p1" not in search(db, CABINET, SALE, 5)
+
+
+def test_an_older_load_never_answers_for_a_newer_delivery(db):
+    # While revision 2 loads, the same revision is withdrawn and delivered again: the row owed now is a new one, so
+    # the older load stores nothing, and the newer delivery is still owed and done by the next call.
+    again = upsert(document("POL-WST-002", "2"))
+    gone = Change(kind="delete", source_id="POL-WST-002")
+
+    def redeliver():
+        apply_changes(db, "folder", [gone], load_words, Embedder(), DAY_2)
+        apply_changes(db, "folder", [again], failing("POL-WST-002"), Embedder(), DAY_2)
+
+    report = apply_changes(db, "folder", [again], during_load("POL-WST-002", redeliver), Embedder(), DAY_2)
+    assert report.failed == ("POL-WST-002: withdrawn or replaced while its words loaded",)
+    assert stored_state(db, "folder", "POL-WST-002").withdrawn
+    assert apply_changes(db, "folder", [], load_words, Embedder(), DAY_2).done == ("content POL-WST-002",)
+    assert stored_state(db, "folder", "POL-WST-002").revision == "2"
+
+
+def test_words_read_with_other_access_are_never_stored(db):
+    # A connector that reads the item as it is now must say who may see it then; publishing refuses a mismatch.
+    widened = upsert(document("CAB-2026-11-07-06", "2", "public"))
+
+    def narrowed_meanwhile(doc):
+        fetched = load_words(doc)
+        return Fetched(
+            published_on=fetched.published_on,
+            passages=fetched.passages,
+            revision=fetched.revision,
+            access=restricted("committee:cabinet"),
+        )
+
+    report = apply_changes(db, "folder", [widened], narrowed_meanwhile, Embedder(), DAY_2)
+    assert report.failed == ("CAB-2026-11-07-06: the store has changed who may see it",)
+    assert stored_state(db, "folder", "CAB-2026-11-07-06").revision == "1"
+
+
+def test_every_transaction_that_touches_what_is_owed_takes_the_source_lock_first(db, monkeypatch):
+    seen = []
+    real = db.execute
+    real_transaction = db.transaction
+
+    def execute(query, *args, **kwargs):
+        seen.append(" ".join(str(query).split()))
+        return real(query, *args, **kwargs)
+
+    def transaction(*args, **kwargs):
+        seen.append("BEGIN")
+        return real_transaction(*args, **kwargs)
+
+    monkeypatch.setattr(db, "execute", execute)
+    monkeypatch.setattr(db, "transaction", transaction)
+    apply_changes(db, "folder", NEXT, load_words, Embedder(), DAY_2, cursor="c2")
+    starts = [i for i, statement in enumerate(seen) if statement == "BEGIN"]
+    assert len(starts) >= 3
+    for i in starts:
+        assert seen[i + 1] == "SELECT pg_advisory_xact_lock(hashtext(%s))"
