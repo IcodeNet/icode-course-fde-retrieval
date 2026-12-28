@@ -57,7 +57,10 @@ class Meeting(Frozen):
 
 
 class Export(Frozen):
+    """A whole export. `system` names the committee system that wrote it, the same in every export it writes."""
+
     about: str = Field(alias="_about")
+    system: str
     meetings: list[Meeting]
 
 
@@ -176,18 +179,26 @@ def exemptions_ending(export: Export, today: date, within_days: int) -> list[tup
     return sorted(ending, key=lambda pair: (pair[1], pair[0]))
 
 
-def encode_state(state: dict[str, str]) -> str:
-    """The cursor: the JSON of {source_id: revision}, with sorted keys. Given."""
-    return json.dumps(state, sort_keys=True)
+def encode_state(system: str, state: dict[str, str]) -> str:
+    """The cursor: the JSON of {"system": <the export's system>, "state": {source_id: revision}}, with sorted keys.
+    Given."""
+    return json.dumps({"system": system, "state": state}, sort_keys=True)
 
 
-def decode_state(cursor: str) -> dict[str, str]:
-    """The state a cursor holds; a cursor that is not one raises ResyncRequired. Given."""
+def decode_state(system: str, cursor: str) -> dict[str, str]:
+    """The state a cursor holds. A cursor that is not one, or that another committee system's export gave out,
+    raises ResyncRequired. Given."""
     try:
-        state = json.loads(cursor)
+        payload = json.loads(cursor)
     except ValueError:
         raise ResyncRequired("the cursor is not one this connector gave out") from None
-    if not isinstance(state, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in state.items()):
+    state = payload.get("state") if isinstance(payload, dict) else None
+    if (
+        not isinstance(payload, dict)
+        or payload.get("system") != system
+        or not isinstance(state, dict)
+        or not all(isinstance(k, str) and isinstance(v, str) for k, v in state.items())
+    ):
         raise ResyncRequired("the cursor is not one this connector gave out")
     return state
 
@@ -205,12 +216,10 @@ class CommitteeConnector:
     def __init__(self, read: Callable[[], Export], today: Callable[[], date]) -> None:
         self.read, self.today = read, today
 
-    def documents(self) -> dict[str, SourceDocument]:
-        return {doc.source_id: doc for doc in documents_from_export(self.read(), self.today())}
-
     def changes(self, cursor: str | None) -> Batch:
-        old = {} if cursor is None else decode_state(cursor)
-        now = self.documents()
+        export = self.read()
+        old = {} if cursor is None else decode_state(export.system, cursor)
+        now = {doc.source_id: doc for doc in documents_from_export(export, self.today())}
         upserts = [
             Change(kind="upsert", source_id=sid, document=doc)
             for sid, doc in sorted(now.items())
@@ -218,7 +227,7 @@ class CommitteeConnector:
         ]
         deletes = [Change(kind="delete", source_id=sid) for sid in sorted(set(old) - set(now))]
         state = {sid: doc.revision for sid, doc in now.items()}
-        return Batch(changes=(*upserts, *deletes), cursor=encode_state(state), more=False)
+        return Batch(changes=(*upserts, *deletes), cursor=encode_state(export.system, state), more=False)
 
     def content(self, source_id: str) -> bytes:
         export, today = self.read(), self.today()

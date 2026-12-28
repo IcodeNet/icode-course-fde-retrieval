@@ -62,6 +62,11 @@ def join_lines(lines: list[str]) -> str:
     return normalise(text)
 
 
+def is_heading(text: str) -> bool:
+    """Whether a paragraph of a PDF is a heading: it matches HEADING and is at most MAX_HEADING characters. Given."""
+    return HEADING.match(text) is not None and len(text) <= MAX_HEADING
+
+
 def pdf_blocks(data: bytes) -> list[Block]:
     """The headings and paragraphs of a PDF, in reading order, without its running headers, footers and page numbers.
 
@@ -70,10 +75,10 @@ def pdf_blocks(data: bytes) -> list[Block]:
     2. With more than one page, a line that is on every page, such as a running header, is removed from all of them.
        A line that matches PAGE_NUMBER is removed too.
     3. On each page, blank lines separate paragraphs; join_lines makes each paragraph one line.
-    4. Over a page break: when a page's last paragraph does not end with SENTENCE_END and the next page's first
-       paragraph starts with a lower-case letter, they are one paragraph, joined with a space.
-    5. A paragraph that matches HEADING and is at most MAX_HEADING characters long is a heading; the rest are
-       paragraphs.
+    4. Over a page break: when a page's last paragraph is not a heading (is_heading) and does not end with
+       SENTENCE_END, and the next page's first paragraph starts with a lower-case letter, they are one paragraph,
+       joined by join_lines, so a word broken at the foot of a page is mended too.
+    5. A paragraph for which is_heading is true is a heading; the rest are paragraphs.
 
     A PDF with no text at all, such as a scan without OCR, raises ValueError("the PDF has no text layer: it needs
     OCR"), because a silent empty document would look like a document with nothing to say.
@@ -95,15 +100,18 @@ def docx_blocks(data: bytes) -> list[Block]:
     raise NotImplementedError("Not implemented: docx_blocks")
 
 
-def anchor_passages(blocks: list[Block], previous: dict[str, str]) -> list[Passage]:
+def anchor_passages(blocks: list[Block], previous: dict[str, str], highest: int = 0) -> list[Passage]:
     """The paragraphs of a new version as passages, with anchors that survive an edit elsewhere in the document.
 
-    `previous` is the last version's passages, {anchor: text} (empty for a first version). Each paragraph block, in
-    order, becomes a Passage under the latest heading before it (None before any):
+    `previous` is the last version's passages, {anchor: text} (empty for a first version). `highest` is the highest
+    anchor number that any earlier version of the document has used, which the index knows from its passages (0 for
+    a first version). Each paragraph block, in order, becomes a Passage under the latest heading before it (None
+    before any):
     - a paragraph whose normalised text is word for word one in `previous` keeps that anchor. When the same text is
       there more than once, each of its anchors is used once, lowest number first;
-    - any other paragraph gets a new anchor: "p" and the next number after the highest one in `previous` (or p1), so
-      a new paragraph never takes the anchor of one that was changed or removed.
+    - any other paragraph gets a new anchor: "p" and the next number after both `highest` and the highest anchor in
+      `previous`, so a new paragraph never takes the anchor of one that was changed or removed, in this version or
+      any before it.
     Headings are not passages.
     """
     raise NotImplementedError("Not implemented: anchor_passages")

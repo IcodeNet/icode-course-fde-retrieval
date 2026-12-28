@@ -13,7 +13,7 @@ Steps 3.2 to 3.4 bring the council's documents in and turn them into paragraphs.
 - **Empty, or too large.** A limit agreed with the council, here 10 MB, stops one file from filling the disk or the queue.
 - **A type not accepted.** Only PDF, Word and plain text are accepted.
 - **The bytes are not what the file says.** A file's declared type comes from its name or its store. The bytes decide: a PDF starts with `%PDF-`, a Word file is a zip that holds `word/document.xml`, and text decodes as UTF-8 with no NUL character. A "text" file that is really a PDF, or bytes of no known kind, are refused, because the next step would read them with the wrong reader.
-- **A Word file that expands too far.** A `.docx` is a zip, and a zip of a few kilobytes can expand to gigabytes: a *zip bomb*. The sizes in a zip's directory are written by whoever made it, so `unzipped_size` counts the bytes as they come out, and stops as soon as they pass the limit, here 20 MB.
+- **A Word file that expands too far, or cannot be read.** A `.docx` is a zip, and a zip of a few kilobytes can expand to gigabytes: a *zip bomb*. `unzipped_size` counts the bytes that Python's `zipfile` module returns as it reads each member, and stops as soon as they pass the limit, here 20 MB, without holding them. `zipfile` stops each member at the size the zip declares for it, so the count is not a check of that size; it is what python-docx, which reads through the same module, will read next. A member that cannot be read at all, with a bad checksum or a compression method `zipfile` does not support, is refused too.
 
 **Flag: personal data in a public document.** A planning paper can carry a resident's letter with their phone number; a licensing review names the licence holder. `personal_data` finds three kinds by pattern:
 
@@ -46,14 +46,14 @@ explanation: >-
 
 ```question
 id: zip-bomb
-prompt: Why does unzipped_size count the bytes that come out of the zip instead of adding up the sizes in its directory?
+prompt: Why does unzipped_size stop reading as soon as its count passes the limit, instead of reading every member first and then comparing?
 options:
-  - Because counting is faster
-  - Because the directory's sizes are written by whoever made the zip, and can lie
-answer: Because the directory's sizes are written by whoever made the zip, and can lie
+  - Because it is faster for small files
+  - Because a zip of a few kilobytes can expand to gigabytes, and reading it all would fill memory or disk before the check ran
+answer: Because a zip of a few kilobytes can expand to gigabytes, and reading it all would fill memory or disk before the check ran
 explanation: >-
-  A zip bomb can declare small sizes and expand to gigabytes. Counting while reading, and stopping at the limit, is
-  the only measure the file cannot fake.
+  The check is only safe if it costs less than the attack. Counting a chunk at a time, without keeping the chunks,
+  and stopping at the limit, caps the work at the limit.
 ```
 
 ```question

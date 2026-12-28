@@ -8,6 +8,7 @@ import io
 import re
 import unicodedata
 import zipfile
+import zlib
 from typing import Literal
 
 from connector import Access, Audience, Frozen, SourceDocument
@@ -20,6 +21,9 @@ ACCEPTED = (PDF, DOCX, TEXT)
 MAX_BYTES = 10_000_000
 MAX_UNZIPPED = 20_000_000
 CHUNK = 65_536
+# What reading a damaged or unusual zip member can raise: a bad checksum or header, a compression method zipfile does
+# not support, data that ends too soon, and a damaged compressed stream.
+UNREADABLE = (zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error)
 # The council's own addresses, such as housing@acme-council.example, are published on purpose and not flagged.
 COUNCIL_DOMAIN = "acme-council.example"
 # Characters that show as nothing, used to hide words from a pattern: zero-width space, non-joiner and joiner, word
@@ -27,7 +31,11 @@ COUNCIL_DOMAIN = "acme-council.example"
 INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
 
 PERSONAL_DATA = {
-    "email address": re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b"),
+    # The look-behind lets a match start only where a run of address characters starts, so a long run with no "@" in
+    # it is read once, not once from every position in it.
+    "email address": re.compile(
+        r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?![A-Za-z0-9-])"
+    ),
     # A UK number: 0 or +44, then 9 or 10 more digits, spaces allowed between them.
     "phone number": re.compile(r"(?<![\d+])(?:\+44\s?|0)(?:\d\s?){8,9}\d(?!\d)"),
     # HMRC's shape: two letters, six digits (often in pairs), and a final letter from A to D.
@@ -72,10 +80,12 @@ def sniff_type(data: bytes) -> str | None:
 
 
 def unzipped_size(data: bytes, limit: int = MAX_UNZIPPED) -> int:
-    """How many bytes a zip really expands to, counted while reading each member, stopping as soon as the count
-    passes `limit` (then it returns a number above the limit). Given.
+    """How many bytes a zip expands to, counted while Python's zipfile reads each member, stopping as soon as the
+    count passes `limit` (then it returns a number above the limit). Given.
 
-    The sizes a zip declares in its directory can lie; the bytes that come out cannot.
+    The count is of the bytes that zipfile returns, which stops each member at the size the zip declares for it.
+    python-docx reads the file through the same zipfile module, so this is what the next step will read. A member that
+    cannot be read raises zipfile.BadZipFile, NotImplementedError, EOFError or zlib.error.
     """
     total = 0
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -96,7 +106,9 @@ def file_problem(doc: SourceDocument, data: bytes) -> str | None:
     3. "the type <content_type> is not accepted", when the document's content_type is not in ACCEPTED
     4. "the bytes are not a PDF, a Word file or UTF-8 text", when sniff_type gives None
     5. "the file says <content_type> but its bytes are <sniffed type>"
-    6. "the Word file expands to more than <MAX_UNZIPPED> bytes", from unzipped_size, for a Word file
+    6. "the Word file cannot be read (<the exception's class name>)", when unzipped_size raises one of the errors
+       of UNREADABLE, for a Word file
+    7. "the Word file expands to more than <MAX_UNZIPPED> bytes", from unzipped_size, for a Word file
     """
     raise NotImplementedError("Not implemented: file_problem")
 

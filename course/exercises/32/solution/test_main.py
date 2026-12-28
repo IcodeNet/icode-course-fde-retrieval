@@ -53,6 +53,8 @@ def scripted(*responses):
 
 
 def throttled(retry_after=None):
+    if isinstance(retry_after, bytes):  # a header that is not ASCII, as a server can send it
+        return httpx.Response(429, headers=[(b"Retry-After", retry_after)], json={"error": {"code": "TooManyRequests"}})
     headers = {} if retry_after is None else {"Retry-After": retry_after}
     return httpx.Response(429, headers=headers, json={"error": {"code": "TooManyRequests"}})
 
@@ -87,7 +89,7 @@ def test_a_429_waits_the_retry_after_seconds_then_tries_again():
 
 
 def test_without_retry_after_the_wait_doubles():
-    transport, _ = scripted(throttled(), throttled("soon"), throttled(), httpx.Response(200, json={}))
+    transport, _ = scripted(throttled(), throttled("soon"), throttled(b"\xb2"), httpx.Response(200, json={}))
     clock = Clock()
     with graph_client(transport) as client:
         get_json(client, DELTA_URL, clock)
@@ -195,6 +197,7 @@ def test_folders_are_left_out_and_files_come_in_order_of_id(first):
         ("upsert", PROP),
         ("upsert", DRAFT),
         ("upsert", HR),
+        ("delete", NOTES),
         ("upsert", WST),
     ]
 
@@ -211,13 +214,35 @@ def test_each_file_has_its_council_id_title_and_access(first):
 
 def test_an_item_seen_twice_counts_as_its_last_occurrence(first):
     documents = {c.source_id: c.document for c in first[0].changes}
-    assert documents[HR].revision == '"{B2},2"'
+    assert documents[HR].revision.startswith('"{B2},2"')
 
 
-def test_a_name_without_a_council_id_is_skipped_and_reported(first):
+def test_a_name_without_a_council_id_is_a_delete_and_reported(first):
     result, _, _ = first
-    assert NOTES not in [c.source_id for c in result.changes]
+    assert ("delete", NOTES) in [(c.kind, c.source_id) for c in result.changes]
     assert result.skipped == (f"{NOTES}: the name does not start with a council document id",)
+
+
+def test_a_file_renamed_away_from_its_council_id_is_deleted():
+    renamed = {"id": HSG, "name": "Meeting notes.pdf", "eTag": '"{F2},2"', "file": {"mimeType": "application/pdf"}}
+    transport, _ = scripted(httpx.Response(200, json={"value": [renamed], "@odata.deltaLink": f"{DELTA_URL}?token=x"}))
+    with graph_client(transport) as client:
+        result = sync(client, DELTA_URL, Clock())
+    assert [(c.kind, c.source_id) for c in result.changes] == [("delete", HSG)]
+
+
+def test_the_revision_changes_when_the_group_map_does(monkeypatch):
+    import main
+
+    def revisions():
+        transport, _ = recorded("first")
+        with graph_client(transport) as client:
+            return {c.source_id: c.document.revision for c in sync(client, DELTA_URL, Clock()).changes if c.document}
+
+    before = revisions()
+    monkeypatch.setattr(main, "GROUP_MAP", {k: v for k, v in GROUP_MAP.items() if v != "public"})
+    after = revisions()
+    assert before[WST] != after[WST] and before[HR] == after[HR]
 
 
 def test_permissions_that_grant_nothing_are_reported_per_item(first):
@@ -271,13 +296,23 @@ def test_the_connector_gives_one_batch_with_the_delta_link_as_cursor():
     with graph_client(transport) as client:
         batch = GraphConnector(client, Clock()).changes(None)
     assert batch.more is False and batch.cursor == f"{DELTA_URL}?token=acme-delta-1"
-    assert len(batch.changes) == 4
+    assert len(batch.changes) == 5
 
 
-def test_the_connector_refuses_a_cursor_from_elsewhere():
-    transport, _ = recorded("first")
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        "not-a-cursor-from-this-store",
+        DELTA_URL + "-foreign?token=acme-delta-1",
+        "https://graph.example/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1",
+        "http://graph.microsoft.com/v1.0/drives/b!acme-policies/root/delta?token=acme-delta-1",
+    ],
+)
+def test_the_connector_refuses_a_cursor_from_elsewhere(cursor):
+    transport, seen = recorded("first")
     with graph_client(transport) as client, pytest.raises(ResyncRequired):
-        GraphConnector(client, Clock()).changes("not-a-cursor-from-this-store")
+        GraphConnector(client, Clock()).changes(cursor)
+    assert seen == []
 
 
 def test_content_follows_the_download_redirect():

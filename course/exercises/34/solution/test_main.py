@@ -192,14 +192,22 @@ def test_the_connector_reports_a_withdrawn_paper_as_a_delete(export):
     first = connector_on(export, days).changes(None)
     meetings = export.model_dump(by_alias=True)["meetings"]
     meetings[0]["items"][0]["papers"][0]["withdrawn"] = True
-    changed = type(export).model_validate({"_about": export.about, "meetings": meetings})
+    changed = type(export).model_validate({"_about": export.about, "system": export.system, "meetings": meetings})
     later = connector_on(changed, days).changes(first.cursor)
     assert [(c.kind, c.source_id) for c in later.changes] == [("delete", "CAB-2026-11-07-05")]
 
 
-def test_the_connector_refuses_a_foreign_cursor(export):
+@pytest.mark.parametrize("cursor", ["not-a-cursor-from-this-store", '{"OTHER-STORE-PAPER": "other-revision"}'])
+def test_the_connector_refuses_a_foreign_cursor(export, cursor):
     with pytest.raises(ResyncRequired):
-        connector_on(export, [TODAY]).changes("not-a-cursor-from-this-store")
+        connector_on(export, [TODAY]).changes(cursor)
+
+
+def test_the_connector_refuses_a_cursor_from_another_committee_system(export):
+    cursor = connector_on(export, [TODAY]).changes(None).cursor
+    other = export.model_copy(update={"system": "another-council-committees"})
+    with pytest.raises(ResyncRequired):
+        connector_on(other, [TODAY]).changes(cursor)
 
 
 def test_the_connector_gives_the_public_agenda_as_content(export):

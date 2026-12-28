@@ -24,18 +24,18 @@ That is the job of a connector, and this module builds three of them. This step 
 
 **Permissions travel with every upsert.** A change of permission alone is a change: the document's `revision`, the store's marker of its state, changes, and the connector delivers it again with its new access. [Module 4](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md) applies permission changes before content changes, because a narrowed audience that waits behind a queue of edits is a leak.
 
-**The folder connector.** The simplest store is a folder: `POL-WST-002.txt` holds a document's text, and `POL-WST-002.json` its title, audience and allowed groups. A folder cannot say what changed, so the connector works it out. Its state is a *snapshot*: each document's id and a revision, the SHA-256 of its text and metadata together. Its cursor holds the last snapshot. The changes are the difference between the snapshot in the cursor and the snapshot now. A text file without its metadata file is never delivered: with no metadata nobody knows who may see it, so it stays out (deny by default). The cursor grows with the folder. That is fine for a few hundred files; a store with millions of items keeps the state itself and hands out a short cursor, as Graph does.
+**The folder connector.** The simplest store is a folder: `POL-WST-002.txt` holds a document's text, and `POL-WST-002.json` its title, audience and allowed groups. A folder cannot say what changed, so the connector works it out. It reads every document once, a *snapshot*, and each document's revision is the SHA-256 of its text and metadata together. Its cursor holds the revisions of the last snapshot and a short name for the folder that gave it out, so that a cursor from another folder is refused. The changes are the difference between the revisions in the cursor and the snapshot now. The upserts and the new cursor both come from the same read: reading a file twice, once for the cursor and once for the upsert, could deliver one state of a file and remember another. A text file without its metadata file is never delivered: with no metadata nobody knows who may see it, so it stays out (deny by default). The cursor grows with the folder. That is fine for a few hundred files; a store with millions of items keeps the state itself and hands out a short cursor, as Graph does.
 
 **Contract tests.** A contract test is one test that every implementation must pass. Course 2 runs the [same tests against every adapter](https://github.com/IcodeNet/icode-course-fde-models/blob/main/course/exercises/72/README.md). Here `contract_problems` runs any connector through six checks, against a store that does not change while it runs:
 
 1. a full sync ends, within a number of pages;
 2. each change carries its own document;
-3. every upserted item's content can be read and is not empty;
+3. the content of every item whose last change is an upsert can be read and is not empty;
 4. the last cursor gives no changes again;
-5. a second full sync gives the same documents;
+5. a second full sync ends too, and gives the same documents;
 6. a cursor from elsewhere raises `ResyncRequired`, rather than quietly returning everything or crashing.
 
-It returns the problems as sentences that name the item by its source id, and an empty list when the connector keeps the contract. The same source id can appear twice in one sync, as Graph's delta feed allows; the last occurrence counts, and the content is checked once per id.
+It returns the problems as sentences that name the item by its source id, and an empty list when the connector keeps the contract. The same source id can appear twice in one sync, as Graph's delta feed allows; the last occurrence counts, so an item upserted and then deleted is not read, and the content is checked once per id.
 
 ## Check questions
 
@@ -91,7 +91,7 @@ explanation: >-
 
 `main.py` holds `read_document`, which reads one document and its metadata; `encode_cursor` and `decode_cursor`; `FolderConnector`, which offers the contract through your functions; and `write_example`, which writes an invented document. `connector.py` holds the contract. Write three functions, and read `test_main.py` first:
 
-- `snapshot(folder)` returns `{source_id: revision}` for each text file that has its metadata.
+- `snapshot(folder)` reads each text file that has its metadata, once, and returns the documents by source id.
 - `changes_since(folder, cursor)` returns one page: upserts for what is new or different, deletes for what is gone, and the new cursor.
 - `contract_problems(connector)` runs the six checks and returns what it finds.
 

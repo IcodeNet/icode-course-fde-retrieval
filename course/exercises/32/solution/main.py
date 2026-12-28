@@ -103,9 +103,22 @@ def graph_client(transport: httpx.BaseTransport) -> httpx.Client:
 
 def retry_after(response: httpx.Response) -> float | None:
     """The wait that a Retry-After header asks for, in seconds, or None when it is missing or not a whole number of
-    seconds. Given."""
+    seconds written in the digits 0 to 9. Given."""
     value = response.headers.get("Retry-After", "").strip()
-    return float(value) if value.isdigit() else None
+    return float(value) if value.isascii() and value.isdigit() else None
+
+
+def revision_of(etag: str, access: Access) -> str:
+    """The revision the connector delivers: Graph's eTag for the item and the access the group map gives it, so that
+    the revision changes when either does, even when the map changes and the item does not. Given."""
+    return f"{etag} {access.audience} {','.join(access.allowed)}".strip()
+
+
+def is_delta_link(cursor: str) -> bool:
+    """Whether a cursor is a delta link of this library: https, Graph's host and DELTA_URL's path, whatever its query
+    string. Given."""
+    url, base = httpx.URL(cursor), httpx.URL(DELTA_URL)
+    return (url.scheme, url.host, url.path) == (base.scheme, base.host, base.path)
 
 
 def get_json(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Json:
@@ -186,12 +199,14 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
     2. Items: the same item id can appear more than once; the last occurrence counts. Then, in order of item id:
        - an item with a "deleted" facet is Change(kind="delete") (a deleted item can come without its name);
        - an item without a "file" facet (a folder, the root) is left out;
-       - a file whose name does not match NAME is left out, and listed in `skipped` as
-         "<item id>: the name does not start with a council document id";
+       - a file whose name does not match NAME is Change(kind="delete"), and listed in `skipped` as
+         "<item id>: the name does not start with a council document id": if it was delivered under a council id
+         before and has been renamed, the index must drop it, and a delete of an item the index never had changes
+         nothing;
        - any other file: its permissions from get_json(f"{GRAPH}/drives/{DRIVE}/items/<id>/permissions"), mapped by
          access_from_permissions with GROUP_MAP, and an upsert of SourceDocument(source="sharepoint", source_id=<item
-         id>, document_id and title from NAME, revision=<its eTag>, content_type=<its file's mimeType>, access). Its
-         unmapped permissions, if any, go in `unmapped` under the item id.
+         id>, document_id and title from NAME, revision=revision_of(<its eTag>, access), content_type=<its file's
+         mimeType>, access). Its unmapped permissions, if any, go in `unmapped` under the item id.
     """
     items: dict[str, Json] = {}
     while True:
@@ -218,6 +233,7 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
         match = NAME.match(item.get("name", ""))
         if match is None:
             skipped.append(f"{item_id}: the name does not start with a council document id")
+            changes.append(Change(kind="delete", source_id=item_id))
             continue
         permissions = get_json(client, f"{GRAPH}/drives/{DRIVE}/items/{item_id}/permissions", sleep)["value"]
         mapped = access_from_permissions(permissions, GROUP_MAP)
@@ -228,7 +244,7 @@ def sync(client: httpx.Client, url: str, sleep: Callable[[float], None]) -> Sync
             source_id=item_id,
             document_id=match.group(1),
             title=match.group(2),
-            revision=item["eTag"],
+            revision=revision_of(item["eTag"], mapped.access),
             content_type=item["file"]["mimeType"],
             access=mapped.access,
         )
@@ -246,7 +262,7 @@ class GraphConnector:
         self.client, self.sleep = client, sleep
 
     def changes(self, cursor: str | None) -> Batch:
-        if cursor is not None and not cursor.startswith(DELTA_URL):
+        if cursor is not None and not is_delta_link(cursor):
             raise ResyncRequired("the cursor is not a delta link of this library")
         result = sync(self.client, cursor or DELTA_URL, self.sleep)
         return Batch(changes=result.changes, cursor=result.delta_link, more=False)

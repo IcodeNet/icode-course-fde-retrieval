@@ -104,6 +104,24 @@ def test_a_word_file_that_expands_too_far_is_refused():
     )
 
 
+def test_a_word_file_with_a_damaged_member_is_refused(word):
+    damaged = bytearray(word)
+    with zipfile.ZipFile(io.BytesIO(word)) as archive:
+        info = archive.getinfo("word/document.xml")
+    start = info.header_offset + 30 + len(info.filename) + len(info.extra) + 5
+    damaged[start : start + 20] = bytes(20)
+    found = file_problem(delivered("NOT-001", DOCX), bytes(damaged))
+    assert found is not None and found.startswith("the Word file cannot be read (")
+
+
+def test_a_long_run_with_no_at_sign_is_read_quickly():
+    import time
+
+    start = time.perf_counter()
+    assert personal_data("a." * 50_000) == []
+    assert time.perf_counter() - start < 1.0
+
+
 def test_the_expanded_size_is_counted_not_trusted(word):
     assert unzipped_size(word) == sum(i.file_size for i in zipfile.ZipFile(io.BytesIO(word)).infolist())
     assert unzipped_size(zip_of("a", b"x" * 1000), limit=100) > 100

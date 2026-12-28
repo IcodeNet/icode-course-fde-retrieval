@@ -1,5 +1,6 @@
 {
  "_about": "Invented for the course: a nightly export from acme-council's committee management system. Every meeting, item, paper, figure and place is invented.",
+ "system": "acme-council-committees",
  "meetings": [
   {
    "id": "CAB-2026-11-07",

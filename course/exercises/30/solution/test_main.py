@@ -32,10 +32,10 @@ def kinds(batch):
 # snapshot: the folder's state, and nothing delivered without metadata.
 
 
-def test_snapshot_has_a_revision_for_every_document_with_its_metadata(folder):
-    state = snapshot(folder)
-    assert sorted(state) == ["DRAFT-PKG-001", "HR-POL-021", "POL-WST-002"]
-    assert state["HR-POL-021"] == read_document(folder, "HR-POL-021").revision
+def test_snapshot_reads_every_document_with_its_metadata(folder):
+    documents = snapshot(folder)
+    assert list(documents) == ["DRAFT-PKG-001", "HR-POL-021", "POL-WST-002"]
+    assert documents["HR-POL-021"] == read_document(folder, "HR-POL-021")
 
 
 def test_a_text_without_metadata_is_never_delivered(folder):
@@ -47,13 +47,13 @@ def test_a_text_without_metadata_is_never_delivered(folder):
 
 
 def test_the_revision_changes_with_the_text_and_with_the_access(folder):
-    before = snapshot(folder)
+    before = {sid: doc.revision for sid, doc in snapshot(folder).items()}
     write_example(folder, "HR-POL-021", "Lone working procedure", "officers", [], "Log every lone visit today.")
-    after_text = snapshot(folder)
+    after_text = {sid: doc.revision for sid, doc in snapshot(folder).items()}
     write_example(
         folder, "HR-POL-021", "Lone working procedure", "restricted", ["service:housing"], "Log every lone visit today."
     )
-    after_access = snapshot(folder)
+    after_access = {sid: doc.revision for sid, doc in snapshot(folder).items()}
     assert len({before["HR-POL-021"], after_text["HR-POL-021"], after_access["HR-POL-021"]}) == 3
     assert before["POL-WST-002"] == after_access["POL-WST-002"]
 
@@ -103,7 +103,29 @@ def test_removing_the_metadata_deletes_the_document(folder):
 
 def test_the_cursor_holds_the_state_now(folder):
     first = changes_since(folder, None)
-    assert decode_cursor(first.cursor) == snapshot(folder)
+    assert decode_cursor(folder, first.cursor) == {sid: doc.revision for sid, doc in snapshot(folder).items()}
+
+
+def test_a_cursor_from_another_folder_asks_for_a_resync(folder, tmp_path_factory):
+    other = tmp_path_factory.mktemp("other")
+    cursor = changes_since(folder, None).cursor
+    with pytest.raises(ResyncRequired):
+        changes_since(other, cursor)
+
+
+def test_the_upserts_and_the_cursor_come_from_one_read(folder, monkeypatch):
+    import main
+
+    reads = []
+    real = main.read_document
+
+    def counted(folder, source_id):
+        reads.append(source_id)
+        return real(folder, source_id)
+
+    monkeypatch.setattr(main, "read_document", counted)
+    changes_since(folder, None)
+    assert sorted(reads) == ["DRAFT-PKG-001", "HR-POL-021", "POL-WST-002"]
 
 
 def test_an_old_cursor_gives_the_same_changes_again(folder):
@@ -146,18 +168,24 @@ class Fake:
 
     name = "fake"
 
-    def __init__(self, endless=False, wrong_id=False, unreadable=None, repeats=False, foreign=None, drifts=False):
+    def __init__(
+        self, endless=False, wrong_id=False, unreadable=None, repeats=False, foreign=None, drifts=False, gone=False
+    ):
         self.endless, self.wrong_id, self.unreadable = endless, wrong_id, unreadable
-        self.repeats, self.foreign, self.drifts = repeats, foreign, drifts
+        self.repeats, self.foreign, self.drifts, self.gone = repeats, foreign, drifts, gone
         self.full_syncs = 0
 
     def changes(self, cursor):
         if cursor is None:
             self.full_syncs += 1
             ids = ["A", "C"] if self.drifts and self.full_syncs > 1 else ["A"]
-            return Batch(changes=tuple(self.upsert(i) for i in ids), cursor="page-2", more=True)
-        if cursor == "page-2" or (self.endless and cursor.startswith("page")):
-            more = self.endless
+            changes = tuple(self.upsert(i) for i in ids)
+            if self.gone:
+                changes = (*changes, self.upsert("G"), Change(kind="delete", source_id="G"))
+            return Batch(changes=changes, cursor="page-2", more=True)
+        endless = self.endless is True or (self.endless == "second" and self.full_syncs > 1)
+        if cursor == "page-2" or (endless and cursor.startswith("page")):
+            more = endless
             return Batch(changes=(self.upsert("B"), self.upsert("A")), cursor="page-3" if more else "end", more=more)
         if cursor == "end":
             return Batch(changes=(self.upsert("A"),) if self.repeats else (), cursor="end", more=False)
@@ -172,6 +200,8 @@ class Fake:
         return Change(kind="upsert", source_id=source_id, document=carried)
 
     def content(self, source_id):
+        if source_id == "G":
+            raise FileNotFoundError(source_id)
         if self.unreadable == "raises" and source_id == "B":
             raise FileNotFoundError(source_id)
         if self.unreadable == "empty" and source_id == "B":
@@ -185,6 +215,16 @@ def test_a_well_behaved_fake_keeps_the_contract():
 
 def test_a_sync_that_never_ends_is_caught_and_stops_there():
     assert contract_problems(Fake(endless=True), max_pages=5) == ["the full sync does not end within 5 pages"]
+
+
+def test_a_second_full_sync_that_never_ends_is_caught():
+    assert contract_problems(Fake(endless="second"), max_pages=3) == [
+        "the second full sync does not end within 3 pages"
+    ]
+
+
+def test_an_item_upserted_then_deleted_in_the_sync_is_not_read():
+    assert contract_problems(Fake(gone=True)) == []
 
 
 def test_a_change_that_carries_another_document_is_caught():
