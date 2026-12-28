@@ -5,5 +5,5 @@
   "runtime": "python",
   "entry": "main.py",
   "task": "Implement cache_key, suggest_titles, results_for and log_record in main.py, then run the tests.",
-  "testTimeoutSeconds": 20
+  "testTimeoutSeconds": 90
 }

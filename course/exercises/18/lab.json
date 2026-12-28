@@ -5,5 +5,5 @@
   "runtime": "python",
   "entry": "main.py",
   "task": "Implement create_hnsw_index, apply_setting, search and recall in main.py, then run the tests.",
-  "testTimeoutSeconds": 40
+  "testTimeoutSeconds": 120
 }

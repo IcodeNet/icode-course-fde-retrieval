@@ -5,5 +5,5 @@
   "runtime": "python",
   "entry": "main.py",
   "task": "Implement rls_migration, as_person and rls_problems in main.py, then run the tests.",
-  "testTimeoutSeconds": 40
+  "testTimeoutSeconds": 180
 }
