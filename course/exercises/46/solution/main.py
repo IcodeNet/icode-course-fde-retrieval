@@ -55,11 +55,11 @@ def kept_models(conn: Connection) -> list[str]:
 
 
 def load_paragraphs(conn: Connection, document_id: str, title: str, paragraphs: Sequence[str]) -> None:
-    """Store a document's first version, in one transaction, with a vector of every kept model (kept_models), before
-    it is made current, so that it is found whichever model is active, and after a switch back. Given. Its first
-    statement locks passages in ROW EXCLUSIVE mode, before it reads kept_models: loaders do not block each other, but
-    a switch (SHARE mode) waits for them, and they wait for the switch, so no loader writes for a set of models that
-    a switch has changed meanwhile."""
+    """Store a document's first version, in one transaction, with a vector of every kept model (kept_models), before it
+    is made current, so that it is found whichever model is active, and after a switch back. Given. Its first
+    statement locks passages in ROW EXCLUSIVE mode, before it reads kept_models: loaders do not block each other,
+    but a switch or a retirement (SHARE ROW EXCLUSIVE mode) waits for them, and they wait for the switch, so no
+    loader writes for a set of models that a switch has changed meanwhile."""
     with conn.transaction():
         conn.execute("LOCK TABLE passages IN ROW EXCLUSIVE MODE")
         models = kept_models(conn)
@@ -146,14 +146,14 @@ def switch_model(conn: Connection, model: str) -> None:
     <covered * 100 // total>% of current paragraphs"), a whole percentage rounded down from the counts, and change
     nothing.
 
-    The transaction's first statement locks passages in SHARE mode (`LOCK TABLE passages IN SHARE MODE`), so that no
-    loader can add a paragraph between the coverage check and the switch. In the same transaction, when `model` is
-    not already active, the model it replaces becomes the setting "previous_model", so that kept_models keeps giving
-    new paragraphs a vector of it, even on an index that held no vectors at the switch. Switching back is the same
-    call with the old model, and is instant, because its vectors are still there.
+    The transaction's first statement locks passages in SHARE ROW EXCLUSIVE mode (`LOCK TABLE passages IN SHARE ROW
+    EXCLUSIVE MODE`), so that no loader can add a paragraph between the coverage check and the switch. In the same
+    transaction, when `model` is not already active, the model it replaces becomes the setting "previous_model", so
+    that kept_models keeps giving new paragraphs a vector of it, even on an index that held no vectors at the
+    switch. Switching back is the same call with the old model, and is instant, because its vectors are still there.
     """
     with conn.transaction():
-        conn.execute("LOCK TABLE passages IN SHARE MODE")
+        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")
         covered, total = coverage_counts(conn, model)
         if covered < total:
             raise ValueError(f"{model} covers {covered * 100 // total}% of current paragraphs")
@@ -170,14 +170,15 @@ def switch_model(conn: Connection, model: str) -> None:
 def retire_model(conn: Connection, model: str) -> int:
     """Delete every vector of `model`, and return how many were deleted. The active model cannot be retired:
     ValueError("<model> is the active model"). Retire the old model only when nobody will switch back. When `model`
-    is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs stop
-    getting vectors of it. A model with an unfinished backfill (a row in backfills) is refused too, so that no
+    is the setting "previous_model", the setting is deleted too, in the same transaction, so that new paragraphs
+    stop getting vectors of it. A model with an unfinished backfill (a row in backfills) is refused too, so that no
     backfill writes its vectors back: ValueError("<model> has a backfill that has not finished: cancel it first").
-    Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE MODE`: a
-    loader that read the kept models before the retirement commits first, and its vectors of the old model are
-    deleted with the rest; a loader that starts during it waits, and reads the kept models without the old one."""
+    Like switch_model, its transaction starts with `LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE`. A loader that
+    read the kept models before the retirement commits first, and its vectors of the old model are deleted with the
+    rest; a loader that starts during it waits, and reads the kept models without the old one; and a switch never
+    runs at the same time, because SHARE ROW EXCLUSIVE conflicts with itself."""
     with conn.transaction():
-        conn.execute("LOCK TABLE passages IN SHARE MODE")
+        conn.execute("LOCK TABLE passages IN SHARE ROW EXCLUSIVE MODE")
         if model == active_model(conn):
             raise ValueError(f"{model} is the active model")
         if conn.execute("SELECT 1 FROM backfills WHERE model = %s", (model,)).fetchone() is not None:

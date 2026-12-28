@@ -27,8 +27,8 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 4.4 · A new embedding model without downtime
 
 - **The problem.** Every vector belongs to one model; replacing them all at once takes search down and leaves no way back.
-- **Our approach.** The new model's vectors beside the old; a backfill a batch at a time that can stop and carry on; a loader that writes every kept model; a switch by a setting only at full coverage, counted in whole numbers; an instant switch back, because the switch records the model it replaced; the old model retired last, after in-flight searches end.
-- **In production?** Yes, with the golden set of Module 7 run on both models before the switch, a partial HNSW index per model, and a lock that keeps loaders out between the coverage check and the switch.
+- **Our approach.** The new model's vectors beside the old; a backfill a batch at a time that can stop and carry on; a loader that writes every kept model; a switch by a setting only at full coverage, counted in whole numbers; an instant switch back, because the switch records the model it replaced; locks that keep loaders, the switch and a retirement apart; the old model retired last, after its backfill is cancelled and drained and in-flight searches end.
+- **In production?** Yes, with the golden set of Module 7 run on both models before the switch, a partial HNSW index per model, and the retirement run from a checklist: cancel the backfill, take its jobs off the queue, retire, then check that no vector of the model is left.
 
 ### 4.5 · Freshness you can show
 

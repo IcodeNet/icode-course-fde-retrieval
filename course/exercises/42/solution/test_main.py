@@ -597,3 +597,59 @@ def test_a_document_id_of_another_store_is_refused(db):
         "public",
     )
     assert DocumentIdTaken.__mro__[1] is ValueError
+
+
+def test_two_stores_publishing_one_new_id_at_once_do_not_both_succeed(server_url):
+    # Session a's folder and b's committee export both deliver NOT-BUS-001, new to the index. a publishes it in an
+    # open transaction; b's publish waits on the id, and when a commits, b is refused by name.
+    with two_sessions(server_url) as (a, b):
+        words = [Passage(anchor="p1", text="Bus lane enforcement starts on Monday.")]
+        mine = document("NOT-BUS-001", "1")
+        theirs = mine.model_copy(update={"source": "committee", "source_id": "BUS-7"})
+        apply_changes(a, "folder", [upsert(mine)], failing("NOT-BUS-001"), Embedder(), DAY_2)
+        apply_changes(a, "committee", [upsert(theirs)], failing("NOT-BUS-001"), Embedder(), DAY_2)
+        tokens = dict(
+            a.execute("SELECT source, token FROM pending_content WHERE source_id IN ('NOT-BUS-001', 'BUS-7')")
+        )
+        outcome = []
+
+        def publish_theirs():
+            try:
+                outcome.append(store_content(b, theirs, date(2026, 12, 2), words, Embedder(), tokens["committee"]))
+            except DocumentIdTaken as error:
+                outcome.append(error)
+
+        with a.transaction():
+            assert store_content(a, mine, date(2026, 12, 2), words, Embedder(), tokens["folder"])
+            worker = threading.Thread(target=publish_theirs)
+            worker.start()
+            wait_until_waiting(a, b)
+        worker.join(timeout=10)
+        assert isinstance(outcome[0], DocumentIdTaken)
+        assert str(outcome[0]) == "NOT-BUS-001 belongs to folder item NOT-BUS-001"
+        assert a.execute("SELECT source, source_id FROM documents WHERE id = 'NOT-BUS-001'").fetchone() == (
+            "folder",
+            "NOT-BUS-001",
+        )
+
+
+def test_an_id_taken_while_the_words_were_embedded_is_reported_as_taken(db):
+    # The committee export delivers POL-NEW-001; while its words are with the model, the folder publishes its own
+    # POL-NEW-001. The committee's publish is refused as DocumentIdTaken, not mistaken for a replaced change.
+    mine = document("POL-NEW-001", "1")
+    theirs = mine.model_copy(update={"source": "committee", "source_id": "BUS-7"})
+    apply_changes(db, "folder", [upsert(mine)], failing("POL-NEW-001"), Embedder(), DAY_2)
+    real = Embedder()
+    published = []
+
+    def embed_while_the_folder_publishes(texts):
+        if not published:
+            published.append(True)
+            folder = apply_changes(db, "folder", [], lambda d: words_loader(d, WORDS_OF_NEW), Embedder(), DAY_2)
+            assert folder.done == ("content POL-NEW-001",)
+        return real(texts)
+
+    load = lambda d: words_loader(d, WORDS_OF_NEW)  # noqa: E731
+    report = apply_changes(db, "committee", [upsert(theirs)], load, embed_while_the_folder_publishes, DAY_2)
+    assert report.failed == ("POL-NEW-001: DocumentIdTaken",)
+    assert db.execute("SELECT source FROM documents WHERE id = 'POL-NEW-001'").fetchone() == ("folder",)

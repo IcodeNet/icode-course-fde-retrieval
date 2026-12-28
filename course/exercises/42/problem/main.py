@@ -129,7 +129,12 @@ def store_content(
     take turns and never pair one version's words with another's vectors. Check that the owed row is still there
     with the same revision and token, and that the current version's hashes are those the embedding was planned
     against: if a withdrawal, a newer change or another version came meanwhile, store nothing and return False.
-    When the document id is already another store's item, raise DocumentIdTaken and store nothing.
+    When the document id is already another store's item, raise DocumentIdTaken and store nothing: checked under the
+    row lock, and read after the version check's hashes, so that an id another store published while the words were
+    with the model, or a moment before, is reported as taken, not as a replaced change. The check is also part of
+    the insert itself (`ON CONFLICT (id) DO UPDATE ... WHERE` the owner is the same `RETURNING id`), so two stores
+    that publish the same new id at the same moment cannot both succeed: the second waits for the first,
+    and then gets no row back.
     Otherwise insert or update the document row (title, access, revision, no longer withdrawn), store the new
     version, with the vectors of unchanged paragraphs copied and the others from the embedding, make it current,
     take the document off pending_content, and return True. The access goes in with the words, so a widened audience
@@ -148,16 +153,19 @@ def store_content(
         ).fetchone()
         if owed is None or tuple(owed) != (doc.revision, token):
             return False
+        moved = current_hashes(conn, doc.document_id) != planned
+        # Read after the hashes: a new id has no row to lock, and a later read sees whoever published it meanwhile.
         owner = conn.execute("SELECT source, source_id FROM documents WHERE id = %s", (doc.document_id,)).fetchone()
         if owner is not None and tuple(owner) != (doc.source, doc.source_id):
             raise DocumentIdTaken(f"{doc.document_id} belongs to {owner[0]} item {owner[1]}")
-        if current_hashes(conn, doc.document_id) != planned:
+        if moved:
             return False
-        conn.execute(
+        published = conn.execute(
             "INSERT INTO documents (id, title, audience, allowed, source, source_id, revision) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO UPDATE SET title = excluded.title, "
             "audience = excluded.audience, allowed = excluded.allowed, revision = excluded.revision, "
-            "withdrawn_at = NULL",
+            "withdrawn_at = NULL "
+            "WHERE documents.source = excluded.source AND documents.source_id = excluded.source_id RETURNING id",
             (
                 doc.document_id,
                 doc.title,
@@ -167,7 +175,11 @@ def store_content(
                 doc.source_id,
                 doc.revision,
             ),
-        )
+        ).fetchone()
+        if published is None:
+            owner = conn.execute("SELECT source, source_id FROM documents WHERE id = %s", (doc.document_id,)).fetchone()
+            assert owner is not None  # the insert met a row with this id, and documents are never deleted
+            raise DocumentIdTaken(f"{doc.document_id} belongs to {owner[0]} item {owner[1]}")
         row = conn.execute(
             "SELECT coalesce(max(version), 0) + 1, (SELECT current_version FROM documents WHERE id = %s) "
             "FROM document_versions WHERE document_id = %s",
