@@ -4,5 +4,6 @@
   "description": "Add PostgreSQL row-level security behind the search's own filter: a search role that can only read, policies on every table driven by the person's groups for one transaction, and a check that every table the role can read is locked. A query that forgets its filter still shows a resident nothing they may not see.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement rls_migration, as_person and rls_problems in main.py, then run the tests."
+  "task": "Implement rls_migration, as_person and rls_problems in main.py, then run the tests.",
+  "testTimeoutSeconds": 40
 }

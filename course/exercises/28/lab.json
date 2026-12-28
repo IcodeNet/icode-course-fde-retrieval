@@ -4,5 +4,6 @@
   "description": "Close the leaks that never return a forbidden paragraph: cache keys that ignore who is asking, title suggestions, a \"nothing found\" that reveals something was withheld, and logs that keep a person's question or a document's title.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement cache_key, suggest_titles, results_for and log_record in main.py, then run the tests."
+  "task": "Implement cache_key, suggest_titles, results_for and log_record in main.py, then run the tests.",
+  "testTimeoutSeconds": 20
 }

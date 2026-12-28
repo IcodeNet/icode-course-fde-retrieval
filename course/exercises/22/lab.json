@@ -4,5 +4,6 @@
   "description": "Search the council's paragraphs with the permission filter in the same SQL query as the vector search, keep a resident's results full with iterative index scans, keep counts to what the person may see, and write the test a customer asks for: nobody gets a document they may not see.",
   "runtime": "python",
   "entry": "main.py",
-  "task": "Implement search, count_results and leaks in main.py, then run the tests."
+  "task": "Implement search, count_results and leaks in main.py, then run the tests.",
+  "testTimeoutSeconds": 20
 }
