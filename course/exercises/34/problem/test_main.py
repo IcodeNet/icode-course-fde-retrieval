@@ -16,6 +16,7 @@ from main import (
     exemptions_ending,
     load_export,
     paper_access,
+    repeated_ids,
 )
 
 TODAY = date(2027, 1, 5)
@@ -191,6 +192,36 @@ def test_a_large_export_is_checked_quickly(export):
     start = time.perf_counter()
     type(export).model_validate({"_about": export.about, "system": export.system, "meetings": meetings})
     assert time.perf_counter() - start < 2.0
+
+
+class Counted(str):
+    """An id that counts how often it is compared for equality, whatever the speed of the computer."""
+
+    comparisons = 0
+
+    def __eq__(self, other):
+        Counted.comparisons += 1
+        return str.__eq__(self, other)
+
+    __hash__ = str.__hash__
+
+
+def test_repeated_ids_are_found_without_comparing_every_pair():
+    # A scan that compares each id with every other makes about n * n comparisons: 4,000,000 for these 2,000 ids.
+    # One pass with a Counter or a set compares only ids whose hashes match, here none.
+    ids = [Counted(f"BIG-{n:05d}") for n in range(2_000)] + [Counted("BIG-00007"), Counted("BIG-00042")]
+    Counted.comparisons = 0
+    assert repeated_ids(ids) == ["BIG-00007", "BIG-00042"]
+    assert Counted.comparisons <= len(ids)
+
+
+def test_the_export_uses_repeated_ids(export, monkeypatch):
+    import main
+
+    seen = []
+    monkeypatch.setattr(main, "repeated_ids", lambda ids: seen.append(list(ids)) or [])
+    type(export).model_validate(export.model_dump(by_alias=True))
+    assert seen and "PLN-2026-12-03-AGENDA" in seen[0]
 
 
 def test_a_paper_with_an_agenda_id_is_refused(export):

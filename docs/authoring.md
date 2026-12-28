@@ -51,12 +51,18 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `36` | 3.4 | From PDF and Word to cited paragraphs |
 | `38` | 3.5 | What arrives is untrusted |
 | `39` | 3.6 | Recap: what we learned (Module 3) |
+| `40` | 4.1 | What changed |
+| `42` | 4.2 | Deletes and permission changes first |
+| `44` | 4.3 | A queue in PostgreSQL |
+| `46` | 4.4 | A new embedding model without downtime |
+| `48` | 4.5 | Freshness you can show |
+| `49` | 4.6 | Recap: what we learned (Module 4) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 4 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 5 to 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
 
-The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, and `31`, `33`, `35` and `37` for Module 3.
+The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, `31`, `33`, `35` and `37` for Module 3, and `41`, `43`, `45` and `47` for Module 4.
 
-The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it). The steps of Module 3 share `connector.py`, the connector contract of step 3.1, in the same way.
+The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it). The steps of Module 3 share `connector.py`, the connector contract of step 3.1, in the same way (step 4.2 uses it too), and the steps of Module 4 share `store.py`, the index with paragraph hashes and positions.
 
 ## Plan the course
 

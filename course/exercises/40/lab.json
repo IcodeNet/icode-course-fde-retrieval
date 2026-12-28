@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "What changed",
+  "description": "Give every paragraph a hash of its words, reuse the vectors of paragraphs that did not change, and send only new and changed paragraphs to the embedding model, in one call, inside the transaction that stores the version.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement body_hash, plan_version and store_version in main.py, then run the tests."
+}

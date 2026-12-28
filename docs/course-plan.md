@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 3 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 4 are written; every other module is coming soon, and each is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -47,9 +47,9 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 3.4 | From PDF and Word to cited paragraphs | RAG 1.3 (chunking compared) | Text extraction, headers and page numbers removed, headings kept, anchors that survive an edit elsewhere |
 | 3.5 | What arrives is untrusted | Labs 6.4 (prompt injection in retrieved text) | Limits and checks at ingestion: size, type, encoding, personal data flagged, instructions in text marked |
 | 4.1 | What changed | RAG (to build: documents that change) | Content hashes per paragraph; re-embedding only what changed |
-| 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; permissions applied before content |
+| 4.2 | Deletes and permission changes first | New | Tombstones; a withdrawn document gone from search within the agreed time; narrowings applied before content and widenings only with it; each page saved with its cursor; a full sync that withdraws what it does not list |
 | 4.3 | A queue in PostgreSQL | New | `FOR UPDATE SKIP LOCKED`, retries with back-off, items that keep failing set aside. Its concurrency tests run on the full server |
-| 4.4 | A new embedding model without downtime | New | A column per model version, backfill, switch by a setting, switch back |
+| 4.4 | A new embedding model without downtime | New | A second model's vectors beside the first (rows under its own name; a column of its own size when the size differs), backfill, switch by a setting, switch back |
 | 4.5 | Freshness you can show | New | The lag per source, and a check that alerts when it grows |
 | 5.1 | Full-text search in PostgreSQL | RAG 1.1 (BM25 by hand) | `tsvector`, `websearch_to_tsquery`, the `english` and `simple` configurations, reference numbers; how `ts_rank` differs from BM25 |
 | 5.2 | Hybrid search in one query | RAG (to build: hybrid search); Labs 5.2 (hybrid search and RRF) | One SQL query with the permission filter in both branches; candidate pool sizes |
@@ -115,14 +115,14 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 | 3.5 | `38` | [What arrives is untrusted](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/38/README.md) | Checks at ingestion that refuse, flag or mark what a connector brings | |
 | 3.6 | `39` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/39/README.md) | | |
 
-### Module 4 · Keeping the index fresh (coming soon)
+### Module 4 · Keeping the index fresh (written)
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
 | 4.1 | `40` | What changed | Hashes per paragraph; only changed paragraphs re-embedded |
-| 4.2 | `42` | Deletes and permission changes first | Tombstones, and permission changes applied before content changes |
+| 4.2 | `42` | Deletes and permission changes first | Tombstones; narrowings before content, widenings with it; the page and its cursor in one transaction; content owed until it succeeds; a full sync that withdraws what it does not list |
 | 4.3 | `44` | A queue in PostgreSQL | Workers that claim jobs with `SKIP LOCKED`, retry, and set aside what keeps failing |
-| 4.4 | `46` | A new embedding model without downtime | A second vector column, a backfill, a switch and a switch back |
+| 4.4 | `46` | A new embedding model without downtime | A second model's vectors beside the first, a backfill, a switch and a switch back |
 | 4.5 | `48` | Freshness you can show | The lag per source, and an alert when it passes the agreed limit |
 | 4.6 | `49` | Recap | |
 
@@ -195,6 +195,13 @@ Read on 27 December 2026 from the official pages, through the Microsoft Learn do
 - Microsoft Learn, [best practices for discovering files and detecting changes at scale](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/scan-guidance): SharePoint throttles with 429 or 503, and apps must wait the Retry-After time before calling back; the delta response includes only items with direct changes to their content or metadata, and their parent hierarchy.
 - Unicode's Default_Ignorable_Code_Point ranges in step 3.5's `IGNORABLE` were generated on 28 December 2026 with the `regex` package's `\p{Default_Ignorable_Code_Point}` (regex 2026.12.31), in a scratch environment: 4,174 code points in 17 ranges. unicode.org could not be reached from the sandbox.
 - Not verified: the exact JSON body of Graph's `410 Gone` (the code reads only the status and the `Location` header); whether a permission change on a folder brings every file under it into the feed (so step 3.2 recommends a nightly full sync compared with the index); and whether the list-permissions endpoint pages its results (the connector follows `@odata.nextLink` if it does).
+
+## Facts checked for Module 4, and how
+
+- `FOR UPDATE SKIP LOCKED` in one `UPDATE ... WHERE id = (SELECT ... LIMIT 1)` on one connection, a partial unique index and `ON CONFLICT ... WHERE ... DO NOTHING` run on PGlite 0.6.4 (PostgreSQL 19.0). Run on 28 December 2026 in this sandbox.
+- Step 4.3's two-worker test passed on PostgreSQL 16 with pgvector 0.8.1 (a local server started from the system's packages, not Docker): the second worker skipped the row the first held in an open transaction, and got the other job.
+- [pgvector's README](https://github.com/pgvector/pgvector), Filtering: with approximate indexes, filtering is applied after the index is scanned; for a filter on a few values, a partial index (`CREATE INDEX ... USING hnsw (...) WHERE (...)`).
+- PostgreSQL's `percentile_cont` interpolates: for 3, 4, 5, 6 and 41 minutes the 0.95 quantile is 34 minutes, as step 4.5's test checks on PGlite.
 
 ## Decisions
 

@@ -39,7 +39,12 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 3.4 | From PDF and Word to cited paragraphs | Text from PDF and Word without running headers, page numbers or broken words; tables kept; scans refused | Paragraphs under their headings, with anchors that stay the same while the words do | Written |
 | 3.5 | What arrives is untrusted | Size, type and zip bombs; personal data; words written for a model | Checks that refuse, flag for a person, or accept with paragraphs cleaned and marked | Written |
 | 3.6 | Recap | What Module 3 solved | | Written |
-| 4 | Keeping the index fresh | What changed; deletes and permission changes first; a queue in PostgreSQL; a new embedding model; freshness you can show | An index that keeps up, and a lag the council can see | Coming soon |
+| 4.1 | What changed | A hash of every paragraph; vectors reused where the words are the same; one call to the model, inside the transaction | A loader that sends only new and changed paragraphs to the model | Written |
+| 4.2 | Deletes and permission changes first | Withdrawn papers and narrowed audiences before any content; tombstones; failures that hold nothing back | A batch that applies the urgent changes first, each in one statement | Written |
+| 4.3 | A queue in PostgreSQL | `FOR UPDATE SKIP LOCKED`, priorities, back-off, leases and dead jobs; two workers tested on a full server | A jobs table that several workers share safely | Written |
+| 4.4 | A new embedding model without downtime | A second model beside the first, a backfill that can stop and carry on, a switch at full coverage, a switch back | A model change with no moment when search is down | Written |
+| 4.5 | Freshness you can show | Lag from the start of the last good sync; the 95th percentile of how long urgent changes take | A freshness report and alerts in plain words | Written |
+| 4.6 | Recap | What Module 4 solved | | Written |
 | 5 | Hybrid search and reranking | Full-text search in PostgreSQL; fusion in one query; a cross-encoder; LlamaIndex | A search that finds `POL-WST-002` by its number and "bin not emptied" by its meaning | Coming soon |
 | 6 | Answers with citations | Quotes checked against the paragraph; "not found"; links a resident can follow | Answers whose every quote is checked in code | Coming soon |
 | 7 | Measuring retrieval for the customer | A golden set per audience; the leak rate; tuning by the numbers | A report the council signs off | Coming soon |

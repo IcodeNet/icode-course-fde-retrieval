@@ -81,4 +81,4 @@ explanation: >-
 - [pypdf: extract text from a PDF](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) and [python-docx: document objects](https://python-docx.readthedocs.io/en/latest/api/document.html)
 - [Prompt injection inside retrieved text](https://github.com/IcodeNet/senior-ai-engineer-labs/blob/main/course/exercises/39/README.md) in the Azure AI Search labs
 
-**Next:** Module 4, keeping the index fresh, takes the changes the connectors deliver and applies them: only changed paragraphs re-embedded, deletes and permission changes first, a queue in PostgreSQL and a lag the council can see. It is coming soon, as described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
+**Next:** Module 4, keeping the index fresh, takes the changes the connectors deliver and applies them: only changed paragraphs re-embedded, deletes and permission changes first, a queue in PostgreSQL and a lag the council can see. It starts with step 4.1, what changed.
