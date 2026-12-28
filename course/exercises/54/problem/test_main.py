@@ -179,3 +179,16 @@ def test_depth_limits_what_the_reranker_reads(db):
     spy = Spy({})
     search_and_rerank(db, RESIDENT, "garden waste collected", spy, 5, depth=3)
     assert len(spy.calls[0][1]) == 3
+
+
+def test_a_real_models_scores_never_overwrite_the_stand_ins(tmp_path, monkeypatch, capsys):
+    # --model needs --out, with a file other than scores.json; it stops before loading any model.
+    import record_scores
+
+    monkeypatch.chdir(tmp_path)
+    for argv in (["--model", "some/cross-encoder"], ["--model", "some/cross-encoder", "--out", "scores.json"]):
+        with pytest.raises(SystemExit) as stopped:
+            record_scores.main(argv)
+        assert stopped.value.code == 2
+        assert "--model needs --out with a file of its own" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []

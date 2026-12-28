@@ -16,7 +16,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 
 - **The problem.** Full-text search misses a question in a person's own words; vector search misses a bare number. Each fails where the other succeeds.
 - **Our approach.** Both searches in one SQL query, `may_see` in each branch, fused by reciprocal rank (`1 / (60 + rank)` summed over the lists), a candidate pool for each branch, and no vector branch for a query that gives the model no words.
-- **In production?** Yes, with step 2.2's iterative index scans so that the filtered vector branch is never cut short, and with the pool and the fusion constant chosen from the golden set in [Module 7](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
+- **In production?** Yes, with step 2.2's iterative index scans, which fill the filtered vector branch up to the limit `hnsw.max_scan_tuples`: when almost nothing the person may see is near the question it can still come back short, a smaller answer and never a leak; and with the pool and the fusion constant chosen from the golden set in [Module 7](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md).
 
 ### 5.3 · Reranking with a cross-encoder
 

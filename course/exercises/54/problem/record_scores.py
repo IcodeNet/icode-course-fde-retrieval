@@ -25,13 +25,17 @@ QUESTIONS = [
 ]
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--stand-in", action="store_true", help="record the stand-in reranker")
     which.add_argument("--model", help="a sentence-transformers cross-encoder to record")
-    parser.add_argument("--out", default="scores.json")
-    args = parser.parse_args()
+    parser.add_argument("--out", help="the file to write: scores.json for the stand-in; required with --model")
+    args = parser.parse_args(argv)
+    if args.stand_in:
+        args.out = args.out or "scores.json"
+    elif not args.out or Path(args.out).name == "scores.json":
+        parser.error("--model needs --out with a file of its own, so that scores.json, the stand-in's, is kept")
     paragraphs = [text for *_, texts in COUNCIL for text in texts]
     pairs = [(q, p) for q in QUESTIONS for p in paragraphs]
     if args.stand_in:

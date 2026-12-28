@@ -68,8 +68,9 @@ def text_ids(conn: Connection, groups: list[str], query: str, n: int = POOL) -> 
 
 def fuse(ranked: list[list[str]], rrf_k: int = RRF_K) -> list[tuple[str, float]]:
     """Reciprocal rank fusion in Python, to check the SQL against: every id scores the sum, over the lists it is in,
-    of 1 / (rrf_k + its rank in that list), counting ranks from 1. Sorted by score from high to low, then by id. The
-    scores are rounded to 9 decimal places."""
+    of 1 / (rrf_k + its rank in that list), counting ranks from 1. Sorted by score from high to low, then by id, as
+    the SQL does, before the scores are rounded to 9 decimal places, so two scores that round alike keep their
+    order."""
     raise NotImplementedError("Not implemented: fuse")
 
 

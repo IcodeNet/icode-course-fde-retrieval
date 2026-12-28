@@ -1312,6 +1312,13 @@ PLANTED = [
         "        if owner is not None and tuple(owner) != (doc.source, doc.source_id):\n",
         "        if False:\n",
     ),
+    (
+        "52",
+        "the reference fusion sorts the rounded scores",
+        "    order = sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))\n"
+        "    return [(item, round(score, 9)) for item, score in order]\n",
+        "    return sorted(((item, round(score, 9)) for item, score in scores.items()), key=lambda pair: (-pair[1], pair[0]))\n",
+    ),
 ]
 
 

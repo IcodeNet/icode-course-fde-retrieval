@@ -68,13 +68,15 @@ def text_ids(conn: Connection, groups: list[str], query: str, n: int = POOL) -> 
 
 def fuse(ranked: list[list[str]], rrf_k: int = RRF_K) -> list[tuple[str, float]]:
     """Reciprocal rank fusion in Python, to check the SQL against: every id scores the sum, over the lists it is in,
-    of 1 / (rrf_k + its rank in that list), counting ranks from 1. Sorted by score from high to low, then by id. The
-    scores are rounded to 9 decimal places."""
+    of 1 / (rrf_k + its rank in that list), counting ranks from 1. Sorted by score from high to low, then by id, as
+    the SQL does, before the scores are rounded to 9 decimal places, so two scores that round alike keep their
+    order."""
     scores: dict[str, float] = {}
     for ids in ranked:
         for rank, item in enumerate(ids, start=1):
             scores[item] = scores.get(item, 0.0) + 1.0 / (rrf_k + rank)
-    return sorted(((item, round(score, 9)) for item, score in scores.items()), key=lambda pair: (-pair[1], pair[0]))
+    order = sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))
+    return [(item, round(score, 9)) for item, score in order]
 
 
 def hybrid_search(

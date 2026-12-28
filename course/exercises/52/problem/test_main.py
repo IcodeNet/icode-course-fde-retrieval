@@ -122,8 +122,36 @@ def test_explain_says_none_for_a_branch_that_missed():
     assert explain(number) == "POL-WST-002#p1: vector rank none, text rank 1, score 0.016393"
 
 
+class CountingCursor:
+    """A cursor of the connection, passed through, adding each statement it sends to its connection's count."""
+
+    def __init__(self, cursor, counter):
+        self.cursor = cursor
+        self.counter = counter
+
+    def execute(self, *args, **kwargs):
+        self.counter.statements += 1
+        self.cursor.execute(*args, **kwargs)
+        return self
+
+    def executemany(self, *args, **kwargs):
+        self.counter.statements += 1
+        self.cursor.executemany(*args, **kwargs)
+
+    def __enter__(self):
+        self.cursor.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self.cursor.__exit__(*exc)
+
+    def __getattr__(self, name):
+        return getattr(self.cursor, name)
+
+
 class CountingConnection:
-    """The connection, passed through, counting the SQL statements sent with execute."""
+    """The connection, passed through, counting the SQL statements sent with its execute or with a cursor's. The
+    connection's own execute goes straight to psycopg, so no statement is counted twice."""
 
     def __init__(self, conn):
         self.conn = conn
@@ -133,8 +161,19 @@ class CountingConnection:
         self.statements += 1
         return self.conn.execute(*args, **kwargs)
 
+    def cursor(self, *args, **kwargs):
+        return CountingCursor(self.conn.cursor(*args, **kwargs), self)
+
     def __getattr__(self, name):
         return getattr(self.conn, name)
+
+
+def test_the_counter_counts_a_cursor_once_per_statement(db):
+    counting = CountingConnection(db)
+    with counting.cursor() as cursor:
+        assert cursor.execute("SELECT 1").fetchall() == [(1,)]
+    counting.execute("SELECT 2").fetchall()
+    assert counting.statements == 2
 
 
 @pytest.mark.parametrize("query", QUESTIONS)
@@ -144,3 +183,8 @@ def test_hybrid_search_is_one_sql_query(db, query):
     counting = CountingConnection(db)
     hybrid_search(counting, POLICY, query, 5)
     assert counting.statements == 1
+
+
+def test_fusion_orders_by_the_score_before_it_is_rounded():
+    # With a very large constant, 1 / (k + 1) and 1 / (k + 2) round alike: the first-ranked id still comes first.
+    assert [item for item, _ in fuse([["b", "a"]], rrf_k=10**9)] == ["b", "a"]
