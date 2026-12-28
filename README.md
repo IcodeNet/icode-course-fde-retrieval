@@ -73,7 +73,7 @@ On the track, [RAG and semantic search, on a laptop](https://github.com/IcodeNet
 - **Node.js 22.13 or later**, with npm. You write Python; Node.js runs Icode Workshop.
 - **Git.**
 - **Optional: [Ollama](https://ollama.com/download)**, to try a real embedding model for free. `npm run local-model` checks it and prepares the course's model. No test needs it.
-- **Optional: [Docker](https://docs.docker.com/get-started/get-docker/)**, for a full PostgreSQL server. `npm run database` checks Docker and starts PostgreSQL 17 with pgvector on this computer only; it prints how to install Docker when it is missing and deletes nothing. The tests that need separate sessions use it when `COURSE_DATABASE_URL` is set, and skip, with the reason, without it.
+- **Optional: [Docker](https://docs.docker.com/get-docker/)**, for a full PostgreSQL server. `npm run database` checks Docker and starts PostgreSQL 17 with pgvector on this computer only; it prints how to install Docker when it is missing and deletes nothing. The tests that need separate sessions use it when `COURSE_DATABASE_URL` is set, and skip, with the reason, without it.
 - **No database server.** The modules with a database run PostgreSQL inside Node.js, installed by `npm run setup`. A full PostgreSQL server is optional, from Module 1.
 
 ## Start
