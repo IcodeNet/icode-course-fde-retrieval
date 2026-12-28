@@ -152,6 +152,13 @@ class CountingCursor:
         self.cursor.__enter__()
         return self
 
+    # Special methods are looked up on the class, not through __getattr__, so iteration is passed on by hand.
+    def __iter__(self):
+        return iter(self.cursor)
+
+    def __next__(self):
+        return next(self.cursor)
+
     def __exit__(self, *exc):
         return self.cursor.__exit__(*exc)
 
@@ -189,8 +196,9 @@ def test_the_counter_counts_a_cursor_once_per_statement(db):
     with counting.cursor() as cursor:
         assert cursor.execute("SELECT 1").fetchall() == [(1,)]
         assert list(cursor.stream("SELECT 3")) == [(3,)]
+        assert list(cursor.execute("SELECT 4 UNION ALL SELECT 5")) == [(4,), (5,)]
     counting.execute("SELECT 2").fetchall()
-    assert counting.statements == 3
+    assert counting.statements == 4
 
 
 @pytest.mark.parametrize("query", QUESTIONS)
