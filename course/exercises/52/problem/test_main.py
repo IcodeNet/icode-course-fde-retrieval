@@ -1,0 +1,120 @@
+"""Tests for step 5.2. The council's index in PGlite (search_store.py, conftest.py), with the stand-in model; no
+network, no key."""
+
+import pytest
+
+from main import RRF_K, Fused, create_index, explain, fuse, hybrid_search, text_ids, vector_ids
+
+RESIDENT: list[str] = []
+POLICY = ["officers", "team:policy"]
+QUESTIONS = [
+    "bin not emptied",
+    "POL-WST-002",
+    "how much is a residents permit",
+    "garden waste collected",
+    "crews could not reach a street",
+    "charge for a second bin",
+]
+
+
+@pytest.fixture
+def db(conn):
+    create_index(conn)
+    return conn
+
+
+def ids(hits):
+    return [f"{h.document}#{h.anchor}" for h in hits]
+
+
+# fuse: reciprocal rank fusion, the reference.
+
+
+def test_fuse_sums_one_over_k_plus_rank():
+    assert fuse([["a", "b"], ["b", "c"]]) == [
+        ("b", round(1 / 62 + 1 / 61, 9)),
+        ("a", round(1 / 61, 9)),
+        ("c", round(1 / 62, 9)),
+    ]
+
+
+def test_fuse_breaks_ties_by_id_and_takes_its_constant():
+    assert [i for i, _ in fuse([["b"], ["a"]])] == ["a", "b"]
+    assert fuse([["a"]], rrf_k=0) == [("a", 1.0)]
+
+
+# hybrid_search: one query, the same answer as fusing the two branches.
+
+
+@pytest.mark.parametrize("query", QUESTIONS)
+@pytest.mark.parametrize("groups", [RESIDENT, POLICY])
+def test_the_sql_fusion_matches_the_python_fusion(db, query, groups):
+    expected = fuse([vector_ids(db, groups, query), text_ids(db, groups, query)])[:5]
+    hits = hybrid_search(db, groups, query)
+    assert [(f"{h.document}#{h.anchor}", h.score) for h in hits] == expected
+
+
+def test_a_reference_number_comes_from_the_text_branch(db):
+    assert hybrid_search(db, RESIDENT, "POL-WST-002") == [
+        Fused(document="POL-WST-002", anchor="p1", score=round(1 / 61, 9), vector_rank=None, text_rank=1)
+    ]
+
+
+def test_a_question_in_other_words_comes_from_the_vector_branch(db):
+    hits = hybrid_search(db, RESIDENT, "bin not emptied")
+    assert ids(hits)[0] == "POL-WST-003#p1"
+    assert hits[0].text_rank is None and hits[0].vector_rank == 1
+
+
+def test_a_paragraph_both_branches_find_comes_first(db):
+    hits = hybrid_search(db, RESIDENT, "garden waste collected")
+    assert ids(hits)[0] == "POL-WST-002#p1"
+    assert hits[0].vector_rank is not None and hits[0].text_rank is not None
+    assert hits[0].score > max(h.score for h in hits[1:])
+
+
+def test_neither_branch_brings_what_a_resident_may_not_see(db):
+    for query in QUESTIONS + ["lone working diary", "emptying a second bin"]:
+        found = ids(hybrid_search(db, RESIDENT, query, k=20))
+        assert not any(i.startswith(("DRAFT-", "HR-")) for i in found), query
+
+
+def test_the_policy_team_finds_its_draft_by_either_branch(db):
+    hits = hybrid_search(db, POLICY, "charge for emptying a second bin")
+    draft = [h for h in hits if h.document == "DRAFT-WST-005"]
+    assert draft and draft[0].vector_rank is not None and draft[0].text_rank is not None
+
+
+def test_the_pool_limits_each_branch(db):
+    hits = hybrid_search(db, RESIDENT, "garden waste collected", k=20, pool=1)
+    assert len(hits) <= 2
+    assert all((h.vector_rank or 1) == 1 and (h.text_rank or 1) == 1 for h in hits)
+
+
+def test_the_constant_changes_the_scores_not_the_ranks(db):
+    a = hybrid_search(db, RESIDENT, "garden waste collected", rrf_k=RRF_K)
+    b = hybrid_search(db, RESIDENT, "garden waste collected", rrf_k=10)
+    assert [(h.vector_rank, h.text_rank) for h in a][:1] == [(h.vector_rank, h.text_rank) for h in b][:1]
+    assert a[0].score < b[0].score
+
+
+def test_k_limits_the_results(db):
+    assert len(hybrid_search(db, RESIDENT, "garden waste collected", k=2)) == 2
+
+
+@pytest.mark.parametrize("query", ["", "the and of"])
+def test_nothing_to_search_finds_nothing(db, query):
+    assert hybrid_search(db, RESIDENT, query) == []
+
+
+# explain: why a paragraph is where it is.
+
+
+def test_explain_names_both_ranks_and_the_score():
+    hit = Fused(document="POL-WST-002", anchor="p1", score=0.032266, vector_rank=3, text_rank=1)
+    assert explain(hit) == "POL-WST-002#p1: vector rank 3, text rank 1, score 0.032266"
+
+
+def test_explain_says_none_for_a_branch_that_missed():
+    hit = Fused(document="POL-WST-003", anchor="p1", score=1 / 61, vector_rank=1, text_rank=None)
+    assert explain(hit) == "POL-WST-003#p1: vector rank 1, text rank none, score 0.016393"
