@@ -186,7 +186,9 @@ def test_a_real_models_scores_never_overwrite_the_stand_ins(tmp_path, monkeypatc
     import record_scores
 
     monkeypatch.chdir(tmp_path)
-    for argv in (["--model", "some/cross-encoder"], ["--model", "some/cross-encoder", "--out", "scores.json"]):
+    # A disk that ignores letter case would take SCORES.JSON as scores.json, so the name is compared lower-cased.
+    for out in ([], ["--out", "scores.json"], ["--out", "SCORES.JSON"]):
+        argv = ["--model", "some/cross-encoder", *out]
         with pytest.raises(SystemExit) as stopped:
             record_scores.main(argv)
         assert stopped.value.code == 2

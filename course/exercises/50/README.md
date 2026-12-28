@@ -20,6 +20,8 @@ This step adds PostgreSQL's own full-text search beside the vectors, with the pe
 
 **How `ts_rank` differs from BM25.** PostgreSQL's ranking functions look at how often the query's words appear in the paragraph, how close together they are (`ts_rank_cd`) and in which part. The documentation is plain that they "do not use any global information": unlike BM25, a word that is rare across the library counts no more than a common one. That is good enough to order the matches of one query, and it is one reason the next step fuses ranks rather than scores.
 
+**What the tests cannot catch.** The council's few paragraphs leave three mistakes unseen: ranking with `ts_rank_cd` instead of `ts_rank`, leaving out the tie-break by document and anchor (PGlite happens to return equal ranks in that order anyway), and rounding the rank to 4 decimal places instead of 6. Check your query against the docstring for those three.
+
 ## Check questions
 
 ```question

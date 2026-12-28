@@ -1319,6 +1319,12 @@ PLANTED = [
         "    return [(item, round(score, 9)) for item, score in order]\n",
         "    return sorted(((item, round(score, 9)) for item, score in scores.items()), key=lambda pair: (-pair[1], pair[0]))\n",
     ),
+    (
+        "52",
+        "the text branch numbers the weakest match first",
+        "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t) DESC, p.document_id, p.anchor) AS rank",
+        "row_number() OVER (ORDER BY ts_rank(p.body_tsv, t), p.document_id, p.anchor) AS rank",
+    ),
 ]
 
 

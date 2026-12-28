@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.stand_in:
         args.out = args.out or "scores.json"
-    elif not args.out or Path(args.out).name == "scores.json":
+    elif not args.out or Path(args.out).name.lower() == "scores.json":
         parser.error("--model needs --out with a file of its own, so that scores.json, the stand-in's, is kept")
     paragraphs = [text for *_, texts in COUNCIL for text in texts]
     pairs = [(q, p) for q in QUESTIONS for p in paragraphs]

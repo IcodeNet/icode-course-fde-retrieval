@@ -23,6 +23,8 @@ A `FULL OUTER JOIN` puts a paragraph found by either side in one row, and the sc
 
 **No words, no vector.** A bare reference number gives the stand-in model nothing to read, and a vector of zeros has no direction, so every distance from it means nothing. `query_vector` gives None then, and the vector branch brings nothing: the text branch alone answers.
 
+**What the tests cannot catch.** Two mistakes pass the tests: leaving out the final tie-break by document and anchor (PGlite happens to return equal scores in that order anyway), and leaving out the text branch's `LIMIT` (no question here finds more than 20 paragraphs, the pool). On the council's server, with thousands of paragraphs, both matter: check your query against the docstring for them.
+
 ## Check questions
 
 ```question

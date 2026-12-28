@@ -14,6 +14,8 @@ QUESTIONS = [
     "garden waste collected",
     "crews could not reach a street",
     "charge for a second bin",
+    # Several paragraphs match by their words, at different ranks: the order of the text branch counts.
+    "garden or waste",
 ]
 
 
@@ -138,6 +140,14 @@ class CountingCursor:
         self.counter.statements += 1
         self.cursor.executemany(*args, **kwargs)
 
+    def stream(self, *args, **kwargs):
+        self.counter.statements += 1
+        return self.cursor.stream(*args, **kwargs)
+
+    def copy(self, *args, **kwargs):
+        self.counter.statements += 1
+        return self.cursor.copy(*args, **kwargs)
+
     def __enter__(self):
         self.cursor.__enter__()
         return self
@@ -150,8 +160,14 @@ class CountingCursor:
 
 
 class CountingConnection:
-    """The connection, passed through, counting the SQL statements sent with its execute or with a cursor's. The
-    connection's own execute goes straight to psycopg, so no statement is counted twice."""
+    """The connection, passed through, counting the SQL statements sent with its execute, or with a cursor's execute,
+    executemany, stream or copy. The connection's own execute goes straight to psycopg, so no statement is counted
+    twice.
+
+    Its limits, named rather than closed: a cursor made directly (`psycopg.Cursor(conn)`) is not seen; two statements
+    in one string count as one; and one statement that returns both branches' rows (a UNION ALL) and fuses them in
+    Python counts as one query too: the tests check its results, not where the fusion runs. The lesson's one query
+    fuses in SQL."""
 
     def __init__(self, conn):
         self.conn = conn
@@ -172,8 +188,9 @@ def test_the_counter_counts_a_cursor_once_per_statement(db):
     counting = CountingConnection(db)
     with counting.cursor() as cursor:
         assert cursor.execute("SELECT 1").fetchall() == [(1,)]
+        assert list(cursor.stream("SELECT 3")) == [(3,)]
     counting.execute("SELECT 2").fetchall()
-    assert counting.statements == 2
+    assert counting.statements == 3
 
 
 @pytest.mark.parametrize("query", QUESTIONS)

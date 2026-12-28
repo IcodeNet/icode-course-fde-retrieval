@@ -14,8 +14,8 @@ TEXT_SEARCH_SQL = (
     "ALTER TABLE passages ADD COLUMN body_tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', body)) STORED; "
     "CREATE INDEX passages_body_tsv ON passages USING gin (body_tsv);"
 )
-# The constant of reciprocal rank fusion, from Cormack, Clarke and Buettcher (SIGIR 2009), and Azure AI Search's
-# default too. It is not the k of "the k best results".
+# The constant of reciprocal rank fusion, from Cormack, Clarke and Buettcher (SIGIR 2009), who set it at 60 in a pilot
+# and kept it; Azure AI Search's page on RRF gives the same value. It is not the k of "the k best results".
 RRF_K = 60
 # How many candidates each branch brings to the fusion. Module 7 chooses it from the golden set.
 POOL = 20
