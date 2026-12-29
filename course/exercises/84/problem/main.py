@@ -190,8 +190,10 @@ def freshness_alerts(conn: Connection, now: datetime, limit_minutes: int) -> lis
 
     - A store with no syncs row, or one with no time yet (a full sync started and no page applied): "<store>: never
       synced".
-    - A store last synced more than `limit_minutes` before `now`, in whole minutes rounded down:
-      "<store>: last synced <minutes> minutes ago, the agreed limit is <limit_minutes>". Exactly the limit is in time.
+    - A store last synced more than `limit_minutes` before `now`, counted exactly, never rounded first, so that this
+      alert and step 8.5's sign-off agree: "<store>: last synced <minutes> minutes ago, the agreed limit is
+      <limit_minutes>", with the minutes written as f"{minutes:g}" (95, or 60.0167 for 60 minutes and 1 second).
+      Exactly the limit is in time.
     """
     raise NotImplementedError("Not implemented: freshness_alerts")
 

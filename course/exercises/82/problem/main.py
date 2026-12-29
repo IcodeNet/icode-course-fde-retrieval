@@ -125,11 +125,12 @@ def make_pool(url: str, schema: str, size: int = 1) -> ConnectionPool[Connection
 def bearer_token(header: str | None) -> str | None:
     """The token in an Authorization header, or None for a request that has none (a resident who has not signed in).
 
-    - None, or an empty header: None.
+    - None, no header at all: None.
     - "Bearer <token>": the token. The word Bearer may be in any case (RFC 6750 names the scheme; HTTP's schemes are
       case-blind), then exactly one space, then a token with no spaces.
-    - Anything else, such as "Basic ..." or "Bearer" alone: PermissionError(INVALID). A header that is there but wrong
-      is never read as no header: that would turn a broken sign-in into a resident's search without a word.
+    - Anything else, such as "Basic ...", "Bearer" alone or an empty header: PermissionError(INVALID). A header that is
+      there but wrong, empty included, is never read as no header: that would turn a broken sign-in into a resident's
+      search without a word.
     """
     raise NotImplementedError("Not implemented: bearer_token")
 

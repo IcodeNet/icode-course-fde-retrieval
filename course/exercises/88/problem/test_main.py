@@ -15,6 +15,7 @@ from main import (
     PGLITE_LATENCY,
     Case,
     Recorded,
+    freshness_minutes,
     handover_note,
     load_cases,
     measure,
@@ -259,3 +260,27 @@ def test_criteria_that_cannot_be_signed_against_stop_the_sign_off(db):
     note = handover_note(records, verdicts(kept, measure(records))).splitlines()
     assert "Not ready to sign:" in note
     assert "- leak_rate/resident: no criterion" in note
+
+
+def test_freshness_a_few_seconds_past_the_limit_is_missed(conn):
+    # Both stores synced 60 minutes and 2.5 seconds before the cases were searched: 60.04 minutes, over 60.
+    load_library(conn, SYNCED)
+    late = SYNCED + timedelta(minutes=60, seconds=2.5)
+    records = [record(conn, case, STORE, late, ticks()) for case in CASES]
+    measured = measure(records)
+    assert measured["freshness_minutes/all"] == pytest.approx(60 + 2.5 / 60)
+    report = {v.criterion.key: v.status for v in verdicts(CRITERIA, measured)}
+    assert report["freshness_minutes/all"] == "missed"
+
+
+def test_freshness_is_not_measured_while_a_store_has_never_synced(conn):
+    load_library(conn, SYNCED)
+    conn.execute("UPDATE syncs SET synced_at = NULL WHERE source = 'committee-system'")
+    assert freshness_minutes(conn, NOW) is None
+    conn.execute("DELETE FROM syncs WHERE source = 'committee-system'")
+    assert freshness_minutes(conn, NOW) is None
+
+
+def test_the_stale_rate_counts_cases_not_paragraphs():
+    records = [made(stale=("A#p1", "A#p2", "B#p1")), made(), made(), made()]
+    assert measure(records)["stale_rate/resident"] == 0.25

@@ -21,7 +21,7 @@ There is no hands-on in this step. `notes.md` is yours to fill in.
 ### 8.3 · Ingestion
 
 - **The problem.** Two stores feed one index, and a store that is down must not hold up a delete, while a paper must not become public before its new words arrive.
-- **Our approach.** Each page in two parts: deletes and narrowings at once, then the content with the page's cursor in one transaction; a full sync when a cursor expires, withdrawing what the store no longer lists; freshness alerts in a sentence.
+- **Our approach.** Each page in two parts: deletes and access taken away at once, then the content with the page's cursor in one transaction; a full sync when no cursor is stored or a cursor expires, started again from the beginning if one stopped part way, withdrawing what the store no longer lists; freshness alerts in a sentence.
 - **In production?** Yes, with the real connectors of steps 3.2 and 3.3, step 4.3's queue between them and the index, a nightly full sync, tombstones for what was withdrawn, and the alerts sent to the team that runs the service.
 
 ### 8.4 · Search and answers

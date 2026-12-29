@@ -133,7 +133,15 @@ def test_freshness_before_any_sync(db):
 
 def test_freshness_within_the_limit_and_at_it(synced):
     assert freshness_alerts(synced, START, 60) == []
-    assert freshness_alerts(synced, START + timedelta(minutes=60, seconds=59), 60) == []
+    assert freshness_alerts(synced, START + timedelta(minutes=60), 60) == []
+
+
+def test_a_second_past_the_limit_alerts_as_the_sign_off_misses_it(synced):
+    # Step 8.5 measures 60.0167 minutes as over 60, so the alert does too: neither rounds first.
+    assert freshness_alerts(synced, START + timedelta(minutes=60, seconds=1), 60) == [
+        "policy-library: last synced 60.0167 minutes ago, the agreed limit is 60",
+        "committee-system: last synced 60.0167 minutes ago, the agreed limit is 60",
+    ]
 
 
 def test_freshness_past_the_limit_names_the_store_and_the_minutes(synced):

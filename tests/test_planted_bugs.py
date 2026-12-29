@@ -1720,9 +1720,9 @@ PLANTED = [
     ("84", "the limit itself alerts", "if minutes > limit_minutes:", "if minutes >= limit_minutes:"),
     (
         "84",
-        "minutes are rounded, not rounded down",
+        "minutes are rounded to whole minutes before the limit",
+        "minutes = (now - synced) / timedelta(minutes=1)",
         "minutes = int((now - synced) / timedelta(minutes=1))",
-        "minutes = round((now - synced) / timedelta(minutes=1))",
     ),
     (
         "84",
@@ -1825,6 +1825,30 @@ PLANTED = [
         "freshness is taken from the first case",
         "max(a for a in ages if a is not None)",
         "ages[0]",
+    ),
+    (
+        "88",
+        "freshness is rounded before the verdict",
+        "return max((now - t).total_seconds() / 60 for t in times if t is not None)",
+        "return round(max((now - t).total_seconds() / 60 for t in times if t is not None), 1)",
+    ),
+    (
+        "88",
+        "a store never synced is left out of freshness",
+        "    if any(t is None for t in times):\n        return None\n",
+        "",
+    ),
+    (
+        "88",
+        "the stale rate counts paragraphs, not cases",
+        "sum(bool(r.stale_passages) for r in mine)",
+        "sum(len(r.stale_passages) for r in mine)",
+    ),
+    (
+        "82",
+        "an empty header is read as a resident",
+        "    if header is None:\n        return None\n",
+        "    if not header:\n        return None\n",
     ),
     (
         "88",

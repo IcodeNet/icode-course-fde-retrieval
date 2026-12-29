@@ -12,9 +12,9 @@ Step 8.1 wrote down what the council signs. Nothing yet answers a request. Every
 
 | The header | What it means |
 |---|---|
-| none, or empty | a resident who has not signed in: no groups |
+| none | a resident who has not signed in: no groups |
 | `Bearer <token>` | someone who signed in: step 2.4's `groups_from_token` checks the token and gives the groups. Its dates must be numbers: PyJWT accepts a date written as text, such as `"1700000000"`, and leaves it text, so the check refuses it rather than fail with an error |
-| anything else, such as `Basic ...` | a sign-in that went wrong: refused |
+| anything else, such as `Basic ...`, or an empty header | a sign-in that went wrong: refused |
 
 The last row matters. Reading a wrong header as "no header" would quietly serve an officer whose sign-in broke as a resident. The officer would see less and never learn why, and nobody would see the broken sign-in in the logs. A refusal is status 401, "not signed in", with the header `WWW-Authenticate: Bearer`, which RFC 6750 asks for, so that the person's app knows to sign in again. The reply never repeats the token.
 

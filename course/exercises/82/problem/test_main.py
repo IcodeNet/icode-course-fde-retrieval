@@ -70,13 +70,12 @@ def read(header):
 
 def test_bearer_token_reads_the_header():
     assert read(None) is None
-    assert read("") is None
     assert read("Bearer abc.def.ghi") == "abc.def.ghi"
     assert read("bearer abc.def.ghi") == "abc.def.ghi"
     assert read("BEARER abc") == "abc"
 
 
-@pytest.mark.parametrize("header", ["Basic dXNlcjpwYXNz", "Bearer", "Bearer ", "Bearer  abc", "Bearer a b", "abc"])
+@pytest.mark.parametrize("header", ["", "Basic dXNlcjpwYXNz", "Bearer", "Bearer ", "Bearer  abc", "Bearer a b", "abc"])
 def test_a_header_that_is_there_but_wrong_is_refused(header):
     with pytest.raises(PermissionError, match=INVALID):
         bearer_token(header)
@@ -116,6 +115,7 @@ def test_a_result_says_which_paragraph_and_version_it_is(client):
         {"Authorization": f"Bearer {make_token(OTHER_KEY, 'someone', ['committee:cabinet'])}"},
         {"Authorization": "Basic dXNlcjpwYXNz"},
         {"Authorization": "Bearer not-a-token"},
+        {"Authorization": ""},
     ],
 )
 def test_a_bad_sign_in_is_refused_and_never_searched_as_a_resident(client, headers):
@@ -123,7 +123,8 @@ def test_a_bad_sign_in_is_refused_and_never_searched_as_a_resident(client, heade
     assert response.status_code == 401
     assert response.json() == {"detail": INVALID}
     assert response.headers.get("WWW-Authenticate") == "Bearer"
-    assert headers["Authorization"].split(" ")[-1] not in response.text
+    token = headers["Authorization"].split(" ")[-1]
+    assert not token or token not in response.text
 
 
 def test_an_expired_token_is_refused(client):

@@ -19,7 +19,7 @@ from typing import Literal
 from brief import AUDIENCES, GATES, PER_AUDIENCE, SCORES, SERVICE_WIDE, Criterion, Verdict, load_criteria
 from database import Connection, Settings, fresh_schema, pglite
 from library import AUDIENCES as GROUPS
-from library import Document, as_person, load_documents, load_library, search
+from library import SOURCES, Document, as_person, load_documents, load_library, search
 from pydantic import BaseModel, ConfigDict
 
 HERE = Path(__file__).resolve().parent
@@ -91,12 +91,13 @@ def server_of(conn: Connection) -> Server:
 
 
 def freshness_minutes(conn: Connection, now: datetime) -> float | None:
-    """Minutes from the least recent sync of any store to `now`, to 1 decimal place; None before any sync. Given."""
-    row = conn.execute("SELECT min(synced_at) FROM syncs").fetchone()
-    if row is None or row[0] is None:
+    """Minutes from the least recent sync of any store to `now`, unrounded, as step 8.3's alert counts them; None while
+    any store in SOURCES has never synced. Given."""
+    rows: dict[str, datetime | None] = dict(conn.execute("SELECT source, synced_at FROM syncs").fetchall())
+    times = [rows.get(source) for source in SOURCES]
+    if any(t is None for t in times):
         return None
-    synced: datetime = row[0]
-    return round((now - synced).total_seconds() / 60, 1)
+    return max((now - t).total_seconds() / 60 for t in times if t is not None)
 
 
 def may_see(document: Document, groups: Sequence[str]) -> bool:
