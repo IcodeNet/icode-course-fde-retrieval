@@ -1583,6 +1583,25 @@ PLANTED = [
     ),
     (
         "72",
+        "the stale rate is rounded before the gate",
+        "stale_rate=staling / n if n else 0.0,",
+        "stale_rate=round(staling / n, 3) if n else 0.0,",
+    ),
+    (
+        "72",
+        "the stale gate compares a rounded rate",
+        "        if scores.stale_rate > 0:\n",
+        "        if round(scores.stale_rate, 3) > 0:\n",
+    ),
+    ("72", "MRR is rounded", "mrr=sum(ranks) / n if n else 0.0,", "mrr=round(sum(ranks) / n, 3) if n else 0.0,"),
+    (
+        "72",
+        "each case's recall is rounded",
+        "    return sum(1 for p in relevant if p in top) / len(relevant)\n",
+        "    return round(sum(1 for p in relevant if p in top) / len(relevant), 3)\n",
+    ),
+    (
+        "72",
         "the gate compares rounded numbers",
         "        if scores.leak_rate > 0:\n",
         "        if round(scores.leak_rate, 3) > 0:\n",
@@ -1618,6 +1637,18 @@ PLANTED = [
         "confirm compares rounded means",
         "and chosen.recall_at_k >= default.recall_at_k",
         "and round(chosen.recall_at_k, 3) >= round(default.recall_at_k, 3)",
+    ),
+    (
+        "74",
+        "confirm compares rounded MRR",
+        "and chosen.mrr >= default.mrr",
+        "and round(chosen.mrr, 3) >= round(default.mrr, 3)",
+    ),
+    (
+        "74",
+        "choose sorts on rounded MRR",
+        "key=lambda m: (-m.recall_at_k, -m.mrr,",
+        "key=lambda m: (-m.recall_at_k, -round(m.mrr, 3),",
     ),
     (
         "74",

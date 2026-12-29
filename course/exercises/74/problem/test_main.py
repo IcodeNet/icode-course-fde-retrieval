@@ -156,3 +156,13 @@ def test_measure_keeps_the_means_unrounded(db, monkeypatch):
     measured = measure(db, cases, DEFAULT)
     assert measured.recall_at_k == 2000 / 2001
     assert measured.mrr == 2000 / 2001
+
+
+def test_a_setting_whose_mrr_is_lower_by_one_case_in_2001_is_not_confirmed():
+    assert confirm(m(depth=0, recall=1.0, mrr=2000 / 2001), m(recall=1.0, mrr=1.0)) is False
+
+
+def test_choose_tells_apart_mrr_beyond_3_decimal_places():
+    # The cheaper pool would win a tie; its MRR is lower by one case in 2,001, so it is not a tie.
+    cheaper, better = m(pool=1, recall=1.0, mrr=2000 / 2001), m(pool=3, recall=1.0, mrr=1.0)
+    assert choose([cheaper, better]) == better.setting

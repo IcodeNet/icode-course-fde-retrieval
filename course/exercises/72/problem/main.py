@@ -103,6 +103,7 @@ if __name__ == "__main__":
         create_index(conn)
         report = [scores_for(conn, cases, audience) for audience in AUDIENCES]
     for scores in report:
-        print({k: round(v, 3) if isinstance(v, float) else v for k, v in scores.model_dump().items()})
+        # shown(), not round(): a rate of 1 in 2,001 must never print as 0.
+        print({k: shown(v) if isinstance(v, float) else v for k, v in scores.model_dump().items()})
     print("Gates:", gate_failures(report) or "all passed")
     print("Times are PGlite's: they show the shape, not production numbers (step 1.1).")

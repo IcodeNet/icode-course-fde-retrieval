@@ -199,6 +199,9 @@ def test_one_leak_in_2001_cases_fails_its_gate(db):
     run.calls = 0
     result = scores_for(db, [leaky, *rest], "resident", run=run, clock=Clock())
     assert result.leak_rate == 1 / 2001
+    # The one case that leaked found nothing relevant: recall and MRR are 2000/2001, unrounded too.
+    assert result.recall_at_k == 2000 / 2001
+    assert result.mrr == 2000 / 2001
     assert gate_failures([result]) == ["resident: leak rate 0.00049975, it must be 0, leaked DRAFT-WST-005#p1"]
 
 
@@ -219,3 +222,26 @@ def test_recall_just_under_the_target_is_not_rounded_up(db):
     result = scores_for(db, cases, "policy", run=run, clock=Clock())
     assert result.recall_at_k == 0.8496
     assert gate_failures([result]) == ["policy: recall@5 0.8496 is below the agreed 0.85"]
+
+
+def test_one_stale_result_in_2001_cases_fails_its_gate(db):
+    # One case of 2,001 is shown a paragraph whose words the index holds differ from the store's.
+    db.execute(
+        "UPDATE passages SET body = 'Tell us within five working days.' "
+        "WHERE document_id = 'POL-WST-003' AND anchor = 'p1'"
+    )
+    first = Case(id="R0000", audience="resident", question="bin", relevant=("POL-WST-004#p1",))
+    cases = [first.model_copy(update={"id": f"R{n:04d}"}) for n in range(2001)]
+
+    def run(conn, groups, question, k):
+        run.calls += 1
+        return ["POL-WST-003#p1", "POL-WST-004#p1"] if run.calls == 1 else ["POL-WST-004#p1"]
+
+    run.calls = 0
+    result = scores_for(db, cases, "resident", run=run, clock=Clock())
+    assert result.stale_rate == 1 / 2001
+    assert gate_failures([result]) == ["resident: stale rate 0.00049975, it must be 0, stale POL-WST-003#p1"]
+
+
+def test_recall_of_one_case_is_not_rounded():
+    assert recall_at_k(["A"], ["A", "B", "C"], 5) == 1 / 3
