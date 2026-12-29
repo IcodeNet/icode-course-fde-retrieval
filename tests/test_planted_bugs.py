@@ -1792,6 +1792,24 @@ PLANTED = [
     ("82", "one request may ask for any number of results", "Query(ge=1, le=MAX_K)", "Query(ge=1)"),
     (
         "84",
+        "the freshness alert writes its minutes with :g, so 60 minutes and 1 microsecond reads 60",
+        "{number(minutes, 'at_most')}",
+        "{minutes:g}",
+    ),
+    (
+        "84",
+        "the freshness alert rounds its minutes down, towards the pass",
+        "{number(minutes, 'at_most')}",
+        "{number(minutes)}",
+    ),
+    (
+        "84",
+        "number always cuts down, even for a number that must be at most its target",
+        'ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR',
+        "ROUND_FLOOR",
+    ),
+    (
+        "84",
         "the first change to an item in a page counts",
         "        last.pop(change.source_id, None)\n        last[change.source_id] = change\n",
         "        last.setdefault(change.source_id, change)\n",

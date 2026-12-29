@@ -144,6 +144,14 @@ def test_a_second_past_the_limit_alerts_as_the_sign_off_misses_it(synced):
     ]
 
 
+def test_a_microsecond_past_the_limit_never_reads_as_the_limit(synced):
+    # 60 minutes and 1 microsecond is over 60: written by number(minutes, "at_most"), rounded up, never as 60.
+    assert freshness_alerts(synced, START + timedelta(minutes=60, microseconds=1), 60) == [
+        "policy-library: last synced 60.0001 minutes ago, the agreed limit is 60",
+        "committee-system: last synced 60.0001 minutes ago, the agreed limit is 60",
+    ]
+
+
 def test_freshness_past_the_limit_names_the_store_and_the_minutes(synced):
     sync(synced, RecordedConnector("policy-library"), START + timedelta(minutes=50))
     assert freshness_alerts(synced, START + timedelta(minutes=95), 60) == [

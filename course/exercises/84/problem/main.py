@@ -7,8 +7,10 @@ stores into an empty index, then the policy library's next page, and prints the 
 """
 
 import json
+import math
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Any, Literal
 
@@ -50,6 +52,21 @@ class RecordedConnector:
         if source_id in self.failing:
             raise ConnectionError(f"{self.name} did not answer for {source_id}")
         return json.dumps(self.stored[f"{source_id}@{self.revisions[source_id]}"]).encode("utf-8")
+
+
+def number(value: float, comparison: str = "at_least") -> str:
+    """Step 8.1's way of writing a number, given: 0.85, 500, 0. Up to 6 significant figures.
+    Figures after the sixth are cut off in the direction away from the pass, never towards it: down for a number that
+    must be at least its target, so 0.8499999 is written 0.849999, never the 0.85 it is below; up for one that must
+    be at most its target (`comparison` "at_most"), so 500.0009 is written 500.001, never the 500 it is above. Never
+    in powers of ten, so 0.00000499998 is not 4.99998e-06."""
+    if value == 0 or not math.isfinite(value):
+        return f"{value:g}"
+    exact = Decimal(repr(value))
+    away_from_the_pass = ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR
+    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=away_from_the_pass)
+    text = f"{cut:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def narrows(old: Access, new: Access) -> bool:
@@ -192,7 +209,8 @@ def freshness_alerts(conn: Connection, now: datetime, limit_minutes: int) -> lis
       synced".
     - A store last synced more than `limit_minutes` before `now`, counted exactly, never rounded first, so that this
       alert and step 8.5's sign-off agree: "<store>: last synced <minutes> minutes ago, the agreed limit is
-      <limit_minutes>", with the minutes written as f"{minutes:g}" (95, or 60.0167 for 60 minutes and 1 second).
+      <limit_minutes>", with the minutes written by `number(minutes, "at_most")`, rounded up, away from the pass:
+      95, 60.0167 for 60 minutes and 1 second, and 60.0001 for 60 minutes and 1 microsecond, never 60.
       Exactly the limit is in time.
     """
     raise NotImplementedError("Not implemented: freshness_alerts")
