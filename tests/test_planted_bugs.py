@@ -1356,6 +1356,7 @@ PLANTED = [
         "    sources = dict.fromkeys(c.passage for s in answer.sentences for c in s.citations)",
         "    sources = [c.passage for s in answer.sentences for c in s.citations]",
     ),
+    ("60", "a sentence that says nothing is shown", "if not sentence.text.strip():", "if False:"),
     (
         "62",
         "a quote from a replaced version passes",
@@ -1385,6 +1386,12 @@ PLANTED = [
         "a partial answer that names nothing missing is shown",
         '    if answer.found == "partly" and not missing:\n',
         "    if False:\n",
+    ),
+    (
+        "62",
+        "step 6.1's given checks let a sentence that says nothing through",
+        "if not sentence.text.strip():",
+        "if False:",
     ),
     (
         "64",
