@@ -10,17 +10,19 @@ Step 8.4 answers one question well. The council signs off a service, not a quest
 
 | Part | What it is | Who reads it |
 |---|---|---|
-| `cases.jsonl` | one line per judged question: who asked, what was found, the scores, what leaked, what was stale, how long it took, and on which server | the council's reviewer, who can check any number |
+| `cases.jsonl` | one line per judged question: who asked, what was found, the scores, what leaked, what was stale, how long it took, how fresh the index was, and on which server | the council's reviewer, who can check any number |
 | the numbers | step 8.1's criteria, each met, missed or not measured | the person who signs |
 | the handover note | the sign-off line, a table of the criteria, what leaked or was stale, and what the pack does not show | everyone, first |
 
-**Each case carries its own evidence.** `record` searches one judged question as its person and keeps `leaked_documents` and `stale_passages` in the case itself. So `measure` needs nothing but the cases, and the reviewer needs no copy of the index or the stores as they were that day. A pack that needs a separate snapshot to be checked can only be checked by the team that made the snapshot.
+**Each case carries its own evidence.** `record` searches one judged question as its person and keeps `leaked_documents` and `stale_passages` in the case itself. Each case also keeps `freshness_minutes`, how long ago the least recently synced store synced when the case was searched. So `measure` needs nothing but the cases, freshness included, and the reviewer needs no copy of the index or the stores as they were that day. A pack that needs a separate snapshot to be checked can only be checked by the team that made the snapshot.
 
 **Leaks are judged by the store, not by the index.** A paragraph has leaked when the store, as it holds the document now, says the person may not see it. Checking against the index's own rows would miss exactly the failures that matter. An index that missed a narrowing (step 8.3) still says the paragraph is public, so by its own account it never leaks. In the tests, `library.json` stands for what the stores hold now, and a stale or wrongly opened row in the index shows up as a leak or a stale paragraph.
 
 **Stale means different from the store.** A result is stale when its words differ from the store's paragraph at that anchor, or when the store no longer holds it at all. A withdrawn policy that is still in the index is stale even if its words never changed.
 
 **Rates are shares of questions.** The leak rate is the share of an audience's questions whose results hold any leaked document, as in step 7.2. One question that leaks three papers is one question in the rate, and all three papers are named in the note. An audience with no questions gets no numbers at all, which step 8.1 reads as not measured, never as a pass.
+
+**Nothing is rounded before the verdicts.** One leak in 2,001 questions is a leak rate of about 0.0005. Rounded to three decimal places it would be 0, and the gate of zero would pass. In the same way, a 95th percentile of 500.04 milliseconds is over a target of 500. `measure` keeps every number as it is, and only the note rounds when it writes one, to six significant figures.
 
 **Where latency is measured.** Each case records its server, read from the server itself with `SELECT version()` rather than typed by hand. `p95_ms` is measured only when every case ran on the full PostgreSQL server, because PGlite's times are not production numbers (step 1.1). On PGlite the pack is honest: every score and gate is measured, latency is not, and the sign-off says "Not ready to sign" with the reason. Run it again with `COURSE_DATABASE_URL` set (`npm run database` starts a server) and the same pack measures the latency the council agreed.
 
@@ -76,10 +78,10 @@ explanation: >-
 
 ## Hands-on
 
-`main.py` holds the shapes of a `Case` and a `Recorded` case, the readers and writer of the files, `server_of`, `freshness_minutes`, step 2.1's `may_see`, step 7.2's scores and step 8.1's `verdicts` and `sign_off`. Write three functions, and read `test_main.py` first:
+`main.py` holds the shapes of a `Case` and a `Recorded` case, the readers and writer of the files, `server_of`, `freshness_minutes`, step 2.1's `may_see`, step 7.2's scores and step 8.1's `criteria_problems`, `verdicts` and `sign_off`. Write three functions, and read `test_main.py` first:
 
-- `record(conn, case, store, clock)` searches one case as its person and records it.
-- `measure(records, freshness_minutes)` works out the council's numbers from the cases alone.
+- `record(conn, case, store, now, clock)` searches one case as its person and records it.
+- `measure(records)` works out the council's numbers from the cases alone.
 - `handover_note(records, report)` writes the note.
 
 Press **Run tests**. Red at the start is normal.

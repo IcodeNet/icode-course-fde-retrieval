@@ -6,6 +6,7 @@ same time, each on its own connection, needs a full server: it runs with COURSE_
 """
 
 import threading
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -200,3 +201,13 @@ def test_two_requests_at_the_same_time_each_see_their_own(server_url):
                 thread.join()
     assert documents(results["resident"]).isdisjoint(RESTRICTED)
     assert "CAB-2026-11-07-06" in documents(results["cabinet"])
+
+
+def test_a_token_whose_dates_are_text_is_refused(pool):
+    # A server error would be a 500 here, not an exception in the test.
+    client = TestClient(create_app(pool, KEY), raise_server_exceptions=False)
+    now = int(time.time())
+    token = make_token(KEY, "someone", ["officers"], iat=str(now), exp=str(now + 300))
+    response = client.get("/search", params={"q": LONE}, headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+    assert response.headers.get("WWW-Authenticate") == "Bearer"

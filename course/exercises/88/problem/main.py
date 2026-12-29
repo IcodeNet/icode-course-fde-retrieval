@@ -10,12 +10,13 @@ COURSE_DATABASE_URL set it measures on that full server, the only place where la
 import json
 import math
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from brief import AUDIENCES, Criterion, Verdict, load_criteria
+from brief import AUDIENCES, GATES, PER_AUDIENCE, SCORES, SERVICE_WIDE, Criterion, Verdict, load_criteria
 from database import Connection, Settings, fresh_schema, pglite
 from library import AUDIENCES as GROUPS
 from library import Document, as_person, load_documents, load_library, search
@@ -63,6 +64,8 @@ class Recorded(BaseModel):
     stale_passages: tuple[str, ...]
     ms: float
     server: Server
+    # Minutes from the least recent sync of any store to when the case was searched; None before any sync.
+    freshness_minutes: float | None
 
 
 def load_cases(path: Path = HERE / "questions.json") -> list[Case]:
@@ -134,6 +137,43 @@ def number(value: float) -> str:
     return f"{value:g}"
 
 
+def criteria_problems(criteria: Sequence[Criterion]) -> list[str]:
+    """Step 8.1's criteria_problems, given: what makes the agreed criteria unfit to sign against, in this order:
+
+    1. For each criterion, in the order given, at most one problem, the first that applies:
+       - a per-audience metric (PER_AUDIENCE) for "all", or a service-wide one (SERVICE_WIDE) for one audience:
+         "<key>: <metric> is agreed per audience" or "<key>: <metric> is agreed for the whole service";
+       - a gate (GATES) that is not at most 0: "<key>: a gate is at most 0";
+       - a score (SCORES) that is not at least a target above 0 and at most 1:
+         "<key>: a score is at least a target above 0 and at most 1";
+       - a service-wide time that is not at most a target above 0: "<key>: a time is at most a target above 0".
+    2. Each key agreed more than once, once, in the order of its second appearance: "<key>: agreed more than once".
+    3. Each criterion missing, per audience in AUDIENCES then metric in PER_AUDIENCE order, then each service-wide
+       metric for "all": "<metric>/<audience>: no criterion".
+    """
+    problems: list[str] = []
+    for c in criteria:
+        if c.metric in PER_AUDIENCE and c.audience == "all":
+            problems.append(f"{c.key}: {c.metric} is agreed per audience")
+        elif c.metric in SERVICE_WIDE and c.audience != "all":
+            problems.append(f"{c.key}: {c.metric} is agreed for the whole service")
+        elif c.metric in GATES and (c.comparison != "at_most" or c.target != 0):
+            problems.append(f"{c.key}: a gate is at most 0")
+        elif c.metric in SCORES and (c.comparison != "at_least" or not 0 < c.target <= 1):
+            problems.append(f"{c.key}: a score is at least a target above 0 and at most 1")
+        elif c.metric in SERVICE_WIDE and (c.comparison != "at_most" or c.target <= 0):
+            problems.append(f"{c.key}: a time is at most a target above 0")
+    seen: Counter[str] = Counter()
+    for c in criteria:
+        seen[c.key] += 1
+        if seen[c.key] == 2:
+            problems.append(f"{c.key}: agreed more than once")
+    keys = set(seen)
+    expected = [f"{m}/{a}" for a in AUDIENCES for m in PER_AUDIENCE] + [f"{m}/all" for m in SERVICE_WIDE]
+    problems += [f"{key}: no criterion" for key in expected if key not in keys]
+    return problems
+
+
 def verdicts(criteria: Sequence[Criterion], measured: Mapping[str, float | None]) -> list[Verdict]:
     """Step 8.1's verdicts, given: met, missed, or not measured (never met)."""
     result: list[Verdict] = []
@@ -148,10 +188,10 @@ def verdicts(criteria: Sequence[Criterion], measured: Mapping[str, float | None]
 
 
 def sign_off(report: Sequence[Verdict]) -> str:
-    """Step 8.1's sign-off line, given, with a line for each criterion that is not met."""
+    """Step 8.1's sign-off line, given, with a line for each problem with the criteria and each criterion not met."""
     if not report:
         return "Not ready to sign: no criteria were agreed."
-    lines = []
+    lines = [f"- {problem}" for problem in criteria_problems([v.criterion for v in report])]
     for v in report:
         agreed = f"agreed {WORDS[v.criterion.comparison]} {number(v.criterion.target)}"
         if v.status == "missed" and v.measured is not None:
@@ -167,6 +207,7 @@ def record(
     conn: Connection,
     case: Case,
     store: Sequence[Document],
+    now: datetime,
     clock: Callable[[], float] = time.perf_counter,
 ) -> Recorded:
     """Search one case as its person and record what happened.
@@ -179,21 +220,24 @@ def record(
       leaks even though its own rows say the paragraph is public.
     - stale_passages: the results, as "<document>#<anchor>", whose words differ from the store's paragraph at that
       anchor (p1 is the first paragraph), or that the store does not hold at all, sorted.
-    - server: server_of(conn).
+    - server: server_of(conn); freshness_minutes: freshness_minutes(conn, now), so that the case carries how fresh
+      the index was when it was searched.
     """
     raise NotImplementedError("Not implemented: record")
 
 
-def measure(records: Sequence[Recorded], freshness_minutes: float | None) -> dict[str, float | None]:
-    """The numbers of brief.py, by criterion key, from the recorded cases alone:
+def measure(records: Sequence[Recorded]) -> dict[str, float | None]:
+    """The numbers of brief.py, by criterion key, from the recorded cases alone, unrounded: a rate of 1 in 2,001 is
+    not 0, and a p95 of 500.04 is not 500. Only a note rounds, when it shows a number.
 
     - for each audience in brief.AUDIENCES, from its records only: "recall_at_5/<audience>" and "mrr/<audience>", the
       means of recall_at_5 and reciprocal_rank; "leak_rate/<audience>" and "stale_rate/<audience>", the share of its
-      records with any leaked document, or any stale paragraph. Each rounded to 3 decimal places. An audience with no
-      records gets None for all four: a number from no questions proves nothing.
-    - "p95_ms/all": p95 of every record's ms, rounded to 1 decimal place, only when there are records and every one
-      was measured on "PostgreSQL"; otherwise None.
-    - "freshness_minutes/all": `freshness_minutes`, as given.
+      records with any leaked document, or any stale paragraph. An audience with no records gets None for all four: a
+      number from no questions proves nothing.
+    - "p95_ms/all": p95 of every record's ms, only when there are records and every one was measured on
+      "PostgreSQL"; otherwise None.
+    - "freshness_minutes/all": the largest freshness_minutes of the records, the least fresh the index was while it
+      was measured; None with no records, or when any record has none.
     """
     raise NotImplementedError("Not implemented: measure")
 
@@ -218,18 +262,17 @@ def handover_note(records: Sequence[Recorded], report: Sequence[Verdict]) -> str
 
 if __name__ == "__main__":
 
-    def run(url: str) -> tuple[list[Recorded], float | None]:
+    def run(url: str) -> list[Recorded]:
         with fresh_schema(url) as conn:
             load_library(conn, datetime.now(UTC))
-            records = [record(conn, case, load_documents()) for case in load_cases()]
-            return records, freshness_minutes(conn, datetime.now(UTC))
+            return [record(conn, case, load_documents(), datetime.now(UTC)) for case in load_cases()]
 
     server = Settings().database_url
     if server:
-        records, minutes = run(server)
+        records = run(server)
     else:
         with pglite() as url:
-            records, minutes = run(url)
+            records = run(url)
     write_cases(records, HERE / "cases.jsonl")
-    measured = measure(read_cases(HERE / "cases.jsonl"), minutes)
-    print(handover_note(records, verdicts(load_criteria(), measured)))
+    again = read_cases(HERE / "cases.jsonl")
+    print(handover_note(again, verdicts(load_criteria(), measure(again))))

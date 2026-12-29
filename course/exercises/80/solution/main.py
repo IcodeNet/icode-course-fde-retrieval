@@ -88,14 +88,16 @@ def sign_off(report: Sequence[Verdict]) -> str:
     """The sign-off line, and what stops it.
 
     - No verdicts at all: NO_CRITERIA.
-    - Every verdict met: READY with the number of criteria.
-    - Otherwise NOT_READY, then one line per verdict that is not met, in the order given:
+    - Every verdict met, and no `criteria_problems` in the verdicts' criteria: READY with the number of criteria.
+    - Otherwise NOT_READY, then "- " and each of the criteria's problems, in criteria_problems' order (a sign-off
+      against criteria that cannot be signed against is never ready, however well the numbers do), then one line per
+      verdict that is not met, in the order given:
       "- <key>: measured <number>, agreed <at least|at most> <target>" for a missed one, and
       "- <key>: not measured, agreed <at least|at most> <target>" for one not measured; numbers written by `number`.
     """
     if not report:
         return NO_CRITERIA
-    lines = []
+    lines = [f"- {problem}" for problem in criteria_problems([v.criterion for v in report])]
     for v in report:
         agreed = f"agreed {WORDS[v.criterion.comparison]} {number(v.criterion.target)}"
         if v.status == "missed" and v.measured is not None:

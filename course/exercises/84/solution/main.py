@@ -66,6 +66,49 @@ def narrows(old: Access, new: Access) -> bool:
     return set(new.allowed) <= set(old.allowed)
 
 
+def common_access(old: Access, new: Access) -> Access:
+    """Access that lets in no one whom either `old` or `new` keeps out, for a change that both adds and takes away
+    people, such as a paper moved from team:alpha to team:beta. It may let in fewer people than both allow: never more.
+
+    - Either side public: the other side.
+    - Otherwise each side lets in its groups ("officers" for officers, the allowed groups for restricted), and the
+      result is restricted to the groups both let in; to no groups, which is nobody, when they share none.
+    """
+    if old.audience == "public":
+        return new
+    if new.audience == "public":
+        return old
+
+    def groups(access: Access) -> set[str]:
+        return {"officers"} if access.audience == "officers" else set(access.allowed)
+
+    return Access(audience="restricted", allowed=tuple(sorted(groups(old) & groups(new))))
+
+
+def set_access(conn: Connection, source: str, source_id: str, access: Access) -> None:
+    """Write who may see one indexed document, ahead of its content."""
+    conn.execute(
+        "UPDATE documents SET audience = %s, allowed = %s WHERE source = %s AND source_id = %s",
+        (access.audience, list(access.allowed), source, source_id),
+    )
+
+
+def full_sync_pending(conn: Connection, source: str) -> bool:
+    """Whether a full sync of `source` started and has not finished: its withdrawals are still to be made."""
+    row = conn.execute("SELECT full_sync FROM syncs WHERE source = %s", (source,)).fetchone()
+    return bool(row and row[0])
+
+
+def begin_full_sync(conn: Connection, source: str) -> None:
+    """Record that a full sync of `source` starts, before its first page, so that one that stops part way is started
+    again from the beginning by the next sync, and its withdrawals are never lost. A store never synced gets a row
+    with no cursor and no time."""
+    conn.execute(
+        "INSERT INTO syncs (source, full_sync) VALUES (%s, true) ON CONFLICT (source) DO UPDATE SET full_sync = true",
+        (source,),
+    )
+
+
 def indexed_access(conn: Connection, source: str, source_id: str) -> Access | None:
     """Who may see the document that `source` knows as `source_id`, as the index holds it; None when it has none.
     Given."""
@@ -112,8 +155,11 @@ def apply_page(conn: Connection, connector: Connector, batch: Batch, now: dateti
     1. Keep only the last change for each item (`source_id`): a store may report one item twice in a page, and the
        last one is how it is now.
     2. In one transaction of its own, everything that takes access away: `withdraw` each deleted item, and for each
-       upsert of an item the index holds whose access differs and `narrows`, set its audience and allowed in the
-       documents table. These go first because nothing they do waits on a store's content.
+       upsert of an item the index holds whose access differs and takes anyone away (`narrows(new, old)` is False:
+       not everyone who could see it can still see it), `set_access` to `common_access` of the old and the new. For a
+       change that only narrows, that is the new access; for one that also adds people, such as team:alpha to
+       team:beta, it lets in only those both allow, until the content arrives. A change that only widens waits for
+       its content. These go first because nothing they do waits on a store's content.
     3. Fetch the content of every upsert with `connector.content(source_id)`, outside any transaction. If one fails, let
        the error out: step 2 stays applied, and nothing else of the page is.
     4. In one transaction: `store_document` each upsert (with `to_document`), and save the page's cursor and `now` in
@@ -132,11 +178,10 @@ def apply_page(conn: Connection, connector: Connector, batch: Batch, now: dateti
             elif change.document is not None:
                 old = indexed_access(conn, connector.name, change.source_id)
                 new = change.document.access
-                if old is not None and old != new and narrows(old, new):
-                    conn.execute(
-                        "UPDATE documents SET audience = %s, allowed = %s WHERE source = %s AND source_id = %s",
-                        (new.audience, list(new.allowed), connector.name, change.source_id),
-                    )
+                if old is None or old == new:
+                    continue
+                if not narrows(new, old):
+                    set_access(conn, connector.name, change.source_id, common_access(old, new))
     documents = [
         to_document(change.document, connector.content(change.source_id))
         for change in changes
@@ -146,7 +191,7 @@ def apply_page(conn: Connection, connector: Connector, batch: Batch, now: dateti
         for document in documents:
             store_document(conn, document)
         conn.execute(
-            "INSERT INTO syncs VALUES (%s, %s, %s) ON CONFLICT (source) DO UPDATE SET "
+            "INSERT INTO syncs (source, cursor, synced_at) VALUES (%s, %s, %s) ON CONFLICT (source) DO UPDATE SET "
             "cursor = EXCLUDED.cursor, synced_at = EXCLUDED.synced_at",
             (connector.name, batch.cursor, now),
         )
@@ -155,54 +200,62 @@ def apply_page(conn: Connection, connector: Connector, batch: Batch, now: dateti
 def sync(conn: Connection, connector: Connector, now: datetime) -> int:
     """Bring the index up to date with one store; return how many pages were applied.
 
-    - Start from `stored_cursor` (None the first time, which is a full sync), and apply page after page with
-      apply_page, each from the cursor of the one before, until a page says there are no more.
-    - If the store raises ResyncRequired, start again from None: a full sync. When its last page is applied, withdraw
-      every document the index holds from this store that no page of the full sync listed: the store no longer has
-      it. The pages applied before the ResyncRequired count too.
+    - A full sync, from no cursor, when `stored_cursor` is None (the first time, or an index loaded by hand), when
+      `full_sync_pending` says one stopped part way, or when the store raises ResyncRequired, in which case the
+      pages applied before it count too, though what they listed does not. A full sync calls `begin_full_sync`
+      before its first page.
+    - Otherwise apply page after page with apply_page from the stored cursor, each from the cursor of the one
+      before, until a page says there are no more.
+    - When the last page of a full sync is applied, in one transaction: withdraw every document the index holds from
+      this store that no page of the full sync listed (the store no longer has it), and set the store's `full_sync`
+      back to false.
     """
     cursor = stored_cursor(conn, connector.name)
+    full = cursor is None or full_sync_pending(conn, connector.name)
+    if full:
+        cursor = None
+        begin_full_sync(conn, connector.name)
     pages = 0
-    try:
-        while True:
-            batch = connector.changes(cursor)
-            apply_page(conn, connector, batch, now)
-            pages += 1
-            cursor = batch.cursor
-            if not batch.more:
-                return pages
-    except ResyncRequired:
-        pass
     listed: set[str] = set()
-    cursor = None
     while True:
-        batch = connector.changes(cursor)
+        try:
+            batch = connector.changes(cursor)
+        except ResyncRequired:
+            if full:
+                raise
+            full, cursor, listed = True, None, set()
+            begin_full_sync(conn, connector.name)
+            continue
         apply_page(conn, connector, batch, now)
         pages += 1
         listed |= {change.source_id for change in batch.changes if change.kind == "upsert"}
         cursor = batch.cursor
         if not batch.more:
             break
-    with conn.transaction():
-        for source_id in sorted(indexed_ids(conn, connector.name) - listed):
-            withdraw(conn, connector.name, source_id)
+    if full:
+        with conn.transaction():
+            for source_id in sorted(indexed_ids(conn, connector.name) - listed):
+                withdraw(conn, connector.name, source_id)
+            conn.execute("UPDATE syncs SET full_sync = false WHERE source = %s", (connector.name,))
     return pages
 
 
 def freshness_alerts(conn: Connection, now: datetime, limit_minutes: int) -> list[str]:
     """The freshness job: one line per store in SOURCES order that is behind, and nothing for one that is not.
 
-    - A store with no syncs row: "<store>: never synced".
+    - A store with no syncs row, or one with no time yet (a full sync started and no page applied): "<store>: never
+      synced".
     - A store last synced more than `limit_minutes` before `now`, in whole minutes rounded down:
       "<store>: last synced <minutes> minutes ago, the agreed limit is <limit_minutes>". Exactly the limit is in time.
     """
-    rows: dict[str, datetime] = dict(conn.execute("SELECT source, synced_at FROM syncs").fetchall())
+    rows: dict[str, datetime | None] = dict(conn.execute("SELECT source, synced_at FROM syncs").fetchall())
     alerts = []
     for source in SOURCES:
-        if source not in rows:
+        synced = rows.get(source)
+        if synced is None:
             alerts.append(f"{source}: never synced")
             continue
-        minutes = int((now - rows[source]) / timedelta(minutes=1))
+        minutes = int((now - synced) / timedelta(minutes=1))
         if minutes > limit_minutes:
             alerts.append(f"{source}: last synced {minutes} minutes ago, the agreed limit is {limit_minutes}")
     return alerts

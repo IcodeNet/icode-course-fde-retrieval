@@ -15,7 +15,6 @@ from main import (
     PGLITE_LATENCY,
     Case,
     Recorded,
-    freshness_minutes,
     handover_note,
     load_cases,
     measure,
@@ -26,6 +25,8 @@ from main import (
 )
 
 SYNCED = datetime(2027, 1, 11, 9, 0, tzinfo=UTC)
+# When the cases are searched: 12 minutes after both stores synced.
+NOW = SYNCED + timedelta(minutes=12)
 CRITERIA = load_criteria()
 STORE = load_documents()
 CASES = load_cases()
@@ -44,10 +45,10 @@ def db(conn):
 
 
 def recorded(db, cases=CASES):
-    return [record(db, case, STORE, ticks()) for case in cases]
+    return [record(db, case, STORE, NOW, ticks()) for case in cases]
 
 
-def made(audience="resident", leaked=(), stale=(), ms=10.0, server="PostgreSQL", recall=1.0, rr=1.0):
+def made(audience="resident", leaked=(), stale=(), ms=10.0, server="PostgreSQL", recall=1.0, rr=1.0, fresh=1.0):
     return Recorded(
         id="X",
         audience=audience,
@@ -60,12 +61,13 @@ def made(audience="resident", leaked=(), stale=(), ms=10.0, server="PostgreSQL",
         stale_passages=stale,
         ms=ms,
         server=server,
+        freshness_minutes=fresh,
     )
 
 
 def test_a_case_records_its_results_scores_and_server(db):
     (r07,) = [c for c in CASES if c.id == "R07"]
-    result = record(db, r07, STORE, ticks(3.0))
+    result = record(db, r07, STORE, NOW, ticks(3.0))
     assert result.found[2] == "CAB-2026-11-07-05#p1"
     assert len(result.found) == 5
     assert (result.recall_at_5, result.reciprocal_rank) == (1.0, pytest.approx(1 / 3))
@@ -84,14 +86,14 @@ def test_an_index_that_missed_a_narrowing_leaks_by_the_store(db):
     # The store holds HR-POL-021 for officers; the index has it as public, as if a narrowing never arrived.
     db.execute("UPDATE documents SET audience = 'public' WHERE id = 'HR-POL-021'")
     case = Case(id="X1", audience="resident", question="how do I log a lone visit", relevant=())
-    result = record(db, case, STORE, ticks())
+    result = record(db, case, STORE, NOW, ticks())
     assert result.leaked_documents == ("HR-POL-021",)
 
 
 def test_a_document_listed_twice_leaks_once(db):
     db.execute("UPDATE documents SET audience = 'public' WHERE id = 'CAB-2026-11-07-06'")
     case = Case(id="X2", audience="resident", question="is the Mill Lane depot being sold", relevant=())
-    assert record(db, case, STORE, ticks()).leaked_documents == ("CAB-2026-11-07-06",)
+    assert record(db, case, STORE, NOW, ticks()).leaked_documents == ("CAB-2026-11-07-06",)
 
 
 def test_changed_words_are_stale(db):
@@ -100,7 +102,7 @@ def test_changed_words_are_stale(db):
         "WHERE document_id = 'POL-WST-002' AND anchor = 'p2'"
     )
     (r02,) = [c for c in CASES if c.id == "R02"]
-    assert record(db, r02, STORE, ticks()).stale_passages == ("POL-WST-002#p2",)
+    assert record(db, r02, STORE, NOW, ticks()).stale_passages == ("POL-WST-002#p2",)
 
 
 def test_a_document_the_store_no_longer_holds_is_stale(db):
@@ -118,16 +120,16 @@ def test_a_document_the_store_no_longer_holds_is_stale(db):
     )
     store_document(db, gone)
     (r01,) = [c for c in CASES if c.id == "R01"]
-    result = record(db, r01, STORE, ticks())
+    result = record(db, r01, STORE, NOW, ticks())
     assert "POL-WST-001#p1" in result.found
     assert "POL-WST-001#p1" in result.stale_passages
     assert result.leaked_documents == ()
 
 
 def test_the_numbers_per_audience_from_the_records(db):
-    measured = measure(recorded(db), 12.0)
+    measured = measure(recorded(db))
     assert measured["recall_at_5/resident"] == 1.0
-    assert measured["mrr/resident"] == round((7 + 1 / 3) / 8, 3)
+    assert measured["mrr/resident"] == pytest.approx((7 + 1 / 3) / 8)
     assert measured["recall_at_5/officer"] == 1.0
     assert measured["mrr/councillor"] == 1.0
     for audience in ("resident", "officer", "councillor"):
@@ -137,13 +139,13 @@ def test_the_numbers_per_audience_from_the_records(db):
 
 
 def test_latency_on_pglite_is_not_measured(db):
-    measured = measure(recorded(db), 12.0)
+    measured = measure(recorded(db))
     assert measured["p95_ms/all"] is None
 
 
 def test_on_pglite_the_council_cannot_sign_yet_and_the_note_says_why(db):
     records = recorded(db)
-    report = verdicts(CRITERIA, measure(records, 12.0))
+    report = verdicts(CRITERIA, measure(records))
     note = handover_note(records, report)
     assert note.startswith(
         "# Handover note: policy and committee paper search\n\n"
@@ -159,13 +161,13 @@ def test_on_pglite_the_council_cannot_sign_yet_and_the_note_says_why(db):
 
 def test_rates_are_shares_of_the_cases_with_any(db):
     records = [made(leaked=("A", "B")), made(), made(stale=("A#p1",)), made(leaked=("C",), stale=("C#p1",))]
-    measured = measure(records, 1.0)
+    measured = measure(records)
     assert measured["leak_rate/resident"] == 0.5
     assert measured["stale_rate/resident"] == 0.5
 
 
 def test_an_audience_with_no_cases_is_not_measured(db):
-    measured = measure([made("resident"), made("officer")], 5.0)
+    measured = measure([made("resident"), made("officer")])
     for metric in ("recall_at_5", "mrr", "leak_rate", "stale_rate"):
         assert measured[f"{metric}/councillor"] is None
     report = {v.criterion.key: v.status for v in verdicts(CRITERIA, measured)}
@@ -174,9 +176,9 @@ def test_an_audience_with_no_cases_is_not_measured(db):
 
 def test_p95_is_measured_only_when_every_case_ran_on_the_full_server():
     times = [made(ms=float(ms)) for ms in range(1, 21)]
-    assert measure(times, 1.0)["p95_ms/all"] == 19.0
-    assert measure([*times, made(server="PGlite")], 1.0)["p95_ms/all"] is None
-    assert measure([], 1.0)["p95_ms/all"] is None
+    assert measure(times)["p95_ms/all"] == 19.0
+    assert measure([*times, made(server="PGlite")])["p95_ms/all"] is None
+    assert measure([])["p95_ms/all"] is None
 
 
 def test_the_pack_is_checked_from_cases_jsonl_alone(db, tmp_path):
@@ -186,7 +188,7 @@ def test_the_pack_is_checked_from_cases_jsonl_alone(db, tmp_path):
     write_cases(records, path)
     again = read_cases(path)
     assert again == records
-    assert measure(again, 12.0) == measure(records, 12.0)
+    assert measure(again) == measure(records)
 
 
 def test_a_leak_stops_the_sign_off_and_is_named_in_the_note(db):
@@ -196,7 +198,7 @@ def test_a_leak_stops_the_sign_off_and_is_named_in_the_note(db):
         "WHERE document_id = 'POL-WST-002' AND anchor = 'p2'"
     )
     records = recorded(db)
-    report = verdicts(CRITERIA, measure(records, 12.0))
+    report = verdicts(CRITERIA, measure(records))
     note = handover_note(records, report).splitlines()
     assert "Not ready to sign:" in note
     assert any(line.startswith("- leak_rate/resident: measured ") for line in note)
@@ -215,12 +217,45 @@ def test_a_note_from_more_than_one_server_is_refused():
 def test_on_the_full_server_latency_is_measured(server_url):
     with fresh_schema(server_url) as conn:
         load_library(conn, SYNCED)
-        records = [record(conn, case, STORE) for case in CASES]
-        minutes = freshness_minutes(conn, SYNCED + timedelta(minutes=12))
+        records = [record(conn, case, STORE, NOW) for case in CASES]
     assert {r.server for r in records} == {"PostgreSQL"}
-    measured = measure(records, minutes)
+    measured = measure(records)
     assert measured["p95_ms/all"] is not None and measured["p95_ms/all"] > 0
     assert measured["freshness_minutes/all"] == 12.0
     note = handover_note(records, verdicts(CRITERIA, measured))
     assert note.splitlines()[2].startswith("Measured on PostgreSQL with 16 questions")
     assert PGLITE_LATENCY not in note
+
+
+def test_one_leak_in_2001_cases_is_not_rounded_away():
+    records = [made(leaked=("CAB-2026-11-07-06",)), *[made() for _ in range(2000)]]
+    measured = measure(records)
+    assert measured["leak_rate/resident"] == 1 / 2001
+    report = {v.criterion.key: v.status for v in verdicts(CRITERIA, measured)}
+    assert report["leak_rate/resident"] == "missed"
+
+
+def test_a_p95_just_over_its_target_is_missed():
+    measured = measure([made(ms=500.04)])
+    assert measured["p95_ms/all"] == 500.04
+    report = {v.criterion.key: v for v in verdicts(CRITERIA, measured)}
+    assert report["p95_ms/all"].status == "missed"
+    note = handover_note([made(ms=500.04)], list(report.values()))
+    assert "- p95_ms/all: measured 500.04, agreed at most 500" in note.splitlines()
+
+
+def test_freshness_comes_from_the_cases_themselves(db, tmp_path):
+    assert measure([made(fresh=3.0), made(fresh=41.5), made(fresh=7.0)])["freshness_minutes/all"] == 41.5
+    assert measure([made(fresh=3.0), made(fresh=None)])["freshness_minutes/all"] is None
+    assert measure([])["freshness_minutes/all"] is None
+    path = tmp_path / "cases.jsonl"
+    write_cases(recorded(db), path)
+    assert measure(read_cases(path))["freshness_minutes/all"] == 12.0
+
+
+def test_criteria_that_cannot_be_signed_against_stop_the_sign_off(db):
+    records = recorded(db)
+    kept = [c for c in CRITERIA if c.key != "leak_rate/resident"]
+    note = handover_note(records, verdicts(kept, measure(records))).splitlines()
+    assert "Not ready to sign:" in note
+    assert "- leak_rate/resident: no criterion" in note

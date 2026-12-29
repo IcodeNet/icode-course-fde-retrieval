@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from connector import ResyncRequired
-from library import SOURCES, as_person, create_schema, load_documents, search
+from library import SOURCES, as_person, create_schema, load_documents, load_library, search
 
-from main import RecordedConnector, freshness_alerts, stored_cursor, sync
+from main import RecordedConnector, freshness_alerts, full_sync_pending, stored_cursor, sync
 
 START = datetime(2027, 1, 11, 9, 0, tzinfo=UTC)
 LATER = START + timedelta(minutes=30)
@@ -117,7 +117,7 @@ def test_an_expired_cursor_starts_a_full_sync_that_withdraws_what_it_does_not_li
     connector = RecordedConnector("policy-library", feed="policy-library-later")
     with pytest.raises(ResyncRequired):
         connector.changes("pl-2")
-    assert sync(synced, connector, LATER) == 1
+    assert sync(synced, connector, LATER) == 2
     now = documents(synced)
     assert "POL-PKG-010" not in now
     assert now["POL-WST-002"][2] == 3
@@ -150,3 +150,46 @@ def test_freshness_counts_from_the_last_good_sync(synced):
         "policy-library: last synced 61 minutes ago, the agreed limit is 60",
         "committee-system: last synced 61 minutes ago, the agreed limit is 60",
     ]
+
+
+def test_a_change_that_adds_and_takes_away_people_shuts_out_the_old_group_before_its_content(synced):
+    # DRAFT-WST-005 moves from team:policy to team:finance. Until its new words arrive, neither team may see it.
+    with pytest.raises(ConnectionError):
+        sync(synced, RecordedConnector("policy-library", failing=["01ACMEWST0002"]), LATER)
+    assert documents(synced)["DRAFT-WST-005"][:2] == ("restricted", ())
+    assert "DRAFT-WST-005" not in found_by(synced, ["team:policy"], "charge for a second bin")
+    assert "DRAFT-WST-005" not in found_by(synced, ["team:finance"], "charge for a second bin")
+    sync(synced, RecordedConnector("policy-library"), LATER)
+    assert documents(synced)["DRAFT-WST-005"][:3] == ("restricted", ("team:finance",), 2)
+    assert "DRAFT-WST-005" in found_by(synced, ["team:finance"], "charge for a second bin")
+
+
+def test_a_full_sync_from_no_cursor_withdraws_what_it_does_not_list(conn):
+    # An index loaded by hand (load_library) has no cursor, so its first sync is a full one.
+    load_library(conn, START)
+    assert stored_cursor(conn, "policy-library") is None
+    assert sync(conn, RecordedConnector("policy-library", feed="policy-library-later"), LATER) == 2
+    now = documents(conn)
+    assert "POL-PKG-010" not in now
+    assert {"CAB-2026-11-07-05", "CAB-2026-11-07-06", "PLN-2026-12-02-03"} <= set(now)
+    assert not full_sync_pending(conn, "policy-library")
+
+
+def test_a_full_sync_that_stops_part_way_starts_again_and_still_withdraws(synced):
+    later = "policy-library-later"
+    with pytest.raises(ConnectionError):
+        sync(synced, RecordedConnector("policy-library", feed=later, failing=["01ACMEHRP0021"]), LATER)
+    assert full_sync_pending(synced, "policy-library")
+    assert stored_cursor(synced, "policy-library") == "pl-8"
+    assert "POL-PKG-010" in documents(synced)
+    assert sync(synced, RecordedConnector("policy-library", feed=later), LATER) == 2
+    assert "POL-PKG-010" not in documents(synced)
+    assert not full_sync_pending(synced, "policy-library")
+    assert stored_cursor(synced, "policy-library") == "pl-9"
+
+
+def test_a_first_sync_that_fails_on_its_first_page_is_still_never_synced(db):
+    with pytest.raises(ConnectionError):
+        sync(db, RecordedConnector("policy-library", failing=["01ACMEWST0002"]), START)
+    assert freshness_alerts(db, START, 60)[0] == "policy-library: never synced"
+    assert full_sync_pending(db, "policy-library")

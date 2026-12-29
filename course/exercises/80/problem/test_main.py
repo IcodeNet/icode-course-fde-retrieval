@@ -17,8 +17,7 @@ def replaced(key, new):
 
 
 def all_met():
-    measured = {c.key: c.target for c in CRITERIA}
-    return measured
+    return {c.key: c.target for c in CRITERIA}
 
 
 def test_the_councils_criteria_have_no_problems():
@@ -137,3 +136,12 @@ def test_the_sign_off_names_what_stops_it_in_order():
 
 def test_a_sign_off_on_nothing_is_not_ready():
     assert sign_off([]) == NO_CRITERIA
+
+
+def test_a_sign_off_against_criteria_that_cannot_be_signed_against_is_not_ready():
+    # A missing gate, and a leak "target" of 1: the numbers meet these criteria, and the council still cannot sign.
+    kept = [c for c in CRITERIA if c.key != "leak_rate/resident"]
+    loose = replaced("leak_rate/officer", criterion("leak_rate", "officer", "at_most", 1))
+    assert sign_off(verdicts(kept, all_met())) == "\n".join([NOT_READY, "- leak_rate/resident: no criterion"])
+    measured = all_met() | {"leak_rate/officer": 0.125}
+    assert sign_off(verdicts(loose, measured)) == "\n".join([NOT_READY, "- leak_rate/officer: a gate is at most 0"])

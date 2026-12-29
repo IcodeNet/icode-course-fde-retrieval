@@ -17,6 +17,7 @@ Step 8.3 keeps the index true to the council's stores. A list of paragraphs is s
 **The checks, in order.** `answer_problems` refuses:
 
 - an answer that says `none` but still has sentences, or `all` or `partly` with none;
+- a sentence with no text, because a citation under nothing would be shown as an answer;
 - a sentence with no citation, because a claim with no source cannot be checked;
 - a citation to a paragraph that was not among those given to the model;
 - a quote that is not in its paragraph. Runs of spaces and line breaks count as one space, so a quote copied across a line break still matches. A changed number never does: "50 pounds" is not in "52 pounds".

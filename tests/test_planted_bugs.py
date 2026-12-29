@@ -1638,17 +1638,36 @@ PLANTED = [
         "        last.pop(change.source_id, None)\n        last[change.source_id] = change\n",
         "        last.setdefault(change.source_id, change)\n",
     ),
+    ("84", "a change that takes people away waits for its content", "if not narrows(new, old):", "if False:"),
     (
         "84",
-        "a narrowing waits for its content",
-        "if old is not None and old != new and narrows(old, new):",
-        "if False:",
+        "a change that adds people goes ahead of its content",
+        "                if not narrows(new, old):\n                    set_access(conn, connector.name, change.source_id, common_access(old, new))\n",
+        "                if True:\n                    set_access(conn, connector.name, change.source_id, new)\n",
     ),
     (
         "84",
-        "a widening goes ahead of its content",
-        "if old is not None and old != new and narrows(old, new):",
-        "if old is not None and old != new:",
+        "a change that adds and takes away people gives the new group access early",
+        "set_access(conn, connector.name, change.source_id, common_access(old, new))",
+        "set_access(conn, connector.name, change.source_id, new if narrows(old, new) else old)",
+    ),
+    (
+        "84",
+        "a full sync from no cursor withdraws nothing",
+        "full = cursor is None or full_sync_pending(conn, connector.name)",
+        "full = full_sync_pending(conn, connector.name)",
+    ),
+    (
+        "84",
+        "a full sync that stops part way is carried on, not started again",
+        "full = cursor is None or full_sync_pending(conn, connector.name)",
+        "full = cursor is None",
+    ),
+    (
+        "84",
+        "a finished full sync stays marked as pending",
+        '            conn.execute("UPDATE syncs SET full_sync = false WHERE source = %s", (connector.name,))\n',
+        "",
     ),
     (
         "84",
@@ -1665,15 +1684,15 @@ PLANTED = [
     (
         "84",
         "a full sync of one store withdraws from the other",
-        "        for source_id in sorted(indexed_ids(conn, connector.name) - listed):\n            withdraw(conn, connector.name, source_id)\n",
-        '        conn.execute("DELETE FROM documents WHERE source_id <> ALL(%s)", (sorted(listed),))\n',
+        "            for source_id in sorted(indexed_ids(conn, connector.name) - listed):\n                withdraw(conn, connector.name, source_id)\n",
+        '            conn.execute("DELETE FROM documents WHERE source_id <> ALL(%s)", (sorted(listed),))\n',
     ),
     ("84", "the limit itself alerts", "if minutes > limit_minutes:", "if minutes >= limit_minutes:"),
     (
         "84",
         "minutes are rounded, not rounded down",
-        "minutes = int((now - rows[source]) / timedelta(minutes=1))",
-        "minutes = round((now - rows[source]) / timedelta(minutes=1))",
+        "minutes = int((now - synced) / timedelta(minutes=1))",
+        "minutes = round((now - synced) / timedelta(minutes=1))",
     ),
     (
         "84",
@@ -1735,8 +1754,8 @@ PLANTED = [
     (
         "88",
         "an audience with no cases scores 0",
-        'measured[f"recall_at_5/{audience}"] = round(sum(r.recall_at_5 for r in mine) / n, 3) if n else None',
-        'measured[f"recall_at_5/{audience}"] = round(sum(r.recall_at_5 for r in mine) / n, 3) if n else 0.0',
+        'measured[f"recall_at_5/{audience}"] = sum(r.recall_at_5 for r in mine) / n if n else None',
+        'measured[f"recall_at_5/{audience}"] = sum(r.recall_at_5 for r in mine) / n if n else 0.0',
     ),
     (
         "88",
@@ -1746,6 +1765,43 @@ PLANTED = [
     ),
     ("88", "the note leaves out why latency is not measured", 'if server == "PGlite":', "if False:"),
     ("88", "a note from two servers is written", "if len(servers) != 1:", "if not servers:"),
+    (
+        "80",
+        "the sign-off ignores problems with the criteria",
+        'lines = [f"- {problem}" for problem in criteria_problems([v.criterion for v in report])]',
+        "lines = []",
+    ),
+    (
+        "82",
+        "a date written as text gets through",
+        '    if not all(isinstance(claims[c], int | float) and not isinstance(claims[c], bool) for c in ("exp", "iat")):\n        raise PermissionError(INVALID)\n',
+        "",
+    ),
+    ("86", "a sentence with no text passes", "if not sentence.text.strip():", "if False:"),
+    (
+        "88",
+        "rates are rounded before the verdicts",
+        'measured[f"leak_rate/{audience}"] = sum(bool(r.leaked_documents) for r in mine) / n if n else None',
+        'measured[f"leak_rate/{audience}"] = round(sum(bool(r.leaked_documents) for r in mine) / n, 3) if n else None',
+    ),
+    (
+        "88",
+        "the p95 is rounded before the verdicts",
+        'measured["p95_ms/all"] = p95([r.ms for r in records]) if full else None',
+        'measured["p95_ms/all"] = round(p95([r.ms for r in records]), 1) if full else None',
+    ),
+    (
+        "88",
+        "freshness is taken from the first case",
+        "max(a for a in ages if a is not None)",
+        "ages[0]",
+    ),
+    (
+        "88",
+        "a case does not carry its freshness",
+        "freshness_minutes=freshness_minutes(conn, now),",
+        "freshness_minutes=None,",
+    ),
 ]
 
 

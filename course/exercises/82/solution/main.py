@@ -72,7 +72,8 @@ def make_token(key: str, subject: str, groups: Any, minutes: float = 5, **claims
 
 def groups_from_token(token: str, key: str) -> list[str]:
     """Step 2.4's groups_from_token, given: the groups in a checked token, sorted, without repeats; PermissionError
-    (INVALID) for any token that fails a check, without the token or PyJWT's message, which can quote it."""
+    (INVALID) for any token that fails a check, without the token or PyJWT's message, which can quote it. Its dates,
+    exp and iat, must be numbers: a date written as text is refused."""
     try:
         claims = jwt.decode(
             token,
@@ -86,6 +87,9 @@ def groups_from_token(token: str, key: str) -> list[str]:
         raise RuntimeError(KEY_TOO_SHORT) from None
     except jwt.InvalidTokenError:
         raise PermissionError(INVALID) from None
+    # PyJWT accepts a date written as a string of digits, such as "1700000000", and leaves it a string.
+    if not all(isinstance(claims[c], int | float) and not isinstance(claims[c], bool) for c in ("exp", "iat")):
+        raise PermissionError(INVALID)
     if claims["exp"] - claims["iat"] > MAX_TOKEN_SECONDS:
         raise PermissionError(INVALID)
     groups = claims.get("groups", [])

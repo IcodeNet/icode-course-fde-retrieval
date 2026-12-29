@@ -195,3 +195,11 @@ def test_answer_problems_lists_every_problem_in_order(db):
         "found is partly, but the answer has no sentences"
     ]
     assert answer_problems(answer("none", missing=("x",)), passages) == []
+
+
+@pytest.mark.parametrize("text", ["", "   ", "\n\t"])
+def test_a_sentence_with_no_text_is_withheld(db, text):
+    blank = answer("all", sentence(("POL-WST-002/v2#p1", "collected every two weeks"), text=text))
+    response = respond(db, RESIDENT, "how often is garden waste collected", Writes(blank.model_dump_json()))
+    assert response.status == "withheld"
+    assert response.problems == ("sentence 1: no text",)

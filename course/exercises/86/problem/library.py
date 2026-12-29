@@ -5,7 +5,8 @@ Acme Vale District Council is invented, and so is every document in library.json
 teaches each part:
 
 - the tables: documents with their version, store and access; paragraphs with their words, full-text column and
-  vector (steps 1.2, 1.4 and 5.1); and one row per store for its last sync (step 4.5);
+  vector (steps 1.2, 1.4 and 5.1); and one row per store for its last sync (step 4.5), with whether a full sync of
+  it is still to finish (step 8.3);
 - the council's access rule, `may_see`, in SQL (step 2.1), and row-level security on both tables for the search role
   (step 2.3), with `as_person`, which sets a person's groups for one transaction (steps 2.3 and 2.4);
 - `store_document` and `withdraw`, which write or remove one document whole or not at all (steps 1.3 and 4.2);
@@ -76,7 +77,8 @@ CREATE INDEX passages_body_tsv ON passages USING gin (body_tsv);
 CREATE TABLE syncs (
     source text PRIMARY KEY,
     cursor text,
-    synced_at timestamptz NOT NULL
+    synced_at timestamptz,
+    full_sync boolean NOT NULL DEFAULT false
 );
 CREATE FUNCTION may_see(audience text, allowed text[], groups text[]) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$
@@ -212,7 +214,7 @@ def load_library(conn: Connection, synced_at: datetime) -> None:
         for document in load_documents():
             store_document(conn, document)
         for source in SOURCES:
-            conn.execute("INSERT INTO syncs VALUES (%s, NULL, %s)", (source, synced_at))
+            conn.execute("INSERT INTO syncs (source, synced_at) VALUES (%s, %s)", (source, synced_at))
 
 
 @contextmanager

@@ -77,6 +77,8 @@ def answer_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
     - found "none" with sentences: "found is none, but the answer has sentences";
     - found "all" or "partly" with no sentences: "found is <found>, but the answer has no sentences";
     - then, for each sentence, numbered from 1, and each of its citations in order:
+      - a sentence whose text is empty or only spaces and line breaks: "sentence <n>: no text", because a citation
+        under nothing would be shown as an answer;
       - a sentence with no citation: "sentence <n>: no citation";
       - a citation whose passage is not one of `passages` (by `Passage.cited`): "sentence <n>: cites a paragraph that
         was not given", without its name, which may be a paper the person may not see;

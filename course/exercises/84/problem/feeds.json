@@ -150,6 +150,24 @@
          "allowed": []
         }
        }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEDRF0005",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEDRF0005",
+        "document_id": "DRAFT-WST-005",
+        "title": "Draft charging for bin collections",
+        "revision": "r2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "restricted",
+         "allowed": [
+          "team:finance"
+         ]
+        }
+       }
       }
      ],
      "cursor": "pl-3",
@@ -200,7 +218,13 @@
          "allowed": []
         }
        }
-      },
+      }
+     ],
+     "cursor": "pl-8",
+     "more": true
+    },
+    "pl-8": {
+     "changes": [
       {
        "kind": "upsert",
        "source_id": "01ACMEHRP0021",
@@ -225,12 +249,12 @@
         "source_id": "01ACMEDRF0005",
         "document_id": "DRAFT-WST-005",
         "title": "Draft charging for bin collections",
-        "revision": "r1",
+        "revision": "r2",
         "content_type": "application/json",
         "access": {
          "audience": "restricted",
          "allowed": [
-          "team:policy"
+          "team:finance"
          ]
         }
        }
@@ -372,6 +396,13 @@
    "published_on": "2026-12-10",
    "paragraphs": [
     "From April the council may charge for emptying a second bin."
+   ]
+  },
+  "01ACMEDRF0005@r2": {
+   "version": 2,
+   "published_on": "2027-01-04",
+   "paragraphs": [
+    "From April the council may charge 25 pounds a year for emptying a second bin."
    ]
   },
   "01ACMEHRP0021@r3": {
