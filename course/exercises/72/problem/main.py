@@ -8,6 +8,7 @@ Run it with `python main.py`: it measures the search on the golden set and print
 import math
 import time
 from collections.abc import Callable, Sequence
+from decimal import ROUND_DOWN, Decimal
 
 from database import Connection, fresh_schema, pglite
 from golden import Case, load_golden
@@ -49,8 +50,14 @@ def p95(values: Sequence[float]) -> float:
 
 def shown(value: float) -> str:
     """A number as a report writes it: up to 6 significant figures, so 0.0004998 stays 0.0004998 and 0.8496 is not
-    0.85. Given."""
-    return f"{value:g}"
+    0.85. Figures after the sixth are cut off, not rounded, so 0.8499999 is written 0.849999, never the 0.85 it is
+    below; and the number is never written in powers of ten, so 0.00000499998 is not 4.99998e-06. Given."""
+    if value == 0 or not math.isfinite(value):
+        return f"{value:g}"
+    exact = Decimal(repr(value))
+    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=ROUND_DOWN)
+    text = f"{cut:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def recall_at_k(found: Sequence[str], relevant: Sequence[str], k: int) -> float:

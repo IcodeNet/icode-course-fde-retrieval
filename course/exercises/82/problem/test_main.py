@@ -224,3 +224,13 @@ def test_the_filter_alone_keeps_a_resident_to_public_papers_in_both_branches(db,
     # Outside as_person the test's own user bypasses row-level security: only the filter in library.search is left.
     found = {p.document for p in search(db, [], question, MAX_K)}
     assert found.isdisjoint(RESTRICTED | {"HR-POL-021"}), question
+
+
+def test_the_filter_alone_keeps_a_cabinet_paper_to_the_cabinet_in_the_word_branch(db):
+    # A cabinet paper's reference number, found by its words: an officer is not in the cabinet's group, a councillor
+    # is. A word branch that filtered with fixed groups, not the person's, would get one of the two wrong.
+    def documents(groups):
+        return {p.document for p in search(db, groups, "CAB-2026-11-07-06", MAX_K)}
+
+    assert "CAB-2026-11-07-06" not in documents(["officers"])
+    assert "CAB-2026-11-07-06" in documents(["committee:cabinet", "councillors"])

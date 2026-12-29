@@ -1670,6 +1670,42 @@ PLANTED = [
         "and round(chosen.mrr, 3) >= round(default.mrr, 3)",
     ),
     (
+        "72",
+        "a case with two leaked paragraphs counted twice",
+        "leaking += bool(bad)",
+        "leaking += len(bad)",
+    ),
+    (
+        "72",
+        "a case with two stale paragraphs counted twice",
+        "staling += bool(old)",
+        "staling += len(old)",
+    ),
+    (
+        "72",
+        "each reciprocal rank is rounded",
+        "return 1 / place",
+        "return round(1 / place, 3)",
+    ),
+    (
+        "72",
+        "shown writes :g, with powers of ten and rounding up",
+        "    exact = Decimal(repr(value))",
+        '    return f"{value:g}"',
+    ),
+    (
+        "72",
+        "shown rounds the sixth figure instead of cutting it off",
+        "rounding=ROUND_DOWN",
+        'rounding="ROUND_HALF_EVEN"',
+    ),
+    (
+        "74",
+        "confirm rounds only the default's recall@5",
+        "chosen.recall_at_k >= default.recall_at_k",
+        "chosen.recall_at_k >= round(default.recall_at_k, 3)",
+    ),
+    (
         "74",
         "choose sorts on rounded MRR",
         "key=lambda m: (-m.recall_at_k, -m.mrr,",

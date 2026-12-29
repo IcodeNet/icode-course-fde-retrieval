@@ -14,6 +14,9 @@ def db(conn):
     return conn
 
 
+FIELDS = {"recall": "recall_at_k", "mrr": "mrr"}
+
+
 def m(pool=20, rrf_k=60, depth=10, recall=0.9, mrr=0.9, leaks=0):
     return Measured(setting=Setting(pool=pool, rrf_k=rrf_k, depth=depth), recall_at_k=recall, mrr=mrr, leaks=leaks)
 
@@ -160,6 +163,17 @@ def test_measure_keeps_the_means_unrounded(db, monkeypatch):
 
 def test_a_setting_whose_mrr_is_lower_by_one_case_in_2001_is_not_confirmed():
     assert confirm(m(depth=0, recall=1.0, mrr=2000 / 2001), m(recall=1.0, mrr=1.0)) is False
+
+
+@pytest.mark.parametrize("measure_", ["recall", "mrr"])
+def test_a_default_that_would_round_down_still_counts_unrounded(measure_):
+    # The default's 0.9994 would round to 0.999, under the chosen setting's 0.9991; unrounded, the chosen is worse.
+    chosen, default = m(depth=0, recall=1.0, mrr=1.0), m(recall=1.0, mrr=1.0)
+    chosen, default = (
+        chosen.model_copy(update={FIELDS[measure_]: 0.9991}),
+        default.model_copy(update={FIELDS[measure_]: 0.9994}),
+    )
+    assert confirm(chosen, default) is False
 
 
 def test_choose_tells_apart_mrr_beyond_3_decimal_places():
