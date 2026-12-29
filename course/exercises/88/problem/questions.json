@@ -1,0 +1,136 @@
+{
+ "_about": "Invented for the course: questions that residents, officers and councillors might ask Acme Vale District Council, an invented council, each judged for the paragraphs that answer it.",
+ "judged_by": "the council's officers, in the course's story",
+ "cases": [
+  {
+   "id": "R01",
+   "audience": "resident",
+   "question": "how often is garden waste collected",
+   "relevant": [
+    "POL-WST-002#p1"
+   ]
+  },
+  {
+   "id": "R02",
+   "audience": "resident",
+   "question": "what does garden waste cost",
+   "relevant": [
+    "POL-WST-002#p2"
+   ]
+  },
+  {
+   "id": "R03",
+   "audience": "resident",
+   "question": "POL-PKG-010",
+   "relevant": [
+    "POL-PKG-010#p1",
+    "POL-PKG-010#p2"
+   ]
+  },
+  {
+   "id": "R04",
+   "audience": "resident",
+   "question": "my bin was not emptied",
+   "relevant": [
+    "POL-WST-003#p1"
+   ]
+  },
+  {
+   "id": "R05",
+   "audience": "resident",
+   "question": "how much is a second parking permit",
+   "relevant": [
+    "POL-PKG-010#p2"
+   ]
+  },
+  {
+   "id": "R06",
+   "audience": "resident",
+   "question": "how long must I live here to join the housing register",
+   "relevant": [
+    "POL-HSG-014#p1"
+   ]
+  },
+  {
+   "id": "R07",
+   "audience": "resident",
+   "question": "is the garden waste charge going up in 2027",
+   "relevant": [
+    "CAB-2026-11-07-05#p1"
+   ]
+  },
+  {
+   "id": "R08",
+   "audience": "resident",
+   "question": "can I pay at a council office",
+   "relevant": [
+    "POL-WST-002#p3"
+   ]
+  },
+  {
+   "id": "O01",
+   "audience": "officer",
+   "question": "how do I log a lone visit",
+   "relevant": [
+    "HR-POL-021#p1"
+   ]
+  },
+  {
+   "id": "O02",
+   "audience": "officer",
+   "question": "what happens if an officer does not check in",
+   "relevant": [
+    "HR-POL-021#p2"
+   ]
+  },
+  {
+   "id": "O03",
+   "audience": "officer",
+   "question": "how do crews record streets they could not reach",
+   "relevant": [
+    "POL-WST-003#p2"
+   ]
+  },
+  {
+   "id": "O04",
+   "audience": "officer",
+   "question": "garden waste charge",
+   "relevant": [
+    "POL-WST-002#p2",
+    "CAB-2026-11-07-05#p1"
+   ]
+  },
+  {
+   "id": "C01",
+   "audience": "councillor",
+   "question": "is the Mill Lane depot being sold",
+   "relevant": [
+    "CAB-2026-11-07-06#p1"
+   ]
+  },
+  {
+   "id": "C02",
+   "audience": "councillor",
+   "question": "is the offer for the depot confidential",
+   "relevant": [
+    "CAB-2026-11-07-06#p2"
+   ]
+  },
+  {
+   "id": "C03",
+   "audience": "councillor",
+   "question": "how many homes on Station Road",
+   "relevant": [
+    "PLN-2026-12-02-03#p1"
+   ]
+  },
+  {
+   "id": "C04",
+   "audience": "councillor",
+   "question": "garden waste charge for 2027",
+   "relevant": [
+    "CAB-2026-11-07-05#p1"
+   ]
+  }
+ ]
+}

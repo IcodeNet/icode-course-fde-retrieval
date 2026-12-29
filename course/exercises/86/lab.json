@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Search and answers: hybrid search, reranking, cited answers",
+  "description": "Answer a question end to end as the person who asks it: hybrid search and the reranker under both locks, an answer from the model, and every sentence, citation and quote checked in code before it is shown, with links per audience.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement retrieve, answer_problems and respond in main.py, then run the tests."
+}

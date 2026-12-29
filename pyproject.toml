@@ -9,7 +9,9 @@ requires-python = ">=3.12"
 # libraries it uses when it is written; docs/course-plan.md lists them. psycopg-binary is psycopg's compiled part, pinned
 # on its own so that no learner needs a C compiler or libpq.
 dependencies = [
+  "fastapi==0.170.1",
   "httpx==0.29.0",
+  "httpx2==2.18.4",
   "mypy==2.5.0",
   "numpy==2.5.5",
   "pgvector==0.5.1",

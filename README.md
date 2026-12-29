@@ -57,9 +57,14 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 7.2 | The numbers that decide | Recall@5 and MRR per audience; the leak rate and stale rate as gates of zero; latency measured, not gated on PGlite | A report and the gates the council signs off | Written |
 | 7.3 | Tuning by the numbers | A rule written first; the tuning half chooses, the held-out half confirms or says no | Settings kept only when questions held back confirm them | Written |
 | 7.4 | Recap | What Module 7 solved | | Written |
-| 8 | Capstone (advanced) | acme-council's policy and committee paper search | The service, end to end, with its evidence pack | Coming soon |
+| 8.1 | The council's brief and its success criteria | Success criteria as numbers before the build: scores per audience, leaks and stale results as gates of zero, latency and freshness; not measured is never met | Checked criteria, verdicts and the one line that says whether the council can sign | Written |
+| 8.2 | The service: sign-in, row-level security, pooled connections | One FastAPI route; the Authorization header read strictly; a pooled connection and `as_person` for every request, a resident's too | A service whose row-level security holds when its search forgets the filter | Written |
+| 8.3 | Ingestion: two connectors and the freshness job | Two stores into one index; deletes and narrowings at once, content with its cursor; a full sync when a cursor expires | An index fed from the policy library and the committee system, and freshness alerts in a sentence | Written |
+| 8.4 | Search and answers: hybrid search, reranking, cited answers | Search as the person; no model call without paragraphs; every sentence, citation and quote checked; a withheld answer that names nothing private | Answers end to end, with sources and links per audience | Written |
+| 8.5 | The evidence pack and the handover note | Each case recorded with its leaks and stale paragraphs; numbers from the cases alone; leaks judged by the store; latency only on the full server | `cases.jsonl`, the council's numbers and a handover note | Written |
+| 8.6 | Recap | What Module 8 solved | | Written |
 
-The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. Modules that are coming soon get their step numbers when they are written; the course plan lists them.
+The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. Module 8 is the capstone; the same project, as a standalone repository a council can run, is [icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search).
 
 ## Where this course fits
 

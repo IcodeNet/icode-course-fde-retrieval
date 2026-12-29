@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The council's brief and its success criteria",
+  "description": "Write what the council will sign off as numbers before the build: recall@5 and MRR per audience, the leak rate and stale rate as gates of zero, latency on the full server and freshness; check that every criterion can be measured, compare measurements with them, and write the sign-off line.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement criteria_problems, verdicts and sign_off in main.py, then run the tests."
+}

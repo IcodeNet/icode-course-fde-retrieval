@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The service: sign-in, row-level security, pooled connections",
+  "description": "Serve the council's search with FastAPI: the person's groups from a checked sign-in token in the Authorization header, a pooled connection per request, and both locks, the filter in the query and row-level security, on every search. The test of two requests at the same time runs on a full PostgreSQL server and skips on PGlite with the reason.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement bearer_token, search_as and create_app in main.py, then run the tests."
+}

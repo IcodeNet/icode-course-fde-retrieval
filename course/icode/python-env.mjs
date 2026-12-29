@@ -37,6 +37,10 @@ export const LIBRARIES = {
   httpx: "httpx",
   pypdf: "pypdf",
   "python-docx": "docx",
+  // Module 8: FastAPI serves the capstone's search, and its test client, which runs on httpx2, calls it in the tests
+  // without a network.
+  fastapi: "fastapi",
+  httpx2: "httpx2",
 };
 // PGlite, the course's database for tests: npm packages that `npm run setup` installs into course/node_modules, and the
 // script that serves one in-memory database to a test (icode/pglite-server.mjs).

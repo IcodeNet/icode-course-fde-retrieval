@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The evidence pack and the handover note",
+  "description": "Search every judged question as its person, record each case with what it found, leaked and showed stale, compute the council's numbers from those records alone, and write the handover note that says whether the council can sign, where it was measured and what it does not show. The test of latency runs on a full PostgreSQL server and skips on PGlite with the reason.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement record, measure and handover_note in main.py, then run the tests."
+}

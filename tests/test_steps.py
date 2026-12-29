@@ -102,6 +102,11 @@ LEARNER_FUNCTIONS = {
     "70": ["golden_problems", "counts", "split"],
     "72": ["recall_at_k", "reciprocal_rank", "scores_for", "gate_failures"],
     "74": ["choose", "confirm", "tune"],
+    "80": ["criteria_problems", "verdicts", "sign_off"],
+    "82": ["bearer_token", "search_as", "create_app"],
+    "84": ["apply_page", "sync", "freshness_alerts"],
+    "86": ["retrieve", "answer_problems", "respond"],
+    "88": ["record", "measure", "handover_note"],
 }
 
 
@@ -171,8 +176,9 @@ def test_every_customer_in_the_data_is_an_acme():
 
 def test_every_database_step_has_the_same_given_database_files():
     # One fact, one place: database.py and conftest.py are the same in every step that uses the database, and
-    # connector.py, the contract of Module 3, store.py, the index of Module 4, and search_store.py, the index of
-    # Module 5, are the same in every step that has them.
+    # connector.py, the contract of Module 3, store.py, the index of Module 4, search_store.py, the index of
+    # Module 5, and library.py and brief.py, the council's library and criteria in Module 8, are the same in every step
+    # that has them.
     for name in (
         "database.py",
         "conftest.py",
@@ -185,6 +191,10 @@ def test_every_database_step_has_the_same_given_database_files():
         "search.py",
         "golden.py",
         "golden.json",
+        "library.py",
+        "library.json",
+        "brief.py",
+        "criteria.json",
     ):
         copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
         assert len(copies) <= 1, name
@@ -199,3 +209,12 @@ def test_step_4_5_reads_step_4_3s_own_queue():
         return found.group(0)
 
     assert queue("48") == queue("44")
+
+
+def test_the_capstones_criteria_and_library_name_the_same_audiences():
+    # brief.py lists who the numbers are for; library.py lists the groups each signs in with. They must agree.
+    brief = (EXERCISES / "88" / "solution" / "brief.py").read_text(encoding="utf-8")
+    library = (EXERCISES / "88" / "solution" / "library.py").read_text(encoding="utf-8")
+    audiences = ast.literal_eval(re.search(r"^AUDIENCES = (\(.*?\))$", brief, re.M).group(1))
+    groups = re.search(r"^AUDIENCES: dict\[str, list\[str\]\] = (\{.*?^\})$", library, re.M | re.S).group(1)
+    assert list(ast.literal_eval(groups)) == list(audiences)

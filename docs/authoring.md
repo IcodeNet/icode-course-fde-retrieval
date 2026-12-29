@@ -69,12 +69,18 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `72` | 7.2 | The numbers that decide |
 | `74` | 7.3 | Tuning by the numbers |
 | `79` | 7.4 | Recap: what we learned (Module 7) |
+| `80` | 8.1 | The council's brief and its success criteria |
+| `82` | 8.2 | The service: sign-in, row-level security, pooled connections |
+| `84` | 8.3 | Ingestion: two connectors and the freshness job |
+| `86` | 8.4 | Search and answers: hybrid search, reranking, cited answers |
+| `88` | 8.5 | The evidence pack and the handover note |
+| `89` | 8.6 | Recap: what we learned (Module 8) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Module 8; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the others are in the course plan.
+The free IDs `03`–`08` leave room for a step added to Module 0 later.
 
-The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, `31`, `33`, `35` and `37` for Module 3, `41`, `43`, `45` and `47` for Module 4, `51`, `53` and `55` to `58` for Module 5, `61`, `63` and `65` to `68` for Module 6, and `71`, `73` and `75` to `78` for Module 7.
+The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, `31`, `33`, `35` and `37` for Module 3, `41`, `43`, `45` and `47` for Module 4, `51`, `53` and `55` to `58` for Module 5, `61`, `63` and `65` to `68` for Module 6, `71`, `73` and `75` to `78` for Module 7, and `81`, `83`, `85` and `87` for Module 8.
 
-The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it). The steps of Module 3 share `connector.py`, the connector contract of step 3.1, in the same way (step 4.2 uses it too), and the steps of Module 4 share `store.py`, the index with paragraph hashes and positions.
+The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it). The steps of Module 3 share `connector.py`, the connector contract of step 3.1, in the same way (step 4.2 uses it too), the steps of Module 4 share `store.py`, the index with paragraph hashes and positions, and the steps of Module 8 share `library.py` and `library.json`, the council's library with the search of Modules 1 to 7, and `brief.py` and `criteria.json`, the council's success criteria (steps 8.1 and 8.5).
 
 ## Plan the course
 
