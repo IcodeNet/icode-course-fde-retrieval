@@ -22,7 +22,7 @@ Module 7   measuring retrieval for the customer: a golden set per audience, the 
 Module 8   capstone (advanced): acme-council's policy and committee paper search
 ```
 
-Modules 0 to 7 are written. Module 8 is coming, and is described in [the course plan](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/docs/course-plan.md). Each module starts with what the module before it leaves unsolved.
+Modules 0 to 8 are written. Module 8, the capstone, is also a standalone project a council can run: [icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search). Each module starts with what the module before it leaves unsolved.
 
 **New to Icode Workshop?** Watch how it works before you go on: the [short video](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-90s.mp4) (1 minute 24 seconds) or the [full tour](https://cdn.jsdelivr.net/gh/IcodeNet/Icode-workshop@bd0797be1fec09676fd2e42664b6fc4026d1062d/docs/video/workshop-how-it-works-3min.mp4) (3 minutes 20 seconds). Both show how to read a lesson, run the tests, reset your code and compare it with the solution. They are filmed in another iCode course, so the lessons look different and the buttons are the same. The voice is AI-generated, and [captions](https://github.com/IcodeNet/Icode-workshop/tree/main/docs/video) are available.
 
@@ -57,12 +57,12 @@ How they differ:
 |---|---|---|
 | 1. [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python) | Projects, checks, validation, tests, calls to other systems and a service | Written |
 | 2. [Calling frontier models in production](https://github.com/IcodeNet/icode-course-fde-models) | Calling hosted models safely: shapes, tools, streams, failures, cost and a switch of provider | Written up to Module 7 |
-| 3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents) | Giving agents safe access to a customer's systems | Coming soon |
-| **4. Retrieval in the enterprise (this course)** | Finding the right passage in a customer's own documents, for the right person, and proving it | Modules 0 to 7 written |
-| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | Coming soon |
-| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | Coming soon |
-| 7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) | Containers and deployment where the customer runs things | Coming soon |
-| 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | Coming soon |
+| 3. [MCP servers and agent skills for customer systems](https://github.com/IcodeNet/icode-course-fde-agents) | Giving agents safe access to a customer's systems | [Repository](https://github.com/IcodeNet/icode-course-fde-agents) |
+| **4. Retrieval in the enterprise (this course)** | Finding the right passage in a customer's own documents, for the right person, and proving it | Written |
+| 5. [Eval gates and production monitoring](https://github.com/IcodeNet/icode-course-fde-evals) | Measuring an AI system before release, and watching it after | [Repository](https://github.com/IcodeNet/icode-course-fde-evals) |
+| 6. [Data pipelines for AI](https://github.com/IcodeNet/icode-course-fde-data) | Moving and preparing a customer's data for AI | [Repository](https://github.com/IcodeNet/icode-course-fde-data) |
+| 7. [Ship it in the customer's environment](https://github.com/IcodeNet/icode-course-fde-ship) | Containers and deployment where the customer runs things | [Repository](https://github.com/IcodeNet/icode-course-fde-ship) |
+| 8. [The field engagement capstone](https://github.com/IcodeNet/icode-course-fde-capstone) | A whole engagement, from first meeting to handover | [Repository](https://github.com/IcodeNet/icode-course-fde-capstone) |
 
 The ideas under this course come from two others, and this course does not teach them again:
 

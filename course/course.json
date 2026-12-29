@@ -340,6 +340,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-08-capstone",
+      "title": "Module 8 · Capstone (advanced): policy and committee paper search",
+      "exercises": [
+        {
+          "id": "brief-and-criteria",
+          "title": "The council's brief and its success criteria",
+          "steps": [
+            "80"
+          ]
+        },
+        {
+          "id": "service",
+          "title": "The service: sign-in, row-level security, pooled connections",
+          "steps": [
+            "82"
+          ]
+        },
+        {
+          "id": "ingestion",
+          "title": "Ingestion: two connectors and the freshness job",
+          "steps": [
+            "84"
+          ]
+        },
+        {
+          "id": "search-and-answers",
+          "title": "Search and answers: hybrid search, reranking, cited answers",
+          "steps": [
+            "86"
+          ]
+        },
+        {
+          "id": "evidence-pack",
+          "title": "The evidence pack and the handover note",
+          "steps": [
+            "88"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "89"
+          ]
+        }
+      ]
     }
   ]
 }

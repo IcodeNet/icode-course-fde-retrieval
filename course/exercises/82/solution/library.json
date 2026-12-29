@@ -1,0 +1,84 @@
+{
+ "_about": "Invented for the course: the policies and committee papers of Acme Vale District Council, an invented council, as its two stores hold them now. Every document, id, date and word here is invented.",
+ "documents": [
+  {
+   "id": "POL-WST-002", "title": "Garden waste collection policy", "system": "policies",
+   "audience": "public", "allowed": [], "version": 2, "published_on": "2026-12-01",
+   "source": "policy-library", "source_id": "01ACMEWST0002", "revision": "r2",
+   "paragraphs": [
+    "Garden waste is collected every two weeks from March to November.",
+    "The garden waste charge is 52 pounds a year.",
+    "You can pay the garden waste charge online or at any council office."
+   ]
+  },
+  {
+   "id": "POL-WST-003", "title": "Missed collections procedure", "system": "policies",
+   "audience": "public", "allowed": [], "version": 1, "published_on": "2026-04-01",
+   "source": "policy-library", "source_id": "01ACMEWST0003", "revision": "r1",
+   "paragraphs": [
+    "If your bin is missed on collection day, tell us within two working days and we will return.",
+    "Crews record every street they could not reach."
+   ]
+  },
+  {
+   "id": "POL-PKG-010", "title": "Residents parking permits", "system": "policies",
+   "audience": "public", "allowed": [], "version": 3, "published_on": "2026-10-01",
+   "source": "policy-library", "source_id": "01ACMEPKG0010", "revision": "r3",
+   "paragraphs": [
+    "A residents permit costs 40 pounds a year and covers one car.",
+    "A second permit for the same address costs 70 pounds a year."
+   ]
+  },
+  {
+   "id": "POL-HSG-014", "title": "Housing allocations policy", "system": "policies",
+   "audience": "public", "allowed": [], "version": 1, "published_on": "2026-06-15",
+   "source": "policy-library", "source_id": "01ACMEHSG0014", "revision": "r1",
+   "paragraphs": [
+    "To join the housing register you must have lived in Acme Vale for at least three years."
+   ]
+  },
+  {
+   "id": "HR-POL-021", "title": "Lone working procedure", "system": "policies",
+   "audience": "officers", "allowed": [], "version": 3, "published_on": "2026-09-14",
+   "source": "policy-library", "source_id": "01ACMEHRP0021", "revision": "r3",
+   "paragraphs": [
+    "Officers who visit a home alone log the visit in the lone working diary before they set out.",
+    "An officer who has not checked in within an hour of the planned end of a visit is called by their team leader."
+   ]
+  },
+  {
+   "id": "DRAFT-WST-005", "title": "Draft charging for bin collections", "system": "policies",
+   "audience": "restricted", "allowed": ["team:policy"], "version": 1, "published_on": "2026-12-10",
+   "source": "policy-library", "source_id": "01ACMEDRF0005", "revision": "r1",
+   "paragraphs": [
+    "From April the council may charge for emptying a second bin."
+   ]
+  },
+  {
+   "id": "CAB-2026-11-07-05", "title": "Garden waste charges for 2027", "system": "committee",
+   "audience": "public", "allowed": [], "version": 1, "published_on": "2026-11-07",
+   "source": "committee-system", "source_id": "item-2026-11-07-05", "revision": "1",
+   "paragraphs": [
+    "Cabinet agreed to keep the garden waste charge at 52 pounds for 2027."
+   ]
+  },
+  {
+   "id": "CAB-2026-11-07-06", "title": "Sale of the Mill Lane depot site", "system": "committee",
+   "audience": "restricted", "allowed": ["committee:cabinet", "service:property"], "version": 1,
+   "published_on": "2026-11-07",
+   "source": "committee-system", "source_id": "item-2026-11-07-06", "revision": "1",
+   "paragraphs": [
+    "Cabinet is asked to agree the sale of the Mill Lane depot site.",
+    "The offer for the depot site is commercially confidential until contracts are exchanged."
+   ]
+  },
+  {
+   "id": "PLN-2026-12-02-03", "title": "Station Road housing application", "system": "committee",
+   "audience": "public", "allowed": [], "version": 1, "published_on": "2026-12-02",
+   "source": "committee-system", "source_id": "item-2026-12-02-03", "revision": "1",
+   "paragraphs": [
+    "The planning committee approved 24 homes on Station Road, subject to conditions on parking."
+   ]
+  }
+ ]
+}

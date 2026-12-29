@@ -1,0 +1,16 @@
+{
+ "_about": "Invented for the course: replies written in the shape the model is asked for, some wrong on purpose, for questions to Acme Vale District Council's search. None comes from a real model.",
+ "replies": {
+  "how often is garden waste collected": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Garden waste is collected every two weeks, from March to November.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p1\", \"quote\": \"collected every two weeks from March to November\"}]}]}",
+  "what does garden waste cost": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"It costs 52 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"The garden waste  charge is 52 pounds\\na year.\"}]}]}",
+  "how much is the garden waste charge": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"The charge is 50 pounds a year.\", \"citations\": [{\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"The garden waste charge is 50 pounds a year.\"}]}]}",
+  "is the Mill Lane depot being sold": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Cabinet is asked to agree the sale of the site.\", \"citations\": [{\"passage\": \"CAB-2026-11-07-06/v1#p1\", \"quote\": \"Cabinet is asked to agree the sale of the Mill Lane depot site\"}]}]}",
+  "can I keep chickens in my garden": "{\"found\": \"none\", \"missing\": [\"keeping chickens\"], \"sentences\": []}",
+  "how do I log a lone visit": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Log the visit in the lone working diary before you set out.\", \"citations\": [{\"passage\": \"HR-POL-021/v3#p1\", \"quote\": \"log the visit in the lone working diary before they set out\"}]}]}",
+  "how do I join the housing register and what does it cost": "{\"found\": \"partly\", \"missing\": [\"the cost of joining\"], \"sentences\": [{\"text\": \"You must have lived in Acme Vale for at least three years.\", \"citations\": [{\"passage\": \"POL-HSG-014/v1#p1\", \"quote\": \"you must have lived in Acme Vale for at least three years\"}]}]}",
+  "when is my bin emptied": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"Bins are emptied every week.\", \"citations\": []}]}",
+  "tell me about the depot": "Sure! The Mill Lane depot is being sold, as far as I know.",
+  "is the garden waste charge going up in 2027": "{\"found\": \"all\", \"missing\": [], \"sentences\": [{\"text\": \"No: it stays at 52 pounds a year.\", \"citations\": [{\"passage\": \"CAB-2026-11-07-05/v1#p1\", \"quote\": \"keep the garden waste charge at 52 pounds for 2027\"}, {\"passage\": \"POL-WST-002/v2#p2\", \"quote\": \"52 pounds a year\"}]}]}",
+  "what is the charge for a second bin": "{\"found\": \"none\", \"missing\": [\"the charge\"], \"sentences\": [{\"text\": \"The council may charge for a second bin from April.\", \"citations\": [{\"passage\": \"DRAFT-WST-005/v1#p1\", \"quote\": \"From April the council may charge for emptying a second bin\"}]}]}"
+ }
+}

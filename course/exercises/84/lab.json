@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Ingestion: two connectors and the freshness job",
+  "description": "Feed one index from the policy library and the committee system: deletes and narrowings applied at once, content with its page's cursor in one transaction, a full sync when a cursor expires, and alerts when a store falls behind the agreed limit.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement apply_page, sync and freshness_alerts in main.py, then run the tests."
+}

@@ -1,0 +1,503 @@
+{
+ "_about": "Invented for the course: what the council's two stores report, page by page, as the connectors of steps 3.2 and 3.3 deliver it under step 3.1's contract, and each item's content by revision. Acme Vale District Council and every document here are invented.",
+ "feeds": {
+  "policy-library": {
+   "pages": {
+    "": {
+     "changes": [
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEWST0002",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEWST0002",
+        "document_id": "POL-WST-002",
+        "title": "Garden waste collection policy",
+        "revision": "r2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEWST0003",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEWST0003",
+        "document_id": "POL-WST-003",
+        "title": "Missed collections procedure",
+        "revision": "r1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEPKG0010",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEPKG0010",
+        "document_id": "POL-PKG-010",
+        "title": "Residents parking permits",
+        "revision": "r3",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      }
+     ],
+     "cursor": "pl-1",
+     "more": true
+    },
+    "pl-1": {
+     "changes": [
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEHRP0021",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEHRP0021",
+        "document_id": "HR-POL-021",
+        "title": "Lone working procedure",
+        "revision": "r3",
+        "content_type": "application/json",
+        "access": {
+         "audience": "officers",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEDRF0005",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEDRF0005",
+        "document_id": "DRAFT-WST-005",
+        "title": "Draft charging for bin collections",
+        "revision": "r1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "restricted",
+         "allowed": [
+          "team:policy"
+         ]
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEHSG0014",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEHSG0014",
+        "document_id": "POL-HSG-014",
+        "title": "Housing allocations policy",
+        "revision": "r1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      }
+     ],
+     "cursor": "pl-2",
+     "more": false
+    },
+    "pl-2": {
+     "changes": [
+      {
+       "kind": "delete",
+       "source_id": "01ACMEPKG0010"
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEWST0003",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEWST0003",
+        "document_id": "POL-WST-003",
+        "title": "Missed collections procedure",
+        "revision": "r2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "officers",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEWST0002",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEWST0002",
+        "document_id": "POL-WST-002",
+        "title": "Garden waste collection policy",
+        "revision": "r3",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEDRF0005",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEDRF0005",
+        "document_id": "DRAFT-WST-005",
+        "title": "Draft charging for bin collections",
+        "revision": "r2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "restricted",
+         "allowed": [
+          "team:finance"
+         ]
+        }
+       }
+      }
+     ],
+     "cursor": "pl-3",
+     "more": false
+    },
+    "pl-3": {
+     "changes": [],
+     "cursor": "pl-3",
+     "more": false
+    }
+   },
+   "expired": [
+    "pl-old"
+   ]
+  },
+  "policy-library-later": {
+   "pages": {
+    "": {
+     "changes": [
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEWST0002",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEWST0002",
+        "document_id": "POL-WST-002",
+        "title": "Garden waste collection policy",
+        "revision": "r3",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEWST0003",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEWST0003",
+        "document_id": "POL-WST-003",
+        "title": "Missed collections procedure",
+        "revision": "r2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "officers",
+         "allowed": []
+        }
+       }
+      }
+     ],
+     "cursor": "pl-8",
+     "more": true
+    },
+    "pl-8": {
+     "changes": [
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEHRP0021",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEHRP0021",
+        "document_id": "HR-POL-021",
+        "title": "Lone working procedure",
+        "revision": "r3",
+        "content_type": "application/json",
+        "access": {
+         "audience": "officers",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEDRF0005",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEDRF0005",
+        "document_id": "DRAFT-WST-005",
+        "title": "Draft charging for bin collections",
+        "revision": "r2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "restricted",
+         "allowed": [
+          "team:finance"
+         ]
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "01ACMEHSG0014",
+       "document": {
+        "source": "policy-library",
+        "source_id": "01ACMEHSG0014",
+        "document_id": "POL-HSG-014",
+        "title": "Housing allocations policy",
+        "revision": "r1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      }
+     ],
+     "cursor": "pl-9",
+     "more": false
+    }
+   },
+   "expired": [
+    "pl-old",
+    "pl-2"
+   ]
+  },
+  "committee-system": {
+   "pages": {
+    "": {
+     "changes": [
+      {
+       "kind": "upsert",
+       "source_id": "item-2026-11-07-05",
+       "document": {
+        "source": "committee-system",
+        "source_id": "item-2026-11-07-05",
+        "document_id": "CAB-2026-11-07-05",
+        "title": "Garden waste charges for 2027",
+        "revision": "1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "item-2026-11-07-06",
+       "document": {
+        "source": "committee-system",
+        "source_id": "item-2026-11-07-06",
+        "document_id": "CAB-2026-11-07-06",
+        "title": "Sale of the Mill Lane depot site",
+        "revision": "1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "restricted",
+         "allowed": [
+          "committee:cabinet",
+          "service:property"
+         ]
+        }
+       }
+      },
+      {
+       "kind": "upsert",
+       "source_id": "item-2026-12-02-03",
+       "document": {
+        "source": "committee-system",
+        "source_id": "item-2026-12-02-03",
+        "document_id": "PLN-2026-12-02-03",
+        "title": "Station Road housing application",
+        "revision": "1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      }
+     ],
+     "cursor": "cs-1",
+     "more": false
+    },
+    "cs-1": {
+     "changes": [
+      {
+       "kind": "upsert",
+       "source_id": "item-2026-12-02-04",
+       "document": {
+        "source": "committee-system",
+        "source_id": "item-2026-12-02-04",
+        "document_id": "PLN-2026-12-02-04",
+        "title": "Mill Lane conservation area",
+        "revision": "1",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      },
+      {
+       "kind": "delete",
+       "source_id": "item-2026-12-02-04"
+      },
+      {
+       "kind": "upsert",
+       "source_id": "item-2026-11-07-06",
+       "document": {
+        "source": "committee-system",
+        "source_id": "item-2026-11-07-06",
+        "document_id": "CAB-2026-11-07-06",
+        "title": "Sale of the Mill Lane depot site",
+        "revision": "2",
+        "content_type": "application/json",
+        "access": {
+         "audience": "public",
+         "allowed": []
+        }
+       }
+      }
+     ],
+     "cursor": "cs-2",
+     "more": false
+    }
+   },
+   "expired": []
+  }
+ },
+ "content": {
+  "01ACMEDRF0005@r1": {
+   "version": 1,
+   "published_on": "2026-12-10",
+   "paragraphs": [
+    "From April the council may charge for emptying a second bin."
+   ]
+  },
+  "01ACMEDRF0005@r2": {
+   "version": 2,
+   "published_on": "2027-01-04",
+   "paragraphs": [
+    "From April the council may charge 25 pounds a year for emptying a second bin."
+   ]
+  },
+  "01ACMEHRP0021@r3": {
+   "version": 3,
+   "published_on": "2026-09-14",
+   "paragraphs": [
+    "Officers who visit a home alone log the visit in the lone working diary before they set out.",
+    "An officer who has not checked in within an hour of the planned end of a visit is called by their team leader."
+   ]
+  },
+  "01ACMEHSG0014@r1": {
+   "version": 1,
+   "published_on": "2026-06-15",
+   "paragraphs": [
+    "To join the housing register you must have lived in Acme Vale for at least three years."
+   ]
+  },
+  "01ACMEPKG0010@r3": {
+   "version": 3,
+   "published_on": "2026-10-01",
+   "paragraphs": [
+    "A residents permit costs 40 pounds a year and covers one car.",
+    "A second permit for the same address costs 70 pounds a year."
+   ]
+  },
+  "01ACMEWST0002@r2": {
+   "version": 2,
+   "published_on": "2026-12-01",
+   "paragraphs": [
+    "Garden waste is collected every two weeks from March to November.",
+    "The garden waste charge is 52 pounds a year.",
+    "You can pay the garden waste charge online or at any council office."
+   ]
+  },
+  "01ACMEWST0002@r3": {
+   "version": 3,
+   "published_on": "2027-01-04",
+   "paragraphs": [
+    "Garden waste is collected every two weeks from March to November.",
+    "The garden waste charge is 55 pounds a year.",
+    "You can pay the garden waste charge online or at any council office."
+   ]
+  },
+  "01ACMEWST0003@r1": {
+   "version": 1,
+   "published_on": "2026-04-01",
+   "paragraphs": [
+    "If your bin is missed on collection day, tell us within two working days and we will return.",
+    "Crews record every street they could not reach."
+   ]
+  },
+  "01ACMEWST0003@r2": {
+   "version": 1,
+   "published_on": "2026-04-01",
+   "paragraphs": [
+    "If your bin is missed on collection day, tell us within two working days and we will return.",
+    "Crews record every street they could not reach."
+   ]
+  },
+  "item-2026-11-07-05@1": {
+   "version": 1,
+   "published_on": "2026-11-07",
+   "paragraphs": [
+    "Cabinet agreed to keep the garden waste charge at 52 pounds for 2027."
+   ]
+  },
+  "item-2026-11-07-06@1": {
+   "version": 1,
+   "published_on": "2026-11-07",
+   "paragraphs": [
+    "Cabinet is asked to agree the sale of the Mill Lane depot site.",
+    "The offer for the depot site is commercially confidential until contracts are exchanged."
+   ]
+  },
+  "item-2026-11-07-06@2": {
+   "version": 2,
+   "published_on": "2027-01-06",
+   "paragraphs": [
+    "Cabinet agreed the sale of the Mill Lane depot site.",
+    "The price for the depot site is published now that contracts are exchanged."
+   ]
+  },
+  "item-2026-12-02-03@1": {
+   "version": 1,
+   "published_on": "2026-12-02",
+   "paragraphs": [
+    "The planning committee approved 24 homes on Station Road, subject to conditions on parking."
+   ]
+  },
+  "item-2026-12-02-04@1": {
+   "version": 1,
+   "published_on": "2027-01-05",
+   "paragraphs": [
+    "The draft boundary of the Mill Lane conservation area runs along the old depot wall."
+   ]
+  }
+ }
+}

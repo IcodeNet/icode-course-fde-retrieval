@@ -1,0 +1,20 @@
+{
+ "_about": "Invented for the course: the success criteria that Acme Vale District Council, an invented council, agreed with the team before the build, each with its reason in the council's own words.",
+ "agreed_on": "2027-01-11",
+ "criteria": [
+  {"metric": "recall_at_5", "audience": "resident", "comparison": "at_least", "target": 0.85, "why": "The service shows five results. At least 85 in every 100 of the paragraphs our officers judged right for a question must be among them."},
+  {"metric": "recall_at_5", "audience": "officer", "comparison": "at_least", "target": 0.85, "why": "Officers answer residents from these results, so they need the same share found."},
+  {"metric": "recall_at_5", "audience": "councillor", "comparison": "at_least", "target": 0.85, "why": "Councillors decide from committee papers, so they need the same share found."},
+  {"metric": "mrr", "audience": "resident", "comparison": "at_least", "target": 0.6, "why": "The right paragraph comes first or second for most questions: a mean reciprocal rank of 0.6 or more."},
+  {"metric": "mrr", "audience": "officer", "comparison": "at_least", "target": 0.6, "why": "The same for officers."},
+  {"metric": "mrr", "audience": "councillor", "comparison": "at_least", "target": 0.6, "why": "The same for councillors."},
+  {"metric": "leak_rate", "audience": "resident", "comparison": "at_most", "target": 0, "why": "No resident is ever shown a paragraph they may not see."},
+  {"metric": "leak_rate", "audience": "officer", "comparison": "at_most", "target": 0, "why": "No officer is ever shown a paper that is restricted to others."},
+  {"metric": "leak_rate", "audience": "councillor", "comparison": "at_most", "target": 0, "why": "No councillor is ever shown an officers' procedure or a paper for another committee."},
+  {"metric": "stale_rate", "audience": "resident", "comparison": "at_most", "target": 0, "why": "No result shows words that its store has since changed or removed."},
+  {"metric": "stale_rate", "audience": "officer", "comparison": "at_most", "target": 0, "why": "The same for officers."},
+  {"metric": "stale_rate", "audience": "councillor", "comparison": "at_most", "target": 0, "why": "The same for councillors."},
+  {"metric": "p95_ms", "audience": "all", "comparison": "at_most", "target": 500, "why": "95 in every 100 searches come back within half a second, measured on the council's PostgreSQL server."},
+  {"metric": "freshness_minutes", "audience": "all", "comparison": "at_most", "target": 60, "why": "A change in either store reaches the search within an hour."}
+ ]
+}
