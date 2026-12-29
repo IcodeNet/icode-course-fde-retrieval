@@ -245,6 +245,19 @@ def test_a_p95_just_over_its_target_is_missed():
     assert "- p95_ms/all: measured 500.04, agreed at most 500" in note.splitlines()
 
 
+def test_a_recall_a_hair_under_its_target_is_not_written_as_the_target():
+    records = [made(recall=0.8499999)]
+    note = handover_note(records, verdicts(CRITERIA, measure(records)))
+    assert "- recall_at_5/resident: measured 0.849999, agreed at least 0.85" in note.splitlines()
+    assert "| recall_at_5/resident | at least 0.85 | 0.849999 | missed |" in note.splitlines()
+
+
+def test_a_leak_rate_under_one_in_10000_is_written_in_full():
+    records = [made(leaked=("CAB-2026-11-07-06",))] + [made()] * 200_000
+    note = handover_note(records, verdicts(CRITERIA, measure(records)))
+    assert "- leak_rate/resident: measured 0.00000499997, agreed at most 0" in note.splitlines()
+
+
 def test_freshness_comes_from_the_cases_themselves(db, tmp_path):
     assert measure([made(fresh=3.0), made(fresh=41.5), made(fresh=7.0)])["freshness_minutes/all"] == 41.5
     assert measure([made(fresh=3.0), made(fresh=None)])["freshness_minutes/all"] is None

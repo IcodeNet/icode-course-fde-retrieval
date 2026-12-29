@@ -13,6 +13,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -134,8 +135,15 @@ def p95(values: Sequence[float]) -> float:
 
 
 def number(value: float) -> str:
-    """Step 8.1's way of writing a number, given: 0.85, 500, 0."""
-    return f"{value:g}"
+    """Step 8.1's way of writing a number, given: 0.85, 500, 0. Up to 6 significant figures, cut off after the
+    sixth, not rounded, so 0.8499999 is written 0.849999, never the 0.85 it is below; and never in powers of ten, so
+    0.00000499998 is not 4.99998e-06."""
+    if value == 0 or not math.isfinite(value):
+        return f"{value:g}"
+    exact = Decimal(repr(value))
+    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=ROUND_DOWN)
+    text = f"{cut:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def criteria_problems(criteria: Sequence[Criterion]) -> list[str]:

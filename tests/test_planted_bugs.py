@@ -1719,6 +1719,18 @@ PLANTED = [
     ),
     (
         "80",
+        "number writes :g, with powers of ten and rounding up",
+        "    exact = Decimal(repr(value))",
+        '    return f"{value:g}"',
+    ),
+    (
+        "80",
+        "number rounds the sixth figure instead of cutting it off",
+        "rounding=ROUND_DOWN",
+        'rounding="ROUND_HALF_EVEN"',
+    ),
+    (
+        "80",
         "a gate may be above 0",
         'c.metric in GATES and (c.comparison != "at_most" or c.target != 0)',
         'c.metric in GATES and (c.comparison != "at_most" or c.target < 0)',
@@ -1854,6 +1866,18 @@ PLANTED = [
         "a partial answer is called answered",
         'status="answered" if answer.found == "all" else "partly found",',
         'status="answered",',
+    ),
+    (
+        "88",
+        "number writes :g, with powers of ten and rounding up",
+        "    exact = Decimal(repr(value))",
+        '    return f"{value:g}"',
+    ),
+    (
+        "88",
+        "number rounds the sixth figure instead of cutting it off",
+        "rounding=ROUND_DOWN",
+        'rounding="ROUND_HALF_EVEN"',
     ),
     (
         "88",
