@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "A golden set per audience",
+  "description": "Build the council's golden set: questions from residents, officers and the policy team, each judged for the paragraphs that answer it, checked so that it can never reward a leak, and split once into tuning and held-out halves.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement golden_problems, counts and split in main.py, then run the tests."
+}

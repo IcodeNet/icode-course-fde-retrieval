@@ -53,7 +53,10 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 6.2 | Not found, partly found, superseded | "Not found" said plainly; partial answers that name what is missing; the version and date of every source; replaced versions never quoted | Honest answers, with their sources' versions and dates | Written |
 | 6.3 | Links a resident can follow | Public links to the exact paragraph; staff links with the version; no link for what a person may not see; ids, never titles, in addresses | Links per audience | Written |
 | 6.4 | Recap | What Module 6 solved | | Written |
-| 7 | Measuring retrieval for the customer | A golden set per audience; the leak rate; tuning by the numbers | A report the council signs off | Coming soon |
+| 7.1 | A golden set per audience | Questions per audience, judged for the paragraphs that answer them; checks that a resident's expected answer is public; one split fixed by hash | The council's golden set of 40 cases, checked and split | Written |
+| 7.2 | The numbers that decide | Recall@5 and MRR per audience; the leak rate and stale rate as gates of zero; latency measured, not gated on PGlite | A report and the gates the council signs off | Written |
+| 7.3 | Tuning by the numbers | A rule written first; the tuning half chooses, the held-out half confirms or says no | Settings kept only when questions held back confirm them | Written |
+| 7.4 | Recap | What Module 7 solved | | Written |
 | 8 | Capstone (advanced) | acme-council's policy and committee paper search | The service, end to end, with its evidence pack | Coming soon |
 
 The # column is the step number that the workshop shows: the module, a dot, and the step's place in the module. Modules that are coming soon get their step numbers when they are written; the course plan lists them.

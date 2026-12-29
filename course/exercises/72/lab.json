@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "The numbers that decide",
+  "description": "Measure the search per audience on the golden set: recall@5, MRR, the leak rate and stale rate as gates of zero, and latency, and turn them into the sentences that stop or allow a sign-off.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement recall_at_k, reciprocal_rank, scores_for and gate_failures in main.py, then run the tests."
+}

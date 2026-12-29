@@ -306,6 +306,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-07-measuring-retrieval",
+      "title": "Module 7 · Measuring retrieval for the customer",
+      "exercises": [
+        {
+          "id": "golden-set",
+          "title": "A golden set per audience",
+          "steps": [
+            "70"
+          ]
+        },
+        {
+          "id": "numbers-that-decide",
+          "title": "The numbers that decide",
+          "steps": [
+            "72"
+          ]
+        },
+        {
+          "id": "tuning",
+          "title": "Tuning by the numbers",
+          "steps": [
+            "74"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "79"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Tuning by the numbers",
+  "description": "Choose the search's settings by a rule written first, on the tuning half of the golden set, and keep a change only if the held-out half confirms it.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement choose, confirm and tune in main.py, then run the tests."
+}

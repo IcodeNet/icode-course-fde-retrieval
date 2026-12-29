@@ -65,10 +65,14 @@ Every folder ID this course uses, with its learner number. Add a line when a ste
 | `62` | 6.2 | Not found, partly found, superseded |
 | `64` | 6.3 | Links a resident can follow |
 | `69` | 6.4 | Recap: what we learned (Module 6) |
+| `70` | 7.1 | A golden set per audience |
+| `72` | 7.2 | The numbers that decide |
+| `74` | 7.3 | Tuning by the numbers |
+| `79` | 7.4 | Recap: what we learned (Module 7) |
 
-The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Modules 7 and 8, which are coming soon; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the ones coming soon are in the course plan.
+The free IDs `03`–`08` leave room for a step added to Module 0 later. [The course plan](course-plan.md) gives the IDs of Module 8; they are reserved here as each module is written. Only written modules are listed in `course/course.json`; the others are in the course plan.
 
-The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, `31`, `33`, `35` and `37` for Module 3, `41`, `43`, `45` and `47` for Module 4, `51`, `53` and `55` to `58` for Module 5, and `61`, `63` and `65` to `68` for Module 6.
+The free IDs `11`, `13`, `15` and `17` leave room for a step added to Module 1 later, `21`, `23`, `25` and `27` for Module 2, `31`, `33`, `35` and `37` for Module 3, `41`, `43`, `45` and `47` for Module 4, `51`, `53` and `55` to `58` for Module 5, `61`, `63` and `65` to `68` for Module 6, and `71`, `73` and `75` to `78` for Module 7.
 
 The steps of Module 2 also share `council.py`, the council's documents with step 2.1's `may_see`, the same in every step that has it (`tests/test_steps.py` checks it). The steps of Module 3 share `connector.py`, the connector contract of step 3.1, in the same way (step 4.2 uses it too), and the steps of Module 4 share `store.py`, the index with paragraph hashes and positions.
 

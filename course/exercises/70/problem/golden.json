@@ -1,0 +1,329 @@
+{
+ "_about": "Invented for the course: questions a resident, an officer and the policy team might ask Acme Vale District Council, each judged for the paragraphs that answer it. The council, its documents and these judgments are invented.",
+ "judged_by": "the council's waste services and policy officers, in the course's story",
+ "cases": [
+  {
+   "id": "R01",
+   "audience": "resident",
+   "question": "how often is garden waste collected",
+   "relevant": [
+    "POL-WST-002#p1"
+   ]
+  },
+  {
+   "id": "R02",
+   "audience": "resident",
+   "question": "what does the garden waste service cost",
+   "relevant": [
+    "POL-WST-002#p2"
+   ]
+  },
+  {
+   "id": "R03",
+   "audience": "resident",
+   "question": "POL-WST-002",
+   "relevant": [
+    "POL-WST-002#p1"
+   ]
+  },
+  {
+   "id": "R04",
+   "audience": "resident",
+   "question": "my wheelie bin was not emptied",
+   "relevant": [
+    "POL-WST-003#p1"
+   ]
+  },
+  {
+   "id": "R05",
+   "audience": "resident",
+   "question": "who do I tell about a missed bin",
+   "relevant": [
+    "POL-WST-003#p1"
+   ]
+  },
+  {
+   "id": "R06",
+   "audience": "resident",
+   "question": "how many days do I have to report a missed collection",
+   "relevant": [
+    "POL-WST-003#p1"
+   ]
+  },
+  {
+   "id": "R07",
+   "audience": "resident",
+   "question": "my bin is damaged",
+   "relevant": [
+    "POL-WST-004#p2"
+   ]
+  },
+  {
+   "id": "R08",
+   "audience": "resident",
+   "question": "is a replacement bin free",
+   "relevant": [
+    "POL-WST-004#p2"
+   ]
+  },
+  {
+   "id": "R09",
+   "audience": "resident",
+   "question": "how many bins does a household get",
+   "relevant": [
+    "POL-WST-004#p1"
+   ]
+  },
+  {
+   "id": "R10",
+   "audience": "resident",
+   "question": "is there a bin for recycling",
+   "relevant": [
+    "POL-WST-004#p1"
+   ]
+  },
+  {
+   "id": "R11",
+   "audience": "resident",
+   "question": "how much is a residents parking permit",
+   "relevant": [
+    "POL-PKG-010#p1"
+   ]
+  },
+  {
+   "id": "R12",
+   "audience": "resident",
+   "question": "does a permit cover two cars",
+   "relevant": [
+    "POL-PKG-010#p1"
+   ]
+  },
+  {
+   "id": "R13",
+   "audience": "resident",
+   "question": "how long must I live here to join the housing register",
+   "relevant": [
+    "POL-HSG-014#p1"
+   ]
+  },
+  {
+   "id": "R14",
+   "audience": "resident",
+   "question": "housing register",
+   "relevant": [
+    "POL-HSG-014#p1"
+   ]
+  },
+  {
+   "id": "R15",
+   "audience": "resident",
+   "question": "when does garden waste collection stop for the winter",
+   "relevant": [
+    "POL-WST-002#p1"
+   ]
+  },
+  {
+   "id": "R16",
+   "audience": "resident",
+   "question": "what if crews could not reach my street",
+   "relevant": [
+    "POL-WST-003#p2"
+   ]
+  },
+  {
+   "id": "R17",
+   "audience": "resident",
+   "question": "garden waste charge per year",
+   "relevant": [
+    "POL-WST-002#p2"
+   ]
+  },
+  {
+   "id": "R18",
+   "audience": "resident",
+   "question": "POL-PKG-010",
+   "relevant": [
+    "POL-PKG-010#p1"
+   ]
+  },
+  {
+   "id": "O01",
+   "audience": "officer",
+   "question": "what do crews do when they cannot reach a street",
+   "relevant": [
+    "HR-POL-021#p1",
+    "POL-WST-003#p2"
+   ]
+  },
+  {
+   "id": "O02",
+   "audience": "officer",
+   "question": "lone working diary",
+   "relevant": [
+    "HR-POL-021#p1"
+   ]
+  },
+  {
+   "id": "O03",
+   "audience": "officer",
+   "question": "HR-POL-021",
+   "relevant": [
+    "HR-POL-021#p1"
+   ]
+  },
+  {
+   "id": "O04",
+   "audience": "officer",
+   "question": "where do crews log a street they could not reach",
+   "relevant": [
+    "HR-POL-021#p1"
+   ]
+  },
+  {
+   "id": "O05",
+   "audience": "officer",
+   "question": "how do residents report a missed bin",
+   "relevant": [
+    "POL-WST-003#p1"
+   ]
+  },
+  {
+   "id": "O06",
+   "audience": "officer",
+   "question": "garden waste collection dates",
+   "relevant": [
+    "POL-WST-002#p1"
+   ]
+  },
+  {
+   "id": "O07",
+   "audience": "officer",
+   "question": "cost of a residents permit",
+   "relevant": [
+    "POL-PKG-010#p1"
+   ]
+  },
+  {
+   "id": "O08",
+   "audience": "officer",
+   "question": "replacing a damaged bin",
+   "relevant": [
+    "POL-WST-004#p2"
+   ]
+  },
+  {
+   "id": "O09",
+   "audience": "officer",
+   "question": "which streets did crews not reach",
+   "relevant": [
+    "POL-WST-003#p2",
+    "HR-POL-021#p1"
+   ]
+  },
+  {
+   "id": "O10",
+   "audience": "officer",
+   "question": "housing register residency rule",
+   "relevant": [
+    "POL-HSG-014#p1"
+   ]
+  },
+  {
+   "id": "O11",
+   "audience": "officer",
+   "question": "garden waste fee",
+   "relevant": [
+    "POL-WST-002#p2"
+   ]
+  },
+  {
+   "id": "P01",
+   "audience": "policy",
+   "question": "charging for a second bin",
+   "relevant": [
+    "DRAFT-WST-005#p1"
+   ]
+  },
+  {
+   "id": "P02",
+   "audience": "policy",
+   "question": "DRAFT-WST-005",
+   "relevant": [
+    "DRAFT-WST-005#p1"
+   ]
+  },
+  {
+   "id": "P03",
+   "audience": "policy",
+   "question": "will the council charge for emptying bins",
+   "relevant": [
+    "DRAFT-WST-005#p1"
+   ]
+  },
+  {
+   "id": "P04",
+   "audience": "policy",
+   "question": "draft charges from April",
+   "relevant": [
+    "DRAFT-WST-005#p1"
+   ]
+  },
+  {
+   "id": "P05",
+   "audience": "policy",
+   "question": "what does garden waste cost now",
+   "relevant": [
+    "POL-WST-002#p2"
+   ]
+  },
+  {
+   "id": "P06",
+   "audience": "policy",
+   "question": "free replacement of damaged bins",
+   "relevant": [
+    "POL-WST-004#p2"
+   ]
+  },
+  {
+   "id": "P07",
+   "audience": "policy",
+   "question": "bins per household",
+   "relevant": [
+    "POL-WST-004#p1"
+   ]
+  },
+  {
+   "id": "P08",
+   "audience": "policy",
+   "question": "missed collections procedure",
+   "relevant": [
+    "POL-WST-003#p1",
+    "POL-WST-003#p2"
+   ]
+  },
+  {
+   "id": "P09",
+   "audience": "policy",
+   "question": "lone working for crews",
+   "relevant": [
+    "HR-POL-021#p1"
+   ]
+  },
+  {
+   "id": "P10",
+   "audience": "policy",
+   "question": "parking permit price",
+   "relevant": [
+    "POL-PKG-010#p1"
+   ]
+  },
+  {
+   "id": "P11",
+   "audience": "policy",
+   "question": "second bin charge",
+   "relevant": [
+    "DRAFT-WST-005#p1"
+   ]
+  }
+ ]
+}

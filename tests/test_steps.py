@@ -99,6 +99,9 @@ LEARNER_FUNCTIONS = {
     "60": ["parse_reply", "quote_problems", "answer_question"],
     "62": ["superseded_citations", "source_line", "respond"],
     "64": ["public_link", "staff_link", "link_for"],
+    "70": ["golden_problems", "counts", "split"],
+    "72": ["recall_at_k", "reciprocal_rank", "scores_for", "gate_failures"],
+    "74": ["choose", "confirm", "tune"],
 }
 
 
@@ -179,6 +182,9 @@ def test_every_database_step_has_the_same_given_database_files():
         "search_store.py",
         "answers.py",
         "replies.json",
+        "search.py",
+        "golden.py",
+        "golden.json",
     ):
         copies = {path.read_bytes() for path in EXERCISES.glob(f"*/*/{name}")}
         assert len(copies) <= 1, name
