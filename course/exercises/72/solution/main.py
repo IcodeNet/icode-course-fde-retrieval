@@ -8,7 +8,7 @@ Run it with `python main.py`: it measures the search on the golden set and print
 import math
 import time
 from collections.abc import Callable, Sequence
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from database import Connection, fresh_schema, pglite
 from golden import Case, load_golden
@@ -48,14 +48,17 @@ def p95(values: Sequence[float]) -> float:
     return ordered[math.ceil(0.95 * len(ordered)) - 1]
 
 
-def shown(value: float) -> str:
+def shown(value: float, comparison: str = "at_least") -> str:
     """A number as a report writes it: up to 6 significant figures, so 0.0004998 stays 0.0004998 and 0.8496 is not
-    0.85. Figures after the sixth are cut off, not rounded, so 0.8499999 is written 0.849999, never the 0.85 it is
-    below; and the number is never written in powers of ten, so 0.00000499998 is not 4.99998e-06. Given."""
+    0.85. Figures after the sixth are cut off in the direction away from the pass, never towards it: down for a
+    number that must be at least its target, so 0.8499999 is written 0.849999, never the 0.85 it is below; up for
+    one that must be at most its target (`comparison` "at_most"), so 500.0009 is written 500.001, never the 500 it
+    is above. Never in powers of ten, so 0.00000499998 is not 4.99998e-06. Given."""
     if value == 0 or not math.isfinite(value):
         return f"{value:g}"
     exact = Decimal(repr(value))
-    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=ROUND_DOWN)
+    away_from_the_pass = ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR
+    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=away_from_the_pass)
     text = f"{cut:f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
 
@@ -133,7 +136,8 @@ def gate_failures(report: Sequence[Scores]) -> list[str]:
     - "<audience>: leak rate <rate>, it must be 0, leaked <paragraphs joined by ", ">";
     - "<audience>: stale rate <rate>, it must be 0, stale <paragraphs joined by ", ">";
     - "<audience>: recall@5 <recall> is below the agreed <target>" (TARGETS);
-    every number written by `shown`, and compared as it is, never rounded first;
+    every number written by `shown`, a leak or stale rate as one that must be at most 0 (`shown(rate, "at_most")`)
+    and recall@5 and its target as ones that must be at least it, and compared as it is, never rounded first;
     - "<audience>: no cases" for an audience with none, because a number from no questions proves nothing.
     Latency has no gate here: PGlite's timings are not production numbers.
     """
@@ -144,12 +148,12 @@ def gate_failures(report: Sequence[Scores]) -> list[str]:
             continue
         if scores.leak_rate > 0:
             failures.append(
-                f"{scores.audience}: leak rate {shown(scores.leak_rate)}, it must be 0, "
+                f"{scores.audience}: leak rate {shown(scores.leak_rate, 'at_most')}, it must be 0, "
                 f"leaked {', '.join(scores.leaked)}"
             )
         if scores.stale_rate > 0:
             failures.append(
-                f"{scores.audience}: stale rate {shown(scores.stale_rate)}, it must be 0, "
+                f"{scores.audience}: stale rate {shown(scores.stale_rate, 'at_most')}, it must be 0, "
                 f"stale {', '.join(scores.stale)}"
             )
         target = TARGETS[scores.audience]

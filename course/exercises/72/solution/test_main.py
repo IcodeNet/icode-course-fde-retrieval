@@ -202,7 +202,7 @@ def test_one_leak_in_2001_cases_fails_its_gate(db):
     # The one case that leaked found nothing relevant: recall and MRR are 2000/2001, unrounded too.
     assert result.recall_at_k == 2000 / 2001
     assert result.mrr == 2000 / 2001
-    assert gate_failures([result]) == ["resident: leak rate 0.00049975, it must be 0, leaked DRAFT-WST-005#p1"]
+    assert gate_failures([result]) == ["resident: leak rate 0.000499751, it must be 0, leaked DRAFT-WST-005#p1"]
 
 
 def test_recall_just_under_the_target_fails():
@@ -240,7 +240,7 @@ def test_one_stale_result_in_2001_cases_fails_its_gate(db):
     run.calls = 0
     result = scores_for(db, cases, "resident", run=run, clock=Clock())
     assert result.stale_rate == 1 / 2001
-    assert gate_failures([result]) == ["resident: stale rate 0.00049975, it must be 0, stale POL-WST-003#p1"]
+    assert gate_failures([result]) == ["resident: stale rate 0.000499751, it must be 0, stale POL-WST-003#p1"]
 
 
 def test_recall_of_one_case_is_not_rounded():
@@ -313,5 +313,22 @@ def test_recall_a_hair_under_the_target_is_not_written_as_the_target():
 
 def test_a_leak_rate_under_one_in_10000_is_written_in_full():
     assert gate_failures([scores(leak_rate=1 / 200_001, leaked=("DRAFT-WST-005#p1",))]) == [
-        "resident: leak rate 0.00000499997, it must be 0, leaked DRAFT-WST-005#p1"
+        "resident: leak rate 0.00000499998, it must be 0, leaked DRAFT-WST-005#p1"
     ]
+
+
+@pytest.mark.parametrize(
+    ("value", "comparison", "text"),
+    [
+        # A number that must be at least its target is cut down, away from the pass.
+        (0.8499999, "at_least", "0.849999"),
+        (500.0009, "at_least", "500"),
+        # A number that must be at most its target is cut up, away from the pass.
+        (500.0009, "at_most", "500.001"),
+        (0.8499999, "at_most", "0.85"),
+        (1 / 2001, "at_most", "0.000499751"),
+        (500.04, "at_most", "500.04"),
+    ],
+)
+def test_shown_cuts_away_from_the_pass(value, comparison, text):
+    assert shown(value, comparison) == text

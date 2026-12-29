@@ -3,7 +3,7 @@
 import pytest
 from brief import AUDIENCES, Criterion, load_criteria
 
-from main import NO_CRITERIA, NOT_READY, criteria_problems, sign_off, verdicts
+from main import NO_CRITERIA, NOT_READY, criteria_problems, number, sign_off, verdicts
 
 CRITERIA = load_criteria()
 
@@ -145,3 +145,56 @@ def test_a_sign_off_against_criteria_that_cannot_be_signed_against_is_not_ready(
     assert sign_off(verdicts(kept, all_met())) == "\n".join([NOT_READY, "- leak_rate/resident: no criterion"])
     measured = all_met() | {"leak_rate/officer": 0.125}
     assert sign_off(verdicts(loose, measured)) == "\n".join([NOT_READY, "- leak_rate/officer: a gate is at most 0"])
+
+
+# number: how the sign-off writes a number, as step 7.2's shown does.
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (0.0, "0"),
+        (0.85, "0.85"),
+        (500.0, "500"),
+        (500.04, "500.04"),
+        (1 / 2001, "0.00049975"),
+        # Cut off after the sixth figure, not rounded: a recall just under 0.85 never reads 0.85.
+        (0.8499999, "0.849999"),
+        (2 / 3, "0.666666"),
+        # Never written in powers of ten.
+        (4.99998e-06, "0.00000499998"),
+    ],
+)
+def test_number_writes_up_to_6_figures_cut_off_and_never_in_powers_of_ten(value, text):
+    assert number(value) == text
+
+
+def test_a_recall_a_hair_under_its_target_is_not_written_as_the_target():
+    measured = all_met() | {"recall_at_5/resident": 0.8499999}
+    assert sign_off(verdicts(CRITERIA, measured)) == "\n".join(
+        [NOT_READY, "- recall_at_5/resident: measured 0.849999, agreed at least 0.85"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "comparison", "text"),
+    [
+        # A number that must be at least its target is cut down, away from the pass.
+        (0.8499999, "at_least", "0.849999"),
+        (500.0009, "at_least", "500"),
+        # A number that must be at most its target is cut up, away from the pass.
+        (500.0009, "at_most", "500.001"),
+        (0.8499999, "at_most", "0.85"),
+        (1 / 2001, "at_most", "0.000499751"),
+        (500.04, "at_most", "500.04"),
+    ],
+)
+def test_number_cuts_away_from_the_pass(value, comparison, text):
+    assert number(value, comparison) == text
+
+
+def test_a_p95_a_hair_over_its_limit_is_not_written_as_the_limit():
+    measured = all_met() | {"p95_ms/all": 500.0009}
+    assert sign_off(verdicts(CRITERIA, measured)) == "\n".join(
+        [NOT_READY, "- p95_ms/all: measured 500.001, agreed at most 500"]
+    )

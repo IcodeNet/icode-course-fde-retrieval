@@ -13,6 +13,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -133,9 +134,19 @@ def p95(values: Sequence[float]) -> float:
     return ordered[math.ceil(0.95 * len(ordered)) - 1]
 
 
-def number(value: float) -> str:
-    """Step 8.1's way of writing a number, given: 0.85, 500, 0."""
-    return f"{value:g}"
+def number(value: float, comparison: str = "at_least") -> str:
+    """Step 8.1's way of writing a number, given: 0.85, 500, 0. Up to 6 significant figures.
+    Figures after the sixth are cut off in the direction away from the pass, never towards it: down for a number that
+    must be at least its target, so 0.8499999 is written 0.849999, never the 0.85 it is below; up for one that must
+    be at most its target (`comparison` "at_most"), so 500.0009 is written 500.001, never the 500 it is above. Never
+    in powers of ten, so 0.00000499998 is not 4.99998e-06."""
+    if value == 0 or not math.isfinite(value):
+        return f"{value:g}"
+    exact = Decimal(repr(value))
+    away_from_the_pass = ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR
+    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=away_from_the_pass)
+    text = f"{cut:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def criteria_problems(criteria: Sequence[Criterion]) -> list[str]:
@@ -196,7 +207,7 @@ def sign_off(report: Sequence[Verdict]) -> str:
     for v in report:
         agreed = f"agreed {WORDS[v.criterion.comparison]} {number(v.criterion.target)}"
         if v.status == "missed" and v.measured is not None:
-            lines.append(f"- {v.criterion.key}: measured {number(v.measured)}, {agreed}")
+            lines.append(f"- {v.criterion.key}: measured {number(v.measured, v.criterion.comparison)}, {agreed}")
         elif v.status == "not measured":
             lines.append(f"- {v.criterion.key}: not measured, {agreed}")
     if not lines:
@@ -287,7 +298,8 @@ def handover_note(records: Sequence[Recorded], report: Sequence[Verdict]) -> str
        ValueError("the cases must all be measured on one server").
     3. sign_off(report), then a blank line.
     4. A table: "| Criterion | Agreed | Measured | Verdict |", "|---|---|---|---|", and one row per verdict:
-       "| <key> | <at least|at most> <target> | <measured, or not measured> | <status> |", numbers by `number`.
+       "| <key> | <at least|at most> <target> | <measured, or not measured> | <status> |", numbers by `number`,
+       a measured one in the direction of its criterion (`number(measured, comparison)`).
     5. When any record leaked: a blank line and "Leaked documents: <every one, sorted, each once, joined by ", ">."
        When any was stale: a blank line and "Stale paragraphs: <the same>."
     6. On PGlite: a blank line and PGLITE_LATENCY.
@@ -311,7 +323,7 @@ def handover_note(records: Sequence[Recorded], report: Sequence[Verdict]) -> str
     ]
     for v in report:
         agreed = f"{WORDS[v.criterion.comparison]} {number(v.criterion.target)}"
-        measured = "not measured" if v.measured is None else number(v.measured)
+        measured = "not measured" if v.measured is None else number(v.measured, v.criterion.comparison)
         lines.append(f"| {v.criterion.key} | {agreed} | {measured} | {v.status} |")
     leaked = sorted({d for r in records for d in r.leaked_documents})
     stale = sorted({p for r in records for p in r.stale_passages})
