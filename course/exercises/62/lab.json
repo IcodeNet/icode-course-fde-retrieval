@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Not found, partly found, superseded",
+  "description": "Answers that say plainly what the council's documents do not answer, name the version and date of every source, and never quote a version that has been replaced.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement superseded_citations, source_line and respond in main.py, then run the tests."
+}

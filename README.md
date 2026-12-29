@@ -49,7 +49,10 @@ Every lesson connects a concept, the theory with links to official sources, chec
 | 5.2 | Hybrid search in one query | The vector search and the full-text search in one SQL query, the permission filter in both, fused by reciprocal rank | A search that finds a reference number by its number and "bin not emptied" by its meaning | Written |
 | 5.3 | Reranking with a cross-encoder | A reranker over the best fused candidates, after the filter; rerank depth; a stand-in's recorded scores, and a script to record a real cross-encoder's | Results in a better order, with nothing the person may not see ever sent to the reranker | Written |
 | 5.4 | Recap | What Module 5 solved | | Written |
-| 6 | Answers with citations | Quotes checked against the paragraph; "not found"; links a resident can follow | Answers whose every quote is checked in code | Coming soon |
+| 6.1 | Citations to the paragraph | Every sentence cites a paragraph the person may see and quotes it; every quote checked in code; anything that fails held back whole | Answers that are shown only when every quote is the paragraph's own words | Written |
+| 6.2 | Not found, partly found, superseded | "Not found" said plainly; partial answers that name what is missing; the version and date of every source; replaced versions never quoted | Honest answers, with their sources' versions and dates | Written |
+| 6.3 | Links a resident can follow | Public links to the exact paragraph; staff links with the version; no link for what a person may not see; ids, never titles, in addresses | Links per audience | Written |
+| 6.4 | Recap | What Module 6 solved | | Written |
 | 7 | Measuring retrieval for the customer | A golden set per audience; the leak rate; tuning by the numbers | A report the council signs off | Coming soon |
 | 8 | Capstone (advanced) | acme-council's policy and committee paper search | The service, end to end, with its evidence pack | Coming soon |
 

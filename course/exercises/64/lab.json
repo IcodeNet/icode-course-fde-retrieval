@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Links a resident can follow",
+  "description": "Link every source to its exact paragraph: on the public site for a resident, in the source system for staff, by id and never by title, and only for what the person may see.",
+  "runtime": "python",
+  "entry": "main.py",
+  "task": "Implement public_link, staff_link and link_for in main.py, then run the tests."
+}

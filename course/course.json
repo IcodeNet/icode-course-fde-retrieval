@@ -272,6 +272,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "module-06-answers-with-citations",
+      "title": "Module 6 · Answers with citations",
+      "exercises": [
+        {
+          "id": "citations",
+          "title": "Citations to the paragraph",
+          "steps": [
+            "60"
+          ]
+        },
+        {
+          "id": "not-found-superseded",
+          "title": "Not found, partly found, superseded",
+          "steps": [
+            "62"
+          ]
+        },
+        {
+          "id": "links",
+          "title": "Links a resident can follow",
+          "steps": [
+            "64"
+          ]
+        },
+        {
+          "id": "module-recap",
+          "title": "Recap: what we learned",
+          "steps": [
+            "69"
+          ]
+        }
+      ]
     }
   ]
 }

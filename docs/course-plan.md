@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 5 are written; each of the others is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 6 are written; each of the others is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -136,14 +136,14 @@ Folder IDs follow the rule in [`authoring.md`](authoring.md): Module M owns `M0`
 
 A step that builds the same retriever through LlamaIndex is an option for the course, not part of Module 5: its packages would come in a pull request of their own, with a step that proves the permission filter in place.
 
-### Module 6 · Answers with citations
+### Module 6 · Answers with citations (written)
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 6.1 | `60` | Citations to the paragraph | A structured answer (recorded replies, course 2's adapters) whose every quote is checked against its passage before anyone sees it |
-| 6.2 | `62` | Not found, partly found, superseded | Answers that say what they cannot find, and give the version and date of a policy |
-| 6.3 | `64` | Links a resident can follow | Links to the exact paragraph, per audience |
-| 6.4 | `69` | Recap | |
+| 6.1 | `60` | [Citations to the paragraph](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/60/README.md) | A structured answer (written replies played behind an interface in the shape of course 2's step 7.1) whose every quote is checked against its passage before anyone sees it |
+| 6.2 | `62` | [Not found, partly found, superseded](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/62/README.md) | Answers that say what they cannot find, and give the version and date of a policy |
+| 6.3 | `64` | [Links a resident can follow](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/64/README.md) | Links to the exact paragraph, per audience |
+| 6.4 | `69` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/69/README.md) | |
 
 ### Module 7 · Measuring retrieval for the customer
 
@@ -215,7 +215,7 @@ Read on 27 December 2026 from the official pages, through the Microsoft Learn do
 - **Latency is measured on the full server.** PGlite runs as 32-bit WebAssembly, so its timings are not production numbers. Step 7.2 and the capstone's evidence pack measure latency on the full server when it is present, and say so when it is not.
 - **The reranker in the tests is a stand-in, clearly labelled.** Step 5.3's `acme-overlap-reranker` scores word and word-pair overlap, as `acme-thesaurus-384` stands in for an embedding model, and the tests play its scores from `scores.json`; a test checks that every recorded score is the stand-in's own. No score is invented and called real. `record_scores.py --model cross-encoder/ms-marco-MiniLM-L6-v2 --out scores-minilm.json` records a real cross-encoder's scores into a file of their own, on a computer that has sentence-transformers and PyTorch; the course does not install them.
 - **LlamaIndex is not in Module 5.** It may be offered as an option later, with its dependency in a pull request of its own.
-- **Course 2's provider adapter is a copied file** in step 6.1, with a header naming its source repository, file and commit.
+- **Module 6 names no provider.** Course 2's adapters are written for its hotel desk and need the anthropic, openai and httpx2 packages, which this course does not install. Module 6's given `answers.py` holds `ReplyModel`, an interface in the shape of course 2's step 7.1, with a header naming that step and the commit it was read at, and `RecordedModel`, which plays replies written for the course in `replies.json`. The checks of an answer do not change with the model; connecting a real one is course 2's subject.
 - **The capstone's outputs record their own evidence.** Each recorded output in step 8.5 records `leaked_documents` and `stale_passages`, so `cases.jsonl` is checked without a separate `catalogue.json` snapshot.
 - **FDE 4 does not wait for the RAG course.** Its lessons still to build are named as "to build", with a link to the course; the newsletter's edition 7 (Saturday 23 January 2027) needs Module 2 live and reviewed by Thursday 21 January.
 
