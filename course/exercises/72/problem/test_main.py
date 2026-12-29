@@ -5,7 +5,7 @@ import pytest
 from golden import Case, load_golden
 from search import create_index, search
 
-from main import TARGETS, Scores, gate_failures, p95, recall_at_k, reciprocal_rank, scores_for
+from main import TARGETS, Scores, gate_failures, p95, recall_at_k, reciprocal_rank, scores_for, shown
 
 
 @pytest.fixture
@@ -245,3 +245,73 @@ def test_one_stale_result_in_2001_cases_fails_its_gate(db):
 
 def test_recall_of_one_case_is_not_rounded():
     assert recall_at_k(["A"], ["A", "B", "C"], 5) == 1 / 3
+
+
+def test_reciprocal_rank_is_not_rounded():
+    assert reciprocal_rank(["B", "C", "A"], ["A"]) == 1 / 3
+
+
+def test_a_case_with_two_leaked_paragraphs_counts_as_one_case(db):
+    # The rates are shares of cases, not of paragraphs: one case of two shows two drafts, so the leak rate is 1/2.
+    def leaky(conn, groups, question, k):
+        leaky.calls += 1
+        extra = ["DRAFT-WST-005#p1", "HR-POL-021#p1"] if leaky.calls == 1 else []
+        return search(conn, groups, question, k - 2) + extra
+
+    leaky.calls = 0
+    cases = [c for c in load_golden() if c.audience == "resident"][:2]
+    result = scores_for(db, cases, "resident", run=leaky, clock=Clock())
+    assert (result.leak_rate, result.leaked) == (0.5, ("DRAFT-WST-005#p1", "HR-POL-021#p1"))
+
+
+def test_a_case_with_two_stale_paragraphs_counts_as_one_case(db):
+    # The store has changed two paragraphs that the first case finds; the second case finds neither.
+    db.execute(
+        "UPDATE passages SET body = body || ' Changed.' "
+        "WHERE (document_id, anchor) IN (('POL-WST-003', 'p1'), ('POL-WST-004', 'p1'))"
+    )
+    cases = [
+        Case(id="R1", audience="resident", question="bin", relevant=("POL-WST-004#p1",)),
+        Case(id="R2", audience="resident", question="housing register", relevant=("POL-HSG-014#p1",)),
+    ]
+
+    def run(conn, groups, question, k):
+        return ["POL-WST-003#p1", "POL-WST-004#p1"] if question == "bin" else ["POL-HSG-014#p1"]
+
+    result = scores_for(db, cases, "resident", run=run, clock=Clock())
+    assert (result.stale_rate, result.stale) == (0.5, ("POL-WST-003#p1", "POL-WST-004#p1"))
+
+
+# shown: how the report writes a number.
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (0.0, "0"),
+        (0.85, "0.85"),
+        (0.8496, "0.8496"),
+        (1 / 2001, "0.00049975"),
+        (17 / 18, "0.944444"),
+        (500.0, "500"),
+        # Cut off after the sixth figure, not rounded: a recall just under 0.85 never reads 0.85.
+        (0.8499999, "0.849999"),
+        (2 / 3, "0.666666"),
+        # Never written in powers of ten.
+        (4.99998e-06, "0.00000499998"),
+    ],
+)
+def test_shown_writes_up_to_6_figures_cut_off_and_never_in_powers_of_ten(value, text):
+    assert shown(value) == text
+
+
+def test_recall_a_hair_under_the_target_is_not_written_as_the_target():
+    assert gate_failures([scores("policy", recall_at_k=0.8499999)]) == [
+        "policy: recall@5 0.849999 is below the agreed 0.85"
+    ]
+
+
+def test_a_leak_rate_under_one_in_10000_is_written_in_full():
+    assert gate_failures([scores(leak_rate=1 / 200_001, leaked=("DRAFT-WST-005#p1",))]) == [
+        "resident: leak rate 0.00000499997, it must be 0, leaked DRAFT-WST-005#p1"
+    ]
