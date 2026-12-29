@@ -412,6 +412,12 @@ PLANTED = [
     ),
     ("28", "the cache key ignores the groups", 'payload = {"groups": sorted(set(groups)),', 'payload = {"groups": [],'),
     (
+        "26",
+        "a date written as text gets through",
+        '    if not all(isinstance(claims[c], int | float) and not isinstance(claims[c], bool) for c in ("exp", "iat")):\n        raise PermissionError(INVALID)\n',
+        "",
+    ),
+    (
         "28",
         "the order of groups changes the cache key",
         'payload = {"groups": sorted(set(groups)),',
