@@ -212,3 +212,15 @@ def test_a_token_whose_dates_are_text_is_refused(pool):
     response = client.get("/search", params={"q": LONE}, headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
     assert response.headers.get("WWW-Authenticate") == "Bearer"
+
+
+# Questions that each branch of the hybrid query would answer with a paper a resident may not see, were its filter
+# missing: words and reference numbers for the word (full-text) branch, and a question by meaning for the vector one.
+UNFILTERED_LEAKS = ["depot sale", "CAB-2026-11-07-06", "DRAFT-WST-005", "HR-POL-021", DEPOT]
+
+
+@pytest.mark.parametrize("question", UNFILTERED_LEAKS)
+def test_the_filter_alone_keeps_a_resident_to_public_papers_in_both_branches(db, question):
+    # Outside as_person the test's own user bypasses row-level security: only the filter in library.search is left.
+    found = {p.document for p in search(db, [], question, MAX_K)}
+    assert found.isdisjoint(RESTRICTED | {"HR-POL-021"}), question

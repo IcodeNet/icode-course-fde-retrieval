@@ -201,3 +201,10 @@ def test_a_first_sync_that_fails_on_its_first_page_is_still_never_synced(db):
         sync(db, RecordedConnector("policy-library", failing=["01ACMEWST0002"]), START)
     assert freshness_alerts(db, START, 60)[0] == "policy-library: never synced"
     assert full_sync_pending(db, "policy-library")
+
+
+def test_a_store_a_day_behind_alerts_with_every_minute_counted(synced):
+    assert freshness_alerts(synced, START + timedelta(days=1, minutes=5), 60) == [
+        "policy-library: last synced 1445 minutes ago, the agreed limit is 60",
+        "committee-system: last synced 1445 minutes ago, the agreed limit is 60",
+    ]
