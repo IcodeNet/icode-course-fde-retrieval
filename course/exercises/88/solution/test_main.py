@@ -284,3 +284,20 @@ def test_freshness_is_not_measured_while_a_store_has_never_synced(conn):
 def test_the_stale_rate_counts_cases_not_paragraphs():
     records = [made(stale=("A#p1", "A#p2", "B#p1")), made(), made(), made()]
     assert measure(records)["stale_rate/resident"] == 0.25
+
+
+def test_freshness_is_the_least_recently_synced_store(conn):
+    # One store synced 70 minutes before the search, the other 5 minutes before: the index is as old as its oldest part.
+    load_library(conn, SYNCED)
+    conn.execute("UPDATE syncs SET synced_at = %s WHERE source = 'committee-system'", (NOW - timedelta(minutes=5),))
+    conn.execute("UPDATE syncs SET synced_at = %s WHERE source = 'policy-library'", (NOW - timedelta(minutes=70),))
+    assert freshness_minutes(conn, NOW) == pytest.approx(70)
+    report = {
+        v.criterion.key: v.status for v in verdicts(CRITERIA, measure([made(fresh=freshness_minutes(conn, NOW))]))
+    }
+    assert report["freshness_minutes/all"] == "missed"
+
+
+def test_freshness_counts_whole_days_too(conn):
+    load_library(conn, SYNCED)
+    assert freshness_minutes(conn, SYNCED + timedelta(days=1, minutes=5)) == pytest.approx(24 * 60 + 5)

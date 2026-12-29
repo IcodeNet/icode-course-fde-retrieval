@@ -1908,6 +1908,18 @@ PLANTED = [
     ),
     (
         "88",
+        "freshness is taken from the most recently synced store",
+        "return max((now - t).total_seconds() / 60 for t in times if t is not None)",
+        "return min((now - t).total_seconds() / 60 for t in times if t is not None)",
+    ),
+    (
+        "84",
+        "the alert drops whole days",
+        "minutes = (now - synced) / timedelta(minutes=1)",
+        "minutes = (now - synced).seconds / 60",
+    ),
+    (
+        "88",
         "a case does not carry its freshness",
         "freshness_minutes=freshness_minutes(conn, now),",
         "freshness_minutes=None,",
