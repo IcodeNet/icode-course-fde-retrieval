@@ -45,7 +45,7 @@ options:
   - The latency
 answer: The leak rate and the stale rate, whose gates are zero
 explanation: >-
-  They are gates of their own, not part of a score. Latency is measured and gated on the full server.
+  They are gates of their own, not part of a score. Latency is measured on the full server in the capstone.
 ```
 
 ```question

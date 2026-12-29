@@ -1570,6 +1570,24 @@ PLANTED = [
         "        times.append(clock() - start)\n",
     ),
     (
+        "72",
+        "the leak rate is rounded before the gate",
+        "leak_rate=leaking / n if n else 0.0,",
+        "leak_rate=round(leaking / n, 3) if n else 0.0,",
+    ),
+    (
+        "72",
+        "recall is rounded before the gate",
+        "recall_at_k=sum(recalls) / n if n else 0.0,",
+        "recall_at_k=round(sum(recalls) / n, 3) if n else 0.0,",
+    ),
+    (
+        "72",
+        "the gate compares rounded numbers",
+        "        if scores.leak_rate > 0:\n",
+        "        if round(scores.leak_rate, 3) > 0:\n",
+    ),
+    (
         "74",
         "a setting that leaks may be chosen",
         "    clean = [m for m in measured if m.leaks == 0]\n",
@@ -1594,6 +1612,18 @@ PLANTED = [
         "an unconfirmed choice is kept",
         "        kept=chosen if confirmed else DEFAULT,\n",
         "        kept=chosen,\n",
+    ),
+    (
+        "74",
+        "confirm compares rounded means",
+        "and chosen.recall_at_k >= default.recall_at_k",
+        "and round(chosen.recall_at_k, 3) >= round(default.recall_at_k, 3)",
+    ),
+    (
+        "74",
+        "measure rounds the means it keeps",
+        "recall_at_k=recall / n, mrr=rank / n,",
+        "recall_at_k=round(recall / n, 3), mrr=round(rank / n, 3),",
     ),
     (
         "80",

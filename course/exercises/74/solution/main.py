@@ -39,8 +39,9 @@ SETTINGS = [Setting(pool=p, rrf_k=r, depth=d) for p in (1, 3, 20) for r in (1, 6
 
 
 class Measured(BaseModel):
-    """How one setting did on a set of cases: mean recall@5 and MRR rounded to 3 decimal places, and how many cases
-    returned a paragraph their audience may not see."""
+    """How one setting did on a set of cases: mean recall@5 and MRR, and how many cases returned a paragraph their
+    audience may not see. The means are unrounded: choose and confirm compare them as they are, so 0.9995 is never
+    taken for 1.0. They are rounded only when printed."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -93,7 +94,7 @@ def measure(conn: Connection, cases: Sequence[Case], setting: Setting) -> Measur
         rank += next((1 / place for place, p in enumerate(found, start=1) if p in case.relevant), 0.0)
         leaks += any(p not in allowed[case.audience] for p in found)
     n = len(cases) or 1
-    return Measured(setting=setting, recall_at_k=round(recall / n, 3), mrr=round(rank / n, 3), leaks=leaks)
+    return Measured(setting=setting, recall_at_k=recall / n, mrr=rank / n, leaks=leaks)
 
 
 def choose(measured: Sequence[Measured]) -> Setting:
@@ -141,9 +142,13 @@ if __name__ == "__main__":
     with pglite() as url, fresh_schema(url) as conn:
         create_index(conn)
         decision = tune(conn, load_golden())
-    print("Chosen on the tuning split:", decision.chosen.model_dump(), decision.tuning.model_dump(exclude={"setting"}))
-    print("On the held-out split:", decision.held_out.model_dump(exclude={"setting"}))
-    print("The default on the held-out split:", decision.default_held_out.model_dump(exclude={"setting"}))
+
+    def scores(m: Measured) -> str:
+        return f"recall@5 {m.recall_at_k:.3f}, MRR {m.mrr:.3f}, leaks {m.leaks}"
+
+    print("Chosen on the tuning split:", decision.chosen.model_dump(), scores(decision.tuning))
+    print("On the held-out split:", scores(decision.held_out))
+    print("The default on the held-out split:", scores(decision.default_held_out))
     print(
         "Kept:",
         decision.kept.model_dump(),

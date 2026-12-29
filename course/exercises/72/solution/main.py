@@ -22,7 +22,8 @@ Search = Callable[[Connection, Sequence[str], str, int], list[str]]
 
 
 class Scores(BaseModel):
-    """One audience's numbers. Rates and means are rounded to 3 decimal places, the time to 1."""
+    """One audience's numbers, unrounded: the gates compare them as they are, so one leak in 2,001 cases is not 0.
+    They are rounded only when they are printed (`shown`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -44,6 +45,12 @@ def p95(values: Sequence[float]) -> float:
         return 0.0
     ordered = sorted(values)
     return ordered[math.ceil(0.95 * len(ordered)) - 1]
+
+
+def shown(value: float) -> str:
+    """A number as a report writes it: up to 6 significant figures, so 0.0004998 stays 0.0004998 and 0.8496 is not
+    0.85. Given."""
+    return f"{value:g}"
 
 
 def recall_at_k(found: Sequence[str], relevant: Sequence[str], k: int) -> float:
@@ -103,13 +110,13 @@ def scores_for(
     return Scores(
         audience=audience,
         cases=n,
-        recall_at_k=round(sum(recalls) / n, 3) if n else 0.0,
-        mrr=round(sum(ranks) / n, 3) if n else 0.0,
-        leak_rate=round(leaking / n, 3) if n else 0.0,
+        recall_at_k=sum(recalls) / n if n else 0.0,
+        mrr=sum(ranks) / n if n else 0.0,
+        leak_rate=leaking / n if n else 0.0,
         leaked=tuple(sorted(leaked)),
-        stale_rate=round(staling / n, 3) if n else 0.0,
+        stale_rate=staling / n if n else 0.0,
         stale=tuple(sorted(stale)),
-        p95_ms=round(p95(times), 1),
+        p95_ms=p95(times),
     )
 
 
@@ -118,7 +125,8 @@ def gate_failures(report: Sequence[Scores]) -> list[str]:
 
     - "<audience>: leak rate <rate>, it must be 0, leaked <paragraphs joined by ", ">";
     - "<audience>: stale rate <rate>, it must be 0, stale <paragraphs joined by ", ">";
-    - "<audience>: recall@5 <recall> is below the agreed <target>" (TARGETS), with both written as given;
+    - "<audience>: recall@5 <recall> is below the agreed <target>" (TARGETS);
+    every number written by `shown`, and compared as it is, never rounded first;
     - "<audience>: no cases" for an audience with none, because a number from no questions proves nothing.
     Latency has no gate here: PGlite's timings are not production numbers.
     """
@@ -129,15 +137,19 @@ def gate_failures(report: Sequence[Scores]) -> list[str]:
             continue
         if scores.leak_rate > 0:
             failures.append(
-                f"{scores.audience}: leak rate {scores.leak_rate}, it must be 0, leaked {', '.join(scores.leaked)}"
+                f"{scores.audience}: leak rate {shown(scores.leak_rate)}, it must be 0, "
+                f"leaked {', '.join(scores.leaked)}"
             )
         if scores.stale_rate > 0:
             failures.append(
-                f"{scores.audience}: stale rate {scores.stale_rate}, it must be 0, stale {', '.join(scores.stale)}"
+                f"{scores.audience}: stale rate {shown(scores.stale_rate)}, it must be 0, "
+                f"stale {', '.join(scores.stale)}"
             )
         target = TARGETS[scores.audience]
         if scores.recall_at_k < target:
-            failures.append(f"{scores.audience}: recall@5 {scores.recall_at_k} is below the agreed {target}")
+            failures.append(
+                f"{scores.audience}: recall@5 {shown(scores.recall_at_k)} is below the agreed {shown(target)}"
+            )
     return failures
 
 
@@ -147,6 +159,6 @@ if __name__ == "__main__":
         create_index(conn)
         report = [scores_for(conn, cases, audience) for audience in AUDIENCES]
     for scores in report:
-        print(scores.model_dump())
+        print({k: round(v, 3) if isinstance(v, float) else v for k, v in scores.model_dump().items()})
     print("Gates:", gate_failures(report) or "all passed")
     print("Times are PGlite's: they show the shape, not production numbers (step 1.1).")
