@@ -37,6 +37,11 @@ def test_then_the_smallest_pool():
     assert choose([m(pool=20, depth=3), m(pool=3, depth=3)]).pool == 3
 
 
+def test_a_smaller_depth_wins_over_a_smaller_pool():
+    # Each reranked paragraph costs a pass of the model: the depth is the bigger cost, so it decides first.
+    assert choose([m(pool=3, depth=10), m(pool=20, depth=3)]) == Setting(pool=20, rrf_k=60, depth=3)
+
+
 def test_then_the_fusion_constant_nearest_60():
     assert choose([m(rrf_k=1), m(rrf_k=60), m(rrf_k=100)]).rrf_k == 60
     assert choose([m(rrf_k=1), m(rrf_k=100)]).rrf_k == 100

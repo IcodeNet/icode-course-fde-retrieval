@@ -1,6 +1,6 @@
 # Course plan: Retrieval in the enterprise
 
-Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 6 are written; each of the others is written in its own pull request after this plan is reviewed.
+Course 4 of the forward deployed AI engineer track. This plan is written in the seven-part shape of [`AGENTS.md`](../AGENTS.md) ("Plan a course from these examples"). Modules 0 to 7 are written; each of the others is written in its own pull request after this plan is reviewed.
 
 ## The plan in seven parts
 
@@ -59,7 +59,7 @@ Every lesson names the existing lesson it builds on, or says "new". "RAG" is [RA
 | 6.3 | Links a resident can follow | New | Deep links to the paragraph on the public site, staff links to the source system, links that never reveal an exempt title |
 | 7.1 | A golden set per audience | Labs 7.2 (a labelled evaluation set); RAG 1.1 (golden set) | Questions from residents, officers and councillors, judged per audience with the council's officers |
 | 7.2 | The numbers that decide | Labs 7.1 (Precision@k, Recall@k, MRR, NDCG); RAG (to build: retrieval and answer metrics) | Finding scores per audience; leak rate and stale rate as gates of their own; latency, measured on the full server |
-| 7.3 | Tuning by the numbers | Labs 5.4 (the retrieval bake-off) | `ef_search`, candidate pool, fusion constant and rerank depth chosen by a rule written first, on one split, confirmed on another |
+| 7.3 | Tuning by the numbers | Labs 5.4 (the retrieval bake-off) | Candidate pool, fusion constant and rerank depth chosen by a rule written first, on one split, confirmed on another; `ef_search` named as the next setting, because the council's small library here has no HNSW index for it to change |
 | 8.1 | The council's brief and its success criteria | Step 0.2; Module 7 | Success criteria written as numbers before the build |
 | 8.2 | The service | Course 1 Module 5 (FastAPI); Module 2 | Sign-in, row-level security and pooled connections in one service; concurrency tests on the full server |
 | 8.3 | Ingestion | Modules 3 and 4 | Two connectors and the freshness job running together |
@@ -145,14 +145,14 @@ A step that builds the same retriever through LlamaIndex is an option for the co
 | 6.3 | `64` | [Links a resident can follow](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/64/README.md) | Links to the exact paragraph, per audience |
 | 6.4 | `69` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/69/README.md) | |
 
-### Module 7 · Measuring retrieval for the customer
+### Module 7 · Measuring retrieval for the customer (written)
 
 | Step | ID | Title | The learner builds |
 |---|---|---|---|
-| 7.1 | `70` | A golden set per audience | About 40 questions, judged per audience, with checks that a resident's expected answer is public |
-| 7.2 | `72` | The numbers that decide | A report with finding scores per audience, the leak rate, the stale rate and latency (latency measured on the full server: PGlite runs as 32-bit WebAssembly, so its timings are not production numbers) |
-| 7.3 | `74` | Tuning by the numbers | A rule written first, applied on a tuning split, confirmed on a held-out split |
-| 7.4 | `79` | Recap | |
+| 7.1 | `70` | [A golden set per audience](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/70/README.md) | About 40 questions, judged per audience, with checks that a resident's expected answer is public |
+| 7.2 | `72` | [The numbers that decide](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/72/README.md) | A report with finding scores per audience, the leak rate, the stale rate and latency (latency measured on the full server: PGlite runs as 32-bit WebAssembly, so its timings are not production numbers) |
+| 7.3 | `74` | [Tuning by the numbers](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/74/README.md) | A rule written first, applied on a tuning split, confirmed on a held-out split |
+| 7.4 | `79` | [Recap](https://github.com/IcodeNet/icode-course-fde-retrieval/blob/main/course/exercises/79/README.md) | |
 
 ### Module 8 · Capstone (advanced): policy and committee paper search
 
