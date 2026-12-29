@@ -88,9 +88,9 @@ def test_on_the_councils_set_the_cheapest_tie_is_chosen_and_the_held_out_split_r
     # finds less, so the default stays.
     decision = tune(db, load_golden())
     assert decision.chosen == Setting(pool=1, rrf_k=60, depth=0)
-    assert (decision.tuning.recall_at_k, decision.tuning.mrr) == (0.833, 0.857)
-    assert (decision.held_out.recall_at_k, decision.held_out.mrr) == (0.868, 0.895)
-    assert (decision.default_held_out.recall_at_k, decision.default_held_out.mrr) == (1.0, 0.974)
+    assert (decision.tuning.recall_at_k, decision.tuning.mrr) == (approx(0.833), approx(0.857))
+    assert (decision.held_out.recall_at_k, decision.held_out.mrr) == (approx(0.868), approx(0.895))
+    assert (decision.default_held_out.recall_at_k, decision.default_held_out.mrr) == (1.0, approx(0.974))
     assert decision.confirmed is False
     assert decision.kept == DEFAULT
 
@@ -122,4 +122,37 @@ def test_the_held_out_split_is_measured_only_after_the_choice(db, monkeypatch):
 
 def test_measure_scores_like_step_7_2(db):
     measured = measure(db, [c for c in load_golden() if c.audience == "resident"], DEFAULT)
-    assert (measured.recall_at_k, measured.mrr, measured.leaks) == (0.944, 0.944, 0)
+    assert (measured.recall_at_k, measured.mrr, measured.leaks) == (approx(0.944), approx(0.944), 0)
+
+
+def approx(value):
+    # The means are unrounded; the lesson quotes them to 3 decimal places.
+    return pytest.approx(value, abs=5e-4)
+
+
+def test_a_setting_that_misses_one_case_in_2001_is_not_confirmed():
+    # The default finds everything on the held-out half; the chosen setting misses one case of 2,001. Rounded to
+    # 3 places both would be 1.0, and the worse setting would be kept.
+    assert confirm(m(depth=0, recall=2000 / 2001, mrr=1.0), m(recall=1.0, mrr=1.0)) is False
+
+
+def test_choose_tells_apart_settings_that_differ_beyond_3_decimal_places():
+    better, worse = m(pool=3, recall=1.0), m(pool=1, recall=2000 / 2001)
+    assert choose([worse, better]) == better.setting
+
+
+def test_measure_keeps_the_means_unrounded(db, monkeypatch):
+    import main
+
+    case = load_golden()[0]
+    cases = [case.model_copy(update={"id": f"X{n:04d}"}) for n in range(2001)]
+    calls = []
+
+    def one_miss(conn, groups, question, k, pool, rrf_k, depth):
+        calls.append(question)
+        return [] if len(calls) == 1 else list(case.relevant)
+
+    monkeypatch.setattr(main, "search", one_miss)
+    measured = measure(db, cases, DEFAULT)
+    assert measured.recall_at_k == 2000 / 2001
+    assert measured.mrr == 2000 / 2001

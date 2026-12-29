@@ -71,12 +71,12 @@ def test_the_councils_numbers_per_audience(db):
     cases = load_golden()
     report = [scores_for(db, cases, audience, clock=Clock()) for audience in ("resident", "officer", "policy")]
     assert [(s.audience, s.cases, s.recall_at_k, s.mrr) for s in report] == [
-        ("resident", 18, 0.944, 0.944),
-        ("officer", 11, 0.909, 0.864),
-        ("policy", 11, 0.864, 0.909),
+        ("resident", 18, approx(0.944), approx(0.944)),
+        ("officer", 11, approx(0.909), approx(0.864)),
+        ("policy", 11, approx(0.864), approx(0.909)),
     ]
     assert all(s.leak_rate == 0 and s.stale_rate == 0 for s in report)
-    assert all(s.p95_ms == 2.0 for s in report)
+    assert all(s.p95_ms == pytest.approx(2.0) for s in report)
 
 
 def test_only_the_audiences_own_cases_count(db):
@@ -132,7 +132,7 @@ def test_a_stale_paragraph_is_counted_and_named(db):
 
 def test_the_time_is_measured_around_each_search(db):
     cases = [c for c in load_golden() if c.audience == "officer"]
-    assert scores_for(db, cases, "officer", clock=Clock(step=0.005)).p95_ms == 5.0
+    assert scores_for(db, cases, "officer", clock=Clock(step=0.005)).p95_ms == pytest.approx(5.0)
 
 
 def test_a_reference_number_the_paragraph_does_not_quote_is_missed(db):
@@ -180,3 +180,42 @@ def test_every_failure_of_an_audience_is_listed():
         "resident: stale rate 0.1, it must be 0, stale B#p1",
         "resident: recall@5 0.5 is below the agreed 0.85",
     ]
+
+
+def approx(value):
+    # The numbers are unrounded; the lesson quotes them to 3 decimal places.
+    return pytest.approx(value, abs=5e-4)
+
+
+def test_one_leak_in_2001_cases_fails_its_gate(db):
+    # One resident case of 2,001 is shown a draft the resident may not see. Rounded to 3 places, the rate would be 0.
+    leaky = Case(id="R0000", audience="resident", question="bin", relevant=("POL-WST-003#p1",))
+    rest = [leaky.model_copy(update={"id": f"R{n:04d}"}) for n in range(1, 2001)]
+
+    def run(conn, groups, question, k):
+        run.calls += 1
+        return ["DRAFT-WST-005#p1"] if run.calls == 1 else ["POL-WST-003#p1"]
+
+    run.calls = 0
+    result = scores_for(db, [leaky, *rest], "resident", run=run, clock=Clock())
+    assert result.leak_rate == 1 / 2001
+    assert gate_failures([result]) == ["resident: leak rate 0.00049975, it must be 0, leaked DRAFT-WST-005#p1"]
+
+
+def test_recall_just_under_the_target_fails():
+    assert gate_failures([scores("policy", recall_at_k=0.8496)]) == ["policy: recall@5 0.8496 is below the agreed 0.85"]
+
+
+def test_recall_just_under_the_target_is_not_rounded_up(db):
+    # 8,496 cases of 10,000 find their paragraph: recall@5 0.8496, under the agreed 0.85, though it rounds to 0.85.
+    case = Case(id="P0000", audience="policy", question="charge", relevant=("DRAFT-WST-005#p1",))
+    cases = [case.model_copy(update={"id": f"P{n:04d}"}) for n in range(10_000)]
+
+    def run(conn, groups, question, k):
+        run.calls += 1
+        return ["DRAFT-WST-005#p1"] if run.calls <= 8496 else []
+
+    run.calls = 0
+    result = scores_for(db, cases, "policy", run=run, clock=Clock())
+    assert result.recall_at_k == 0.8496
+    assert gate_failures([result]) == ["policy: recall@5 0.8496 is below the agreed 0.85"]
