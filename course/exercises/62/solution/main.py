@@ -53,6 +53,8 @@ def parse_reply(raw: str) -> Answer | None:
 def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
     """Step 6.1's checks, given: everything that stops the answer being shown, sentence by sentence (counting from 1):
 
+    - "sentence <n> says nothing" for a sentence whose text is empty or only spaces and line breaks: its citations
+      would be shown under no words;
     - "sentence <n> cites nothing" for a sentence with no citation;
     - "sentence <n> cites <passage>, which it was not given" for a citation of a paragraph not among `passages`,
       the ones the person may see that the model was given;
@@ -63,6 +65,8 @@ def quote_problems(answer: Answer, passages: Sequence[Passage]) -> list[str]:
     given = {p.cited: p for p in passages}
     problems: list[str] = []
     for n, sentence in enumerate(answer.sentences, start=1):
+        if not sentence.text.strip():
+            problems.append(f"sentence {n} says nothing")
         if not sentence.citations:
             problems.append(f"sentence {n} cites nothing")
         for citation in sentence.citations:

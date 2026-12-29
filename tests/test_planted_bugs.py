@@ -412,6 +412,12 @@ PLANTED = [
     ),
     ("28", "the cache key ignores the groups", 'payload = {"groups": sorted(set(groups)),', 'payload = {"groups": [],'),
     (
+        "26",
+        "a date written as text gets through",
+        '    if not all(isinstance(claims[c], int | float) and not isinstance(claims[c], bool) for c in ("exp", "iat")):\n        raise PermissionError(INVALID)\n',
+        "",
+    ),
+    (
         "28",
         "the order of groups changes the cache key",
         'payload = {"groups": sorted(set(groups)),',
@@ -882,8 +888,20 @@ PLANTED = [
     (
         "42",
         "a widened audience goes ahead of its content",
-        "    if changed_access and narrows(stored.access, change.document.access):\n",
+        "    if changed_access and not narrows(change.document.access, stored.access):\n",
         "    if changed_access:\n",
+    ),
+    (
+        "42",
+        "a sideways change waits for its content",
+        "    if changed_access and not narrows(change.document.access, stored.access):\n",
+        "    if changed_access and narrows(stored.access, change.document.access):\n",
+    ),
+    (
+        "42",
+        "the permissions step writes the delivered access, not the common access",
+        "common_access(stored.access, change.document.access))",
+        "change.document.access)",
     ),
     (
         "42",
@@ -1356,6 +1374,7 @@ PLANTED = [
         "    sources = dict.fromkeys(c.passage for s in answer.sentences for c in s.citations)",
         "    sources = [c.passage for s in answer.sentences for c in s.citations]",
     ),
+    ("60", "a sentence that says nothing is shown", "if not sentence.text.strip():", "if False:"),
     (
         "62",
         "a quote from a replaced version passes",
@@ -1385,6 +1404,12 @@ PLANTED = [
         "a partial answer that names nothing missing is shown",
         '    if answer.found == "partly" and not missing:\n',
         "    if False:\n",
+    ),
+    (
+        "62",
+        "step 6.1's given checks let a sentence that says nothing through",
+        "if not sentence.text.strip():",
+        "if False:",
     ),
     (
         "64",

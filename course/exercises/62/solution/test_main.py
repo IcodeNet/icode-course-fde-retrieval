@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from answers import PASSAGES, Answer, Citation, RecordedModel, Sentence, passages_for
 
-from main import HELD_BACK, NOT_FOUND, Response, respond, source_line, superseded_citations
+from main import HELD_BACK, NOT_FOUND, Response, quote_problems, respond, source_line, superseded_citations
 
 RESIDENT: list[str] = []
 
@@ -208,3 +208,11 @@ def test_a_reply_that_finds_nothing_is_judged_before_its_quotes():
 def test_a_source_cited_twice_is_named_once():
     answer = said("all", ("52 pounds.", [CURRENT_CHARGE]), ("A year.", [("POL-WST-002/v2#p2", "a year")]))
     assert len(respond("q", GARDEN, Says(answer)).sources) == 1
+
+
+def test_step_6_1s_checks_hold_back_a_sentence_that_says_nothing():
+    blank = Answer(
+        found="all",
+        sentences=(Sentence(text=" ", citations=(Citation(passage="POL-WST-003/v1#p1", quote="two working days"),)),),
+    )
+    assert quote_problems(blank, passages_for([], "POL-WST-003")) == ["sentence 1 says nothing"]

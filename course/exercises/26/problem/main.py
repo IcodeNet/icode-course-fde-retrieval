@@ -146,6 +146,8 @@ def groups_from_token(token: str, key: str) -> list[str]:
       person's, so raise RuntimeError(KEY_TOO_SHORT) from None.
     - A token PyJWT refuses (`jwt.InvalidTokenError`): raise PermissionError(INVALID) from None, so that neither the
       token nor PyJWT's message, which can quote it, reaches a log.
+    - Its dates, exp and iat, must be numbers (int or float, not bool): PyJWT accepts a date written as text of digits,
+      such as "1700000000", and leaves it text, so the next check would fail with TypeError instead of a refusal.
     - A token valid for longer than MAX_TOKEN_SECONDS from its iat to its exp is invalid too.
     - The "groups" claim: missing means no groups, []; otherwise it must be a list of strings that each match
       GROUP_NAME as a whole (`fullmatch`), or the token is invalid. Return the groups sorted, without repeats.

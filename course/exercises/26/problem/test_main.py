@@ -6,6 +6,7 @@ with COURSE_DATABASE_URL and skips without it, with the reason.
 """
 
 import threading
+import time
 
 import jwt
 import psycopg
@@ -129,6 +130,17 @@ def test_a_key_shorter_than_hs256_allows_is_a_set_up_error():
         pytest.fail(f"a short key is a set-up error (RuntimeError), not {type(error).__name__}")
     else:
         pytest.fail("a key shorter than 32 bytes was accepted")
+
+
+@pytest.mark.parametrize("dates", ["text", "text-iat", "true"])
+def test_a_token_whose_dates_are_not_numbers_is_refused(dates):
+    now = int(time.time())
+    claims = {
+        "text": {"iat": str(now), "exp": str(now + 300)},
+        "text-iat": {"iat": str(now)},
+        "true": {"iat": True},
+    }[dates]
+    assert str(refusal(make_token(KEY, "officer-1", PROPERTY, **claims), KEY)) == INVALID
 
 
 def test_a_token_valid_for_too_long_is_refused():

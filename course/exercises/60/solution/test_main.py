@@ -222,3 +222,9 @@ def test_a_source_cited_twice_is_listed_once():
 def test_a_question_with_no_reply_written_is_never_made_up(model):
     with pytest.raises(KeyError, match="no reply written for 'where is the town hall'"):
         answer_question("where is the town hall", GARDEN, model)
+
+
+@pytest.mark.parametrize("text", ["", "   ", "\n\t"])
+def test_a_sentence_that_says_nothing_is_held_back(text):
+    blank = said((text, [cite("POL-WST-002/v2#p1", "collected every two weeks")]))
+    assert quote_problems(blank, GARDEN) == ["sentence 1 says nothing"]
