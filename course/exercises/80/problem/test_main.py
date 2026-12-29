@@ -174,3 +174,27 @@ def test_a_recall_a_hair_under_its_target_is_not_written_as_the_target():
     assert sign_off(verdicts(CRITERIA, measured)) == "\n".join(
         [NOT_READY, "- recall_at_5/resident: measured 0.849999, agreed at least 0.85"]
     )
+
+
+@pytest.mark.parametrize(
+    ("value", "comparison", "text"),
+    [
+        # A number that must be at least its target is cut down, away from the pass.
+        (0.8499999, "at_least", "0.849999"),
+        (500.0009, "at_least", "500"),
+        # A number that must be at most its target is cut up, away from the pass.
+        (500.0009, "at_most", "500.001"),
+        (0.8499999, "at_most", "0.85"),
+        (1 / 2001, "at_most", "0.000499751"),
+        (500.04, "at_most", "500.04"),
+    ],
+)
+def test_number_cuts_away_from_the_pass(value, comparison, text):
+    assert number(value, comparison) == text
+
+
+def test_a_p95_a_hair_over_its_limit_is_not_written_as_the_limit():
+    measured = all_met() | {"p95_ms/all": 500.0009}
+    assert sign_off(verdicts(CRITERIA, measured)) == "\n".join(
+        [NOT_READY, "- p95_ms/all: measured 500.001, agreed at most 500"]
+    )

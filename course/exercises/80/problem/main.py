@@ -8,7 +8,7 @@ sign. Run it with `python main.py`: it checks criteria.json and shows the sign-o
 import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from brief import (
     AUDIENCES,
@@ -27,14 +27,17 @@ NO_CRITERIA = "Not ready to sign: no criteria were agreed."
 WORDS = {"at_least": "at least", "at_most": "at most"}
 
 
-def number(value: float) -> str:
-    """A number as a report writes it, as step 7.2's `shown` does: 0.85, 500, 0. Up to 6 significant figures, cut
-    off after the sixth, not rounded, so 0.8499999 is written 0.849999, never the 0.85 it is below; and never in
-    powers of ten, so 0.00000499998 is not 4.99998e-06. Given."""
+def number(value: float, comparison: str = "at_least") -> str:
+    """A number as a report writes it, as step 7.2's `shown` does: 0.85, 500, 0. Up to 6 significant figures.
+    Figures after the sixth are cut off in the direction away from the pass, never towards it: down for a number that
+    must be at least its target, so 0.8499999 is written 0.849999, never the 0.85 it is below; up for one that must
+    be at most its target (`comparison` "at_most"), so 500.0009 is written 500.001, never the 500 it is above. Never
+    in powers of ten, so 0.00000499998 is not 4.99998e-06. Given."""
     if value == 0 or not math.isfinite(value):
         return f"{value:g}"
     exact = Decimal(repr(value))
-    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=ROUND_DOWN)
+    away_from_the_pass = ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR
+    cut = exact.quantize(Decimal(1).scaleb(exact.adjusted() - 5), rounding=away_from_the_pass)
     text = f"{cut:f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
 
@@ -74,7 +77,8 @@ def sign_off(report: Sequence[Verdict]) -> str:
       against criteria that cannot be signed against is never ready, however well the numbers do), then one line per
       verdict that is not met, in the order given:
       "- <key>: measured <number>, agreed <at least|at most> <target>" for a missed one, and
-      "- <key>: not measured, agreed <at least|at most> <target>" for one not measured; numbers written by `number`.
+      "- <key>: not measured, agreed <at least|at most> <target>" for one not measured; numbers written by `number`,
+      a measured one in the direction of its criterion (`number(measured, comparison)`), so a miss never reads as met.
     """
     raise NotImplementedError("Not implemented: sign_off")
 

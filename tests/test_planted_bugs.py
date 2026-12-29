@@ -1696,8 +1696,20 @@ PLANTED = [
     (
         "72",
         "shown rounds the sixth figure instead of cutting it off",
-        "rounding=ROUND_DOWN",
+        "rounding=away_from_the_pass",
         'rounding="ROUND_HALF_EVEN"',
+    ),
+    (
+        "72",
+        "shown always cuts down, even for a number that must be at most its target",
+        'ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR',
+        "ROUND_FLOOR",
+    ),
+    (
+        "72",
+        "a leak rate is cut down, towards the pass",
+        "{shown(scores.leak_rate, 'at_most')}",
+        "{shown(scores.leak_rate)}",
     ),
     (
         "74",
@@ -1726,8 +1738,20 @@ PLANTED = [
     (
         "80",
         "number rounds the sixth figure instead of cutting it off",
-        "rounding=ROUND_DOWN",
+        "rounding=away_from_the_pass",
         'rounding="ROUND_HALF_EVEN"',
+    ),
+    (
+        "80",
+        "number always cuts down, even for a number that must be at most its target",
+        'ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR',
+        "ROUND_FLOOR",
+    ),
+    (
+        "80",
+        "the sign-off writes a measured number without its criterion's direction",
+        "measured {number(v.measured, v.criterion.comparison)}",
+        "measured {number(v.measured)}",
     ),
     (
         "80",
@@ -1876,8 +1900,20 @@ PLANTED = [
     (
         "88",
         "number rounds the sixth figure instead of cutting it off",
-        "rounding=ROUND_DOWN",
+        "rounding=away_from_the_pass",
         'rounding="ROUND_HALF_EVEN"',
+    ),
+    (
+        "88",
+        "number always cuts down, even for a number that must be at most its target",
+        'ROUND_CEILING if comparison == "at_most" else ROUND_FLOOR',
+        "ROUND_FLOOR",
+    ),
+    (
+        "88",
+        "the handover table writes a measured number without its criterion's direction",
+        "else number(v.measured, v.criterion.comparison)",
+        "else number(v.measured)",
     ),
     (
         "88",
