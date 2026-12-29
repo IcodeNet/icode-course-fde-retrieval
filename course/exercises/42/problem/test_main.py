@@ -22,6 +22,7 @@ from main import (
     Stored,
     apply_changes,
     coalesce,
+    common_access,
     create_sync_tables,
     document,
     load_words,
@@ -653,3 +654,29 @@ def test_an_id_taken_while_the_words_were_embedded_is_reported_as_taken(db):
     report = apply_changes(db, "committee", [upsert(theirs)], load, embed_while_the_folder_publishes, DAY_2)
     assert report.failed == ("POL-NEW-001: DocumentIdTaken",)
     assert db.execute("SELECT source FROM documents WHERE id = 'POL-NEW-001'").fetchone() == ("folder",)
+
+
+def test_a_sideways_change_takes_the_old_group_away_first_and_adds_the_new_one_with_its_content():
+    change = upsert(document("POL-WST-002", "1", "restricted", ("team:finance",)))
+    assert steps_for(change, stored(access=restricted("team:policy"))) == ["permissions", "content"]
+
+
+def test_a_sideways_change_lets_in_neither_group_until_its_content_arrives(db):
+    # The Cabinet paper moves from the cabinet and the property service to the legal service alone, and its content
+    # fails: the cabinet's access goes at once, and the legal service gets it only with its words.
+    moved = upsert(document("CAB-2026-11-07-06", "1", "restricted", ("service:legal",)))
+    report = apply_changes(db, "folder", [moved], failing("CAB-2026-11-07-06"), Embedder(), DAY_2)
+    assert report.done == ("permissions CAB-2026-11-07-06",)
+    assert stored_state(db, "folder", "CAB-2026-11-07-06").access == restricted()
+    assert "CAB-2026-11-07-06#p1" not in search(db, CABINET, SALE, 5)
+    assert "CAB-2026-11-07-06#p1" not in search(db, ["service:legal"], SALE, 5)
+    apply_changes(db, "folder", [], load_words, Embedder(), DAY_2)
+    assert stored_state(db, "folder", "CAB-2026-11-07-06").access == restricted("service:legal")
+    assert "CAB-2026-11-07-06#p1" in search(db, ["service:legal"], SALE, 5)
+
+
+def test_common_access_never_lets_in_more_than_either_side():
+    assert common_access(restricted("team:policy"), restricted("team:finance")) == restricted()
+    assert common_access(PUBLIC, OFFICERS) == OFFICERS
+    assert common_access(OFFICERS, restricted("officers", "team:policy")) == restricted("officers")
+    assert common_access(restricted("a:x", "b:y"), restricted("b:y")) == restricted("b:y")

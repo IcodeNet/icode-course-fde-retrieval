@@ -293,6 +293,23 @@ def narrows(old: Access, new: Access) -> bool:
     raise NotImplementedError("Not implemented: narrows")
 
 
+def common_access(old: Access, new: Access) -> Access:
+    """Access that lets in no one whom either `old` or `new` keeps out, for a permissions step ahead of the content.
+    Given. For a narrowing it is `new`. For a change that both takes some people away and adds others, such as a paper
+    moved from team:alpha to team:beta, it is restricted to the groups both let in ("officers" for officers, the
+    allowed groups for restricted): to no groups, which is nobody, when they share none. Never more people than either.
+    """
+    if old.audience == "public":
+        return new
+    if new.audience == "public":
+        return old
+
+    def groups(access: Access) -> set[str]:
+        return {"officers"} if access.audience == "officers" else set(access.allowed)
+
+    return Access(audience="restricted", allowed=tuple(sorted(groups(old) & groups(new))))
+
+
 def steps_for(change: Change, stored: Stored | None) -> list[str]:
     """What applying one change takes, in the order it is applied: some of "delete", "permissions" and "content".
 
@@ -301,10 +318,12 @@ def steps_for(change: Change, stored: Stored | None) -> list[str]:
     - An upsert of a document the index has never had: ["content"]. Its access goes in with its content, so it is
       never searchable without it.
     - An upsert of a document the index has:
-      - "permissions" when its access differs from the stored access and narrows it (narrows): the narrowing goes
-        first, on its own;
+      - "permissions" when its access differs from the stored access and takes anyone away: everyone who could see
+        it can no longer (`narrows(new, stored)` is False). That goes first, on its own: apply_changes writes the
+        common_access of the two, which for a narrowing is the new access;
       - then "content" when its revision differs from the stored revision, or the document is withdrawn, or its
-        access widens: a widened or sideways access goes in only with the words it is for.
+        access adds anyone (`narrows(stored, new)` is False): a widened or sideways access goes in only with the
+        words it is for. A sideways change, such as team:alpha to team:beta, has both steps.
       Nothing when access and revision are the same: a repeated delivery changes nothing.
     """
     raise NotImplementedError("Not implemented: steps_for")
@@ -331,7 +350,9 @@ def apply_changes(
          nothing owed for a deleted item is ever loaded;
        - on the last page of a full sync, `full_present` is the source ids of every page of it: withdraw_missing
          with it (a single page's upserts are not enough when the full sync has several pages);
-       - every narrowing (apply_permissions);
+       - every "permissions" step (apply_permissions), with common_access(stored access, delivered access): the
+         new access for a narrowing, and for a change that both takes people away and adds others only the groups
+         both let in, until its content arrives;
        - for every upsert: when its steps include "content", record it in pending_content with its document as JSON
          (`document.model_dump_json()`) and a new_token(), replacing anything owed for that item before; otherwise
          forget_pending, so
