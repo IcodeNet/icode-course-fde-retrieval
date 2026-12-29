@@ -29,7 +29,9 @@ jobs:
   course:
     # Icode Workshop course: runs every lesson through the pinned engine, then the real UI in Chromium.
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Every step's starter and solution, then the browser: about 20 minutes on a shared runner, and longer as
+    # steps are added. The limit leaves room for that, and still stops a run that is stuck.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: course
