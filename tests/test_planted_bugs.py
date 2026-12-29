@@ -882,8 +882,20 @@ PLANTED = [
     (
         "42",
         "a widened audience goes ahead of its content",
-        "    if changed_access and narrows(stored.access, change.document.access):\n",
+        "    if changed_access and not narrows(change.document.access, stored.access):\n",
         "    if changed_access:\n",
+    ),
+    (
+        "42",
+        "a sideways change waits for its content",
+        "    if changed_access and not narrows(change.document.access, stored.access):\n",
+        "    if changed_access and narrows(stored.access, change.document.access):\n",
+    ),
+    (
+        "42",
+        "the permissions step writes the delivered access, not the common access",
+        "common_access(stored.access, change.document.access))",
+        "change.document.access)",
     ),
     (
         "42",
