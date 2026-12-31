@@ -27,7 +27,7 @@ A search over a customer's documents works in a demo, and inside a real organisa
 
 **Before you start:** you need the RAG course, or the same ideas, and Python 3.12 or later from [python.org](https://www.python.org/downloads/) (`python3 --version` checks it). `npm run setup` installs the course's packages into its own environment, and `npm run doctor` checks them. The modules with a database run PostgreSQL inside Node.js, installed by `npm run setup`: no server, no Docker, no account. Step 0.1, **Start here**, explains everything in full.
 
-**Optional, free: a full PostgreSQL server.** The tests run on PGlite. The few that need separate sessions at once use a full server, and skip, with the reason, without one. [Docker](https://docs.docker.com/get-started/get-docker/) runs it: `npm run database` checks Docker and starts PostgreSQL with pgvector on this computer only, or says how to install Docker. A codespace has one already.
+**Optional, free: a full PostgreSQL server.** The tests run on PGlite. The few that need separate sessions at once use a full server, and skip, with the reason, without one. [Docker](https://docs.docker.com/get-docker/) runs it: `npm run database` checks Docker and starts PostgreSQL with pgvector on this computer only, or says how to install Docker. A codespace has one already.
 
 **Optional, free: a real embedding model on your computer.** [Ollama](https://ollama.com/download) runs open models locally. No test needs it; Module 1 is the first to use it. `npm run local-model` checks it, starts it, and downloads the course's embedding model, `all-minilm:22m` (46 MB); if Ollama is missing, it says how to install it.
 

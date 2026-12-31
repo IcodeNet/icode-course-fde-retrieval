@@ -85,7 +85,7 @@ explanation: >-
 ## Further reading
 
 - [icode-council-policy-search](https://github.com/IcodeNet/icode-council-policy-search), this capstone as a standalone project a council can run
-- [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750), bearer tokens in the Authorization header
+- [RFC 6750](https://www.rfc-editor.org/info/rfc6750/), bearer tokens in the Authorization header
 - [FastAPI's documentation](https://fastapi.tiangolo.com/), and course 1, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python), for services in Python
 - Microsoft Learn, [driveItem: delta](https://learn.microsoft.com/en-us/graph/api/driveitem-delta?view=graph-rest-1.0), for the delta query and its full sync
 - [Schedule 12A to the Local Government Act 1972](https://www.legislation.gov.uk/ukpga/1972/70/schedule/12A), the exempt information behind the cabinet's private papers
