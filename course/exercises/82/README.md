@@ -8,7 +8,7 @@ Step 8.1 wrote down what the council signs. Nothing yet answers a request. Every
 
 **One route.** The service is a [FastAPI](https://fastapi.tiangolo.com/) app, as in course 1's Module 5, [Production Python for AI engineers](https://github.com/IcodeNet/icode-course-fde-python). It has one route, `GET /search?q=...&k=...`. FastAPI checks the question and the number of results before any code of ours runs: a question of 1 to 200 characters, and 1 to 10 results, 5 when none is asked for. A request outside those limits gets FastAPI's own status 422, "the request is not valid". The limits are there so that one request can never ask for the whole library.
 
-**Who is asking: the Authorization header.** A person who has signed in sends `Authorization: Bearer <token>`. The token is the signed sign-in token of step 2.4, and the word `Bearer` is the scheme that [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750), the standard for such tokens, names. HTTP treats scheme names without regard to case, so `bearer` is fine too. `bearer_token` reads the header in three ways:
+**Who is asking: the Authorization header.** A person who has signed in sends `Authorization: Bearer <token>`. The token is the signed sign-in token of step 2.4, and the word `Bearer` is the scheme that [RFC 6750](https://www.rfc-editor.org/info/rfc6750/), the standard for such tokens, names. HTTP treats scheme names without regard to case, so `bearer` is fine too. `bearer_token` reads the header in three ways:
 
 | The header | What it means |
 |---|---|
